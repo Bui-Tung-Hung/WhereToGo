@@ -46,7 +46,7 @@ export function PlaceInfoHeader({
         <div className="wtg-info-photo">
           {cover ? (
             <AuthedImage
-              driveFileId={cover.driveFileId}
+              storagePath={cover.storagePath}
               size={400}
               alt={`Ảnh ${place.name}`}
               className="wtg-info-photo__media"

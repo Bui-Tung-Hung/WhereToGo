@@ -31,7 +31,7 @@ export function PhotoCluster({
         visible.map((photo, index) => (
           <AuthedImage
             key={photo.id}
-            driveFileId={photo.driveFileId}
+            storagePath={photo.storagePath}
             size={400}
             alt=""
             className={`wtg-cluster-photo wtg-cluster-photo--${index + 1}`}

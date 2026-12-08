@@ -1,5 +1,5 @@
 import { IonIcon } from '@ionic/react';
-import { imageOutline, openOutline, trashOutline } from 'ionicons/icons';
+import { imageOutline, trashOutline } from 'ionicons/icons';
 import type { PhotoRef } from '../places/types';
 import { AuthedImage } from './AuthedImage';
 
@@ -10,19 +10,10 @@ export interface PhotoGalleryProps {
   onRemove?: (photo: PhotoRef) => void;
 }
 
-/** Mở file ảnh gốc trên Google Drive trong tab mới. */
-function openInDrive(driveFileId: string): void {
-  window.open(
-    `https://drive.google.com/file/d/${driveFileId}/view`,
-    '_blank',
-    'noopener,noreferrer',
-  );
-}
-
 /**
  * Hàng ảnh của một địa điểm, cuộn ngang với scroll-snap, tỉ lệ 4:3, dùng
- * ảnh thu nhỏ 1600px (mục 6.6 PLAN.md). Mỗi ảnh có nút "Mở trong Google
- * Drive"; ở chế độ sửa (`editable`) có thêm nút xoá.
+ * ảnh thu nhỏ 1600px (mục 6.6 PLAN.md). Ở chế độ sửa (`editable`) mỗi ảnh có
+ * thêm nút xoá.
  */
 export function PhotoGallery({
   photos,
@@ -72,26 +63,11 @@ export function PhotoGallery({
           }}
         >
           <AuthedImage
-            driveFileId={photo.driveFileId}
+            storagePath={photo.storagePath}
             size={1600}
             alt="Ảnh địa điểm"
             className="wtg-gallery-frame"
           />
-          <button
-            type="button"
-            className="wtg-tap-target"
-            aria-label="Mở trong Google Drive"
-            onClick={() => openInDrive(photo.driveFileId)}
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: editable ? 52 : 8,
-              background: 'rgba(0, 0, 0, 0.5)',
-              borderRadius: 8,
-            }}
-          >
-            <IonIcon icon={openOutline} color="light" aria-hidden="true" />
-          </button>
           {editable && (
             <button
               type="button"

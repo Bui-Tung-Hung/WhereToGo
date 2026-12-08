@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { del, get, set } from 'idb-keyval';
-import { ApiError, AuthRequiredError, GoogleReauthRequiredError } from '../lib/errors';
+import { ApiError, AuthRequiredError } from '../lib/errors';
 
 /** Thời gian giữ cache trong bộ nhớ trước khi bị dọn (7 ngày, mục 6.7 PLAN.md). */
 const GC_TIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,11 +16,11 @@ const MAX_RETRY_COUNT = 2;
 const PERSIST_CACHE_KEY = 'wtg-query-cache';
 
 /**
- * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, cần kết nối lại
- * Google Drive, hoặc lỗi 4xx từ API (dữ liệu/yêu cầu sai, thử lại vô ích).
+ * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, hoặc lỗi 4xx từ
+ * API (dữ liệu/yêu cầu sai, thử lại vô ích).
  */
 function isRetryableError(error: unknown): boolean {
-  if (error instanceof AuthRequiredError || error instanceof GoogleReauthRequiredError) {
+  if (error instanceof AuthRequiredError) {
     return false;
   }
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
@@ -39,8 +39,8 @@ function retry(failureCount: number, error: unknown): boolean {
  * - `gcTime` 7 ngày, `staleTime` 30 giây.
  * - `networkMode: 'offlineFirst'` — vẫn trả dữ liệu cache khi offline thay
  *   vì chặn request.
- * - `retry` tối đa {@link MAX_RETRY_COUNT} lần, không thử lại lỗi 4xx /
- *   `AuthRequiredError` / `GoogleReauthRequiredError`.
+ * - `retry` tối đa {@link MAX_RETRY_COUNT} lần, không thử lại khi hết phiên
+ *   đăng nhập (`AuthRequiredError`), hoặc lỗi 4xx.
  * - `refetchOnWindowFocus: true`.
  *
  * @returns `QueryClient` mới, chưa gắn persister.

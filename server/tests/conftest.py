@@ -9,7 +9,6 @@ from typing import Any
 
 import jwt
 import pytest
-from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 
@@ -100,25 +99,15 @@ def make_token(rsa_private_key: rsa.RSAPrivateKey):
 
 
 @pytest.fixture
-def fernet_key() -> str:
-    """A freshly generated Fernet key for `TokenCipher` tests."""
-    return Fernet.generate_key().decode("utf-8")
-
-
-@pytest.fixture
 def authenticated_user() -> AuthenticatedUser:
     """A default authenticated user for route tests that override `get_current_user`."""
     return AuthenticatedUser(id=DEFAULT_USER_ID, email="user@example.com")
 
 
 @pytest.fixture
-def app(monkeypatch: pytest.MonkeyPatch, fernet_key: str) -> Iterator[FastAPI]:
+def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     """A FastAPI app built with fixed, test-only settings (via environment variables)."""
     monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
-    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-supabase-secret")
-    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
-    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-client-secret")
-    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", fernet_key)
     monkeypatch.setenv("ALLOWED_ORIGINS", ALLOWED_ORIGIN)
     monkeypatch.setenv("LOG_LEVEL", "INFO")
     get_settings.cache_clear()

@@ -28,7 +28,7 @@ interface PlaceColumnsRow {
 interface PlaceRelationsRow extends PlaceColumnsRow {
   place_categories: { category_id: string }[];
   place_tags: { tag_id: string }[];
-  photos: { id: string; drive_file_id: string; position: number; created_at: string }[];
+  photos: { id: string; storage_path: string; position: number; created_at: string }[];
   visits: { visited_on: string }[];
 }
 
@@ -37,7 +37,7 @@ const PLACE_COLUMNS =
   'rating, price_min_vnd, price_max_vnd, notes, story, status, opening_hours, interest_score, ' +
   'favorited_at, created_at, updated_at';
 
-const PLACE_WITH_RELATIONS_COLUMNS = `${PLACE_COLUMNS}, place_categories(category_id), place_tags(tag_id), photos(id, drive_file_id, position, created_at), visits(visited_on)`;
+const PLACE_WITH_RELATIONS_COLUMNS = `${PLACE_COLUMNS}, place_categories(category_id), place_tags(tag_id), photos(id, storage_path, position, created_at), visits(visited_on)`;
 
 /** Bảng nối giữa địa điểm và nhóm/nhãn, cùng tên cột id phía bên kia. */
 type JoinTable = 'place_tags' | 'place_categories';
@@ -84,7 +84,7 @@ export function mapPlaceRow(row: PlaceRelationsRow): PlaceWithRelations {
       .sort((a, b) => a.position - b.position)
       .map((photo) => ({
         id: photo.id,
-        driveFileId: photo.drive_file_id,
+        storagePath: photo.storage_path,
         position: photo.position,
         createdAt: photo.created_at,
       })),

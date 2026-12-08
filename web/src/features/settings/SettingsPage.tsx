@@ -18,8 +18,7 @@ import {
 import { chevronForwardOutline, logOutOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
-import { DriveReauthBanner } from '../auth/AuthProvider';
-import { signInWithGoogle, signOut } from '../auth/authService';
+import { signOut } from '../auth/authService';
 import { useAuth } from '../auth/useAuth';
 import { clearThumbnails } from '../photos/thumbnailCache';
 
@@ -81,21 +80,11 @@ export function SettingsPage(): React.JSX.Element {
       </IonHeader>
       <IonContent>
         <div className="wtg-page">
-          <DriveReauthBanner />
-
           <div className="wtg-group">
             <p className="wtg-group-title">Tài khoản</p>
             <IonList inset>
               <IonItem lines="none">
                 <IonLabel>{user?.email ?? '(không có email)'}</IonLabel>
-              </IonItem>
-              <IonItem
-                lines="none"
-                button
-                className="wtg-tap-target"
-                onClick={() => void signInWithGoogle()}
-              >
-                <IonLabel>Kết nối lại Google Drive</IonLabel>
               </IonItem>
             </IonList>
           </div>

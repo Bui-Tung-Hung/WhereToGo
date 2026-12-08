@@ -1,5 +1,7 @@
 # Hướng dẫn thiết lập WhereToGo
 
+> **Từ tháng 12/2026, WhereToGo chạy Supabase tự host trên laptop Ubuntu: làm theo [SELFHOST.md](SELFHOST.md).** File này giữ lại để tham khảo cách cài trên Supabase cloud. Các phần về Google Drive, khoá mã hoá refresh token (bước 6), GitHub Secrets, `keepalive` và `backup` không còn dùng.
+
 Tài liệu này dành cho **bạn** (chủ app) làm một lần. Thực hiện **đúng thứ tự** từ bước 1 đến bước 9, vì bước sau cần thông tin từ bước trước. Bước 10 làm sau khi đăng nhập thành công lần đầu.
 
 > **Quy ước:**
@@ -73,6 +75,7 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 4. `supabase/migrations/20260929000100_seed_default_tags_once.sql`
 5. `supabase/migrations/20261016000100_categories_swipes_favorites_story.sql`
 6. `supabase/migrations/20261016000200_drop_legacy_tags.sql` — **chỉ chạy sau khi bản web mới đã lên** (xem mục "Nâng cấp giao diện phần 1" bên dưới nếu app đã có dữ liệu).
+7. `supabase/migrations/20261208000100_photos_to_storage.sql`
 
 ## Bước 6 — Khoá mã hoá refresh token
 

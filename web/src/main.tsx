@@ -17,6 +17,7 @@ import './theme/themes.css';
 
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { hasAuthCodeInUrl } from './features/auth/authBootstrap';
 import { captureAuthRedirectError } from './features/auth/authRedirectError';
 import { initializeAuth } from './features/auth/authService';
 
@@ -27,13 +28,16 @@ setupIonicReact({
 
 /**
  * Khởi động app: bắt lỗi đăng nhập Supabase trả về qua URL (vd. đăng ký bị
- * tắt) và đưa URL về `#/login`, xử lý `?code=` (đăng nhập OAuth PKCE) TRƯỚC
- * khi router render, để tránh điều hướng sai trong lúc supabase-js còn đang
- * đổi code lấy session (mục 6.1 PLAN.md), rồi mới render `<App />`.
+ * tắt) và đưa URL về `#/login`. Chỉ khi URL có `?code=` (vừa đăng nhập Google,
+ * OAuth PKCE) mới chờ supabase-js đổi code lấy session TRƯỚC khi router render
+ * (mục 6.1 PLAN.md); còn lại render `<App />` ngay, để không có màn hình đen
+ * khi mạng chậm hoặc máy chủ tắt (P15 PLAN-SELFHOST-1.md).
  */
 async function bootstrap(): Promise<void> {
   captureAuthRedirectError();
-  await initializeAuth();
+  if (hasAuthCodeInUrl(window.location.search)) {
+    await initializeAuth();
+  }
 
   const container = document.getElementById('root');
   if (!container) {

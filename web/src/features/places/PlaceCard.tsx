@@ -66,7 +66,7 @@ export function PlaceCard({ place, tagNameById, distanceMeters }: PlaceCardProps
     >
       {firstPhoto ? (
         <AuthedImage
-          driveFileId={firstPhoto.driveFileId}
+          storagePath={firstPhoto.storagePath}
           size={400}
           alt=""
           className="wtg-list-thumb"

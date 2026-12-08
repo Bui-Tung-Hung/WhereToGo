@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import traceback
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -40,22 +39,6 @@ class UnauthorizedError(AppError):
     default_message = "Unauthorized"
 
 
-class GoogleReauthRequiredError(AppError):
-    """409 — the user must sign in with Google again to relink Drive access."""
-
-    status_code = 409
-    code = "google_reauth_required"
-    default_message = "Google Drive access needs to be reconnected"
-
-
-class InvalidRequestError(AppError):
-    """400 — the request is malformed in a way the framework didn't already catch."""
-
-    status_code = 400
-    code = "invalid_request"
-    default_message = "Invalid request"
-
-
 class UnsupportedLinkError(AppError):
     """422 — the given Google Maps link is not one we can resolve or parse."""
 
@@ -64,16 +47,8 @@ class UnsupportedLinkError(AppError):
     default_message = "Unsupported link"
 
 
-class NotFoundError(AppError):
-    """404 — the requested resource does not exist (yet)."""
-
-    status_code = 404
-    code = "not_found"
-    default_message = "Not found"
-
-
 class UpstreamError(AppError):
-    """502 — a call to Supabase, Google, or another upstream service failed."""
+    """502 — a call to Google Maps or another upstream service failed."""
 
     status_code = 502
     code = "upstream_error"
@@ -99,12 +74,11 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Log an unexpected exception with its stack trace and return a generic 500.
 
+    Used both by the error-catching middleware in `main.create_app` (so the 500
+    still passes through CORS) and as the app's last-resort exception handler.
     The request body is intentionally never logged.
     """
-    logger.error(
-        "unhandled_error",
-        extra={"path": request.url.path, "exc_info": traceback.format_exc()},
-    )
+    logger.error("unhandled_error", extra={"path": request.url.path}, exc_info=exc)
     return JSONResponse(
         status_code=500,
         content={"code": "internal_error", "message": "Internal server error"},

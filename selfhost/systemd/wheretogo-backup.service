@@ -1,0 +1,9 @@
+[Unit]
+Description=WhereToGo: sao lưu DB và ảnh
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/vein/wheretogo/repo/jobs
+ExecStart=/usr/bin/python3 -m wheretogo_jobs.local_backup --backup-root /home/vein/wheretogo/backups --storage-dir /home/vein/wheretogo/supabase-project/volumes/storage

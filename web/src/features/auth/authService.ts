@@ -4,7 +4,6 @@ import { clearActiveQueryClient } from '../../app/queryClient';
 import { AuthRequiredError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { supabase } from '../../lib/supabaseClient';
-import { clearDriveAccessToken, storeRefreshToken } from '../google/googleTokenService';
 import { clearThumbnails } from '../photos/thumbnailCache';
 
 /**
@@ -14,75 +13,29 @@ import { clearThumbnails } from '../photos/thumbnailCache';
  */
 const QUERY_CACHE_PERSIST_KEY = 'wtg-query-cache';
 
-/** user_id đã gửi `provider_refresh_token` thành công trong phiên chạy hiện tại. */
-const forwardedRefreshTokenUserIds = new Set<string>();
-
-/** Session Supabase kèm token nhà cung cấp (supabase-js không export kiểu này riêng). */
-type SessionWithProviderToken = Session & { provider_refresh_token?: string | null };
-
 /**
- * Gửi `provider_refresh_token` của Google (nếu Supabase vừa cấp) lên server
- * để lưu lâu dài — chỉ gửi một lần cho mỗi user trong phiên chạy hiện tại.
- * Lỗi được ghi log, không ném lại (không được chặn luồng đăng nhập).
- */
-async function forwardProviderRefreshToken(session: Session | null): Promise<void> {
-  const typedSession = session as SessionWithProviderToken | null;
-  const refreshToken = typedSession?.provider_refresh_token;
-  const userId = typedSession?.user.id;
-
-  if (!refreshToken || !userId || forwardedRefreshTokenUserIds.has(userId)) {
-    return;
-  }
-
-  try {
-    await storeRefreshToken(refreshToken);
-    forwardedRefreshTokenUserIds.add(userId);
-  } catch (error) {
-    // Giữ nguyên trạng thái "chưa gửi" để UI có thể báo cần kết nối lại Drive.
-    logger.error('refresh_token_forward_failed', {
-      userId,
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-/**
- * Khởi tạo trạng thái đăng nhập của app. Phải gọi và `await` xong TRƯỚC khi
- * render router, để xử lý `?code=` (đăng nhập OAuth PKCE) trước khi điều
- * hướng bất kỳ route nào (mục 6.1 PLAN.md).
+ * Hoàn tất đăng nhập OAuth PKCE: để supabase-js đổi `?code=` trong URL lấy
+ * phiên. Chỉ gọi (và `await`) khi URL có `?code=`, TRƯỚC khi render router,
+ * để không điều hướng sai trong lúc đổi code (mục 6.1 PLAN.md, P15
+ * PLAN-SELFHOST-1.md).
  *
  * @returns Session hiện tại (đã đăng nhập) hoặc `null`.
  */
 export async function initializeAuth(): Promise<Session | null> {
-  // Đăng ký lắng nghe TRƯỚC khi lấy session, để không bỏ lỡ sự kiện xảy ra
-  // trong lúc supabase-js đang đổi `?code=` lấy session.
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session) {
-      // Hoãn sang tick sau: supabase-js khuyến cáo không gọi hàm Supabase khác
-      // ngay bên trong callback này (có thể kẹt khoá nội bộ).
-      setTimeout(() => void forwardProviderRefreshToken(session), 0);
-    }
-  });
-
   const { data } = await supabase.auth.getSession();
-  await forwardProviderRefreshToken(data.session);
   return data.session;
 }
 
 /**
- * Bắt đầu luồng đăng nhập Google (PKCE), xin thêm quyền `drive.file` và
- * `offline access` để lấy `provider_refresh_token` (mục 6.6 PLAN.md).
+ * Bắt đầu luồng đăng nhập Google (PKCE), luôn hiện bảng chọn tài khoản
+ * Google (P13 PLAN-SELFHOST-1.md).
  */
 export async function signInWithGoogle(): Promise<void> {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo: window.location.origin + import.meta.env.BASE_URL,
-      scopes: 'https://www.googleapis.com/auth/drive.file',
-      queryParams: {
-        access_type: 'offline',
-        prompt: 'consent',
-      },
+      queryParams: { prompt: 'select_account' },
     },
   });
   if (error) {
@@ -92,13 +45,12 @@ export async function signInWithGoogle(): Promise<void> {
 
 /**
  * Đăng xuất và dọn mọi dữ liệu đã lưu tạm của phiên trước (ảnh thu nhỏ,
- * access token Drive, cache TanStack Query trong bộ nhớ lẫn bản đã persist
- * trong IndexedDB — carry-over ghi nhận từ Giai đoạn A, xem PLAN.md bước 68).
+ * cache TanStack Query trong bộ nhớ lẫn bản đã persist trong IndexedDB —
+ * carry-over ghi nhận từ Giai đoạn A, xem PLAN.md bước 68).
  */
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
   await clearThumbnails();
-  clearDriveAccessToken();
   clearActiveQueryClient();
   try {
     await del(QUERY_CACHE_PERSIST_KEY);
@@ -120,4 +72,18 @@ export async function getSupabaseAccessToken(): Promise<string> {
     throw new AuthRequiredError();
   }
   return data.session.access_token;
+}
+
+/**
+ * Id của user đang đăng nhập, dùng để dựng đường dẫn ảnh trong Storage
+ * (`<user_id>/<place_id>/<photo_id>.jpg`).
+ *
+ * @throws {AuthRequiredError} Khi chưa đăng nhập.
+ */
+export async function getCurrentUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    throw new AuthRequiredError();
+  }
+  return data.session.user.id;
 }

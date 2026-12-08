@@ -57,10 +57,6 @@ export function LoginPage(): React.JSX.Element {
               {errorMessage}
             </p>
           )}
-
-          <p className="wtg-caption">
-            App sẽ xin quyền lưu ảnh vào một thư mục riêng trên Google Drive của bạn.
-          </p>
         </div>
       </IonContent>
     </IonPage>

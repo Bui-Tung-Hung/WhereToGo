@@ -4,17 +4,17 @@ import type { PhotoRef } from '../places/types';
 
 interface PhotoRow {
   id: string;
-  drive_file_id: string;
+  storage_path: string;
   position: number;
   created_at: string;
 }
 
-const PHOTO_COLUMNS = 'id, drive_file_id, position, created_at';
+const PHOTO_COLUMNS = 'id, storage_path, position, created_at';
 
 function mapPhotoRow(row: PhotoRow): PhotoRef {
   return {
     id: row.id,
-    driveFileId: row.drive_file_id,
+    storagePath: row.storage_path,
     position: row.position,
     createdAt: row.created_at,
   };
@@ -32,10 +32,12 @@ export async function listPhotos(placeId: string): Promise<PhotoRef[]> {
   return (rows ?? []).map(mapPhotoRow);
 }
 
-/** Các trường cần để chèn một dòng `photos` mới, sau khi đã upload file lên Google Drive. */
+/** Các trường cần để chèn một dòng `photos` mới, sau khi đã tải file lên Storage. */
 export interface InsertPhotoInput {
+  /** Id dòng ảnh, trùng với tên file trong `storagePath`. */
+  id: string;
   placeId: string;
-  driveFileId: string;
+  storagePath: string;
   mimeType: string;
   width?: number;
   height?: number;
@@ -49,8 +51,9 @@ export async function insertPhoto(input: InsertPhotoInput): Promise<PhotoRef> {
     supabase
       .from('photos')
       .insert({
+        id: input.id,
         place_id: input.placeId,
-        drive_file_id: input.driveFileId,
+        storage_path: input.storagePath,
         mime_type: input.mimeType,
         width: input.width ?? null,
         height: input.height ?? null,
@@ -64,8 +67,8 @@ export async function insertPhoto(input: InsertPhotoInput): Promise<PhotoRef> {
 }
 
 /**
- * Xoá một dòng `photos`. KHÔNG đụng tới file trên Google Drive — nơi gọi
- * (`photoService.removePhoto`) phải tự xoá file trên Drive trước.
+ * Xoá một dòng `photos`. KHÔNG xoá file trên Storage — nơi gọi
+ * (`photoService.removePhoto`) phải xoá file trước.
  */
 export async function deletePhotoRow(id: string): Promise<void> {
   await assertNoError(supabase.from('photos').delete().eq('id', id));

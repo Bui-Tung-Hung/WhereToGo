@@ -42,7 +42,7 @@ export function DailyPickCard({
         <div className="wtg-daily-card__place">
           {cover ? (
             <AuthedImage
-              driveFileId={cover.driveFileId}
+              storagePath={cover.storagePath}
               size={400}
               alt=""
               className="wtg-daily-avatar"

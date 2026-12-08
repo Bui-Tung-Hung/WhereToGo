@@ -12,15 +12,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-from cryptography.fernet import Fernet
-
 _JOBS_DIR = Path(__file__).resolve().parent.parent
 if str(_JOBS_DIR) not in sys.path:
     sys.path.insert(0, str(_JOBS_DIR))
-
-
-@pytest.fixture
-def fernet_key() -> str:
-    """A freshly generated Fernet key for tests that need a valid encryption key."""
-    return Fernet.generate_key().decode("utf-8")

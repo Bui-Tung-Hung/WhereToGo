@@ -15,7 +15,7 @@ function makeCategory(id: string, name: string, createdAt: string): Category {
 }
 
 function makePhoto(id: string, createdAt: string): PhotoRef {
-  return { id, driveFileId: `drive-${id}`, position: 0, createdAt };
+  return { id, storagePath: `u/p/${id}.jpg`, position: 0, createdAt };
 }
 
 /** Tạo nhanh một `PlaceWithRelations` tối thiểu cho từng ca kiểm thử. */

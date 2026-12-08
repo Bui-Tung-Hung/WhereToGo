@@ -21,13 +21,6 @@ export class AuthRequiredError extends AppError {
   }
 }
 
-/** Cần đăng nhập lại Google để cấp quyền Drive (refresh token đã mất/hỏng). */
-export class GoogleReauthRequiredError extends AppError {
-  constructor(cause?: unknown) {
-    super('google_reauth_required', 'Google reauthorization required', cause);
-  }
-}
-
 /** Không gọi được mạng (mất kết nối, timeout tầng vận chuyển, v.v.). */
 export class NetworkError extends AppError {
   constructor(cause?: unknown) {
@@ -52,18 +45,19 @@ export class ValidationError extends AppError {
   }
 }
 
-/** Lý do cụ thể khiến việc tải ảnh lên Google Drive thất bại. */
-export type DriveUploadErrorReason =
-  | 'no_session_uri'
-  | 'image_too_large'
-  | 'heic_unsupported'
+/** Lý do cụ thể khiến một thao tác ảnh (chuẩn bị, tải lên, tải về, xoá) thất bại. */
+export type PhotoStorageErrorReason =
   | 'unsupported_type'
-  | string;
+  | 'image_too_large'
+  | 'decode_failed'
+  | 'upload_failed'
+  | 'download_failed'
+  | 'delete_failed';
 
-/** Lỗi trong luồng chuẩn bị/tải ảnh lên Google Drive. */
-export class DriveUploadError extends AppError {
-  constructor(reason: DriveUploadErrorReason, message?: string, cause?: unknown) {
-    super(reason, message ?? `Drive upload failed: ${reason}`, cause);
+/** Lỗi trong luồng chuẩn bị ảnh hoặc đọc/ghi ảnh trên Supabase Storage. */
+export class PhotoStorageError extends AppError {
+  constructor(reason: PhotoStorageErrorReason, message?: string, cause?: unknown) {
+    super(reason, message ?? `Photo storage failed: ${reason}`, cause);
   }
 }
 
@@ -116,9 +110,6 @@ export function mapPostgrestError(error: PostgrestError, status = 500): ApiError
  * @returns Câu thông báo tiếng Việt, ngắn gọn, phù hợp hiển thị trong toast/alert.
  */
 export function toUserMessage(error: unknown): string {
-  if (error instanceof GoogleReauthRequiredError) {
-    return 'Cần kết nối lại Google Drive.';
-  }
   if (error instanceof AuthRequiredError) {
     return 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.';
   }
@@ -128,18 +119,22 @@ export function toUserMessage(error: unknown): string {
   if (error instanceof OfflineError) {
     return 'Bạn đang offline, không thể thực hiện thao tác này.';
   }
-  if (error instanceof DriveUploadError) {
+  if (error instanceof PhotoStorageError) {
     switch (error.code) {
-      case 'no_session_uri':
-        return 'Không thể bắt đầu tải ảnh lên Google Drive.';
-      case 'image_too_large':
-        return 'Ảnh quá lớn, vui lòng chọn ảnh khác.';
-      case 'heic_unsupported':
-        return 'Trình duyệt này không đọc được ảnh HEIC, hãy chọn ảnh JPEG.';
       case 'unsupported_type':
         return 'Định dạng ảnh không được hỗ trợ.';
+      case 'image_too_large':
+        return 'Ảnh quá lớn, vui lòng chọn ảnh khác.';
+      case 'decode_failed':
+        return 'Trình duyệt này không đọc được ảnh này, hãy chọn ảnh JPEG.';
+      case 'upload_failed':
+        return 'Không tải được ảnh lên, vui lòng thử lại.';
+      case 'download_failed':
+        return 'Không tải được ảnh.';
+      case 'delete_failed':
+        return 'Không xoá được ảnh, vui lòng thử lại.';
       default:
-        return 'Không thể tải ảnh lên, vui lòng thử lại.';
+        return 'Không thể xử lý ảnh, vui lòng thử lại.';
     }
   }
   if (error instanceof LocationError) {

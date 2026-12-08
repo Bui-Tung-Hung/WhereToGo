@@ -79,7 +79,7 @@
   <body>
     <main>
       <h1>Chính sách quyền riêng tư</h1>
-      <p class="meta">WhereToGo · Có hiệu lực từ 25/09/2026</p>
+      <p class="meta">WhereToGo · Có hiệu lực từ 08/12/2026</p>
 
       <p>
         WhereToGo là ứng dụng cá nhân để lưu và gợi ý các địa điểm ăn uống, vui chơi, du lịch, hẹn hò.
@@ -98,28 +98,21 @@
         </li>
       </ul>
 
-      <h2>2. Ảnh và Google Drive</h2>
+      <h2>2. Ảnh</h2>
       <ul>
         <li>
-          Ảnh được lưu <strong>trong Google Drive của chính bạn</strong>, trong thư mục riêng của ứng dụng
-          ("WhereToGo Photos"). Bản sao lưu dữ liệu được lưu trong thư mục "WhereToGo Backups".
+          Ảnh được nén trên máy của bạn (JPEG, cạnh dài tối đa 2560 px) rồi lưu trên máy chủ của ứng dụng
+          (Supabase do chủ ứng dụng tự vận hành).
         </li>
-        <li>
-          Ứng dụng chỉ xin quyền <code>drive.file</code>: nghĩa là ứng dụng <strong>chỉ thấy các file do chính nó tạo
-          ra</strong>, không đọc được các file khác trong Drive của bạn.
-        </li>
-        <li>
-          Để truy cập các file đó, máy chủ của ứng dụng lưu một refresh token của Google ở dạng
-          <strong>đã mã hoá</strong>. Token chỉ được dùng để tải ảnh lên, hiển thị ảnh và sao lưu dữ liệu.
-        </li>
+        <li>Ở phiên bản này <strong>chỉ tài khoản của bạn</strong> xem được ảnh của bạn.</li>
       </ul>
 
       <h2>3. Chia sẻ dữ liệu</h2>
       <p>
         Ứng dụng <strong>không bán, không cho thuê và không chia sẻ</strong> dữ liệu của bạn với bên thứ ba. Không có
         quảng cáo, không có công cụ theo dõi hay phân tích hành vi. Dữ liệu chỉ đi qua các dịch vụ cần thiết để
-        ứng dụng hoạt động: Supabase (cơ sở dữ liệu, đăng nhập), Vercel (máy chủ API), GitHub Pages (trang web) và
-        Google (đăng nhập, Drive).
+        ứng dụng hoạt động: Supabase do chủ ứng dụng tự vận hành (cơ sở dữ liệu, đăng nhập, ảnh), Tailscale (đường
+        kết nối HTTPS tới máy chủ đó), Vercel (máy chủ API), GitHub Pages (trang web) và Google (đăng nhập).
       </p>
 
       <h2>4. Xoá dữ liệu</h2>
@@ -128,9 +121,8 @@
           Thu hồi quyền truy cập của ứng dụng tại
           <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.
         </li>
-        <li>Xoá thư mục "WhereToGo Photos" và "WhereToGo Backups" trong Google Drive của bạn.</li>
         <li>
-          Để xoá dữ liệu địa điểm lưu trên Supabase, hãy liên hệ theo mục 5; dữ liệu sẽ được xoá hoàn toàn.
+          Để xoá dữ liệu địa điểm và ảnh lưu trên Supabase, hãy liên hệ theo mục 5; dữ liệu sẽ được xoá hoàn toàn.
         </li>
       </ul>
 
@@ -146,17 +138,18 @@
         <h2>Summary (English)</h2>
         <p>
           WhereToGo is a personal app for saving places to go. It uses your Google account (email and name) only to
-          sign you in. Place data you enter is stored in Supabase and is readable only by your account. Photos and
-          backups are stored in your own Google Drive; the app requests only the <code>drive.file</code> scope, so it
-          can access only files it created. A Google refresh token is stored encrypted on the server and used solely
-          to upload, display and back up those files. No data is sold or shared with third parties; there are no ads
-          or trackers. To delete your data, revoke access at
-          <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>,
-          delete the app's Drive folders, and open an issue at
+          sign you in. Place data you enter is stored in Supabase and is readable only by your account. Photos are
+          compressed on your device (JPEG, longest edge at most 2560 px) and stored on the app's own server (Supabase
+          self-hosted by the app owner); in this version only your account can view your photos. Data passes only
+          through the services the app needs: the self-hosted Supabase (database, sign-in, photos), Tailscale (HTTPS
+          connection to that server), Vercel (API server), GitHub Pages (website) and Google (sign-in). No data is sold
+          or shared with third parties; there are no ads or trackers. To delete your data, revoke access at
+          <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>
+          and open an issue at
           <a href="https://github.com/Bui-Tung-Hung/WhereToGo/issues" rel="noopener"
             >github.com/Bui-Tung-Hung/WhereToGo/issues</a
           >
-          to have your stored place data removed.
+          to have your stored place data and photos removed.
         </p>
       </section>
     </main>

@@ -1,0 +1,13 @@
+# WhereToGo: chỉ mở cổng của Supabase cho chính laptop (127.0.0.1), theo P11 trong
+# docs/PLAN-SELFHOST-1.md. Ra Internet chỉ qua Tailscale Funnel/Serve.
+# Chép file này vào ~/wheretogo/supabase-project/ rồi thêm vào COMPOSE_FILE trong .env
+# (xem docs/SELFHOST.md mục 5).
+# Cần Docker Compose từ 2.24.4 (cú pháp `!override` thay hẳn danh sách ports gốc).
+services:
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
+  supavisor:
+    ports: !override
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION}:6543"

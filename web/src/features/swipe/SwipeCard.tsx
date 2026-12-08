@@ -158,7 +158,7 @@ export function SwipeCard({
     >
       {cover ? (
         <AuthedImage
-          driveFileId={cover.driveFileId}
+          storagePath={cover.storagePath}
           size={1600}
           alt={isTop ? `Ảnh ${place.name}` : ''}
           className="wtg-swipe-card__photo"

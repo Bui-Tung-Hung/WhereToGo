@@ -305,7 +305,7 @@ export function PlaceFormPage(): React.JSX.Element {
     }
     void presentAlert({
       header: 'Xoá địa điểm',
-      message: `Xoá "${current.name}"? Ảnh của địa điểm cũng sẽ bị xoá khỏi Google Drive.`,
+      message: `Xoá "${current.name}"? Ảnh của địa điểm cũng sẽ bị xoá.`,
       buttons: [
         { text: 'Huỷ', role: 'cancel' },
         {

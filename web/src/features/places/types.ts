@@ -38,7 +38,8 @@ export interface Place {
 /** Một ảnh của địa điểm — chỉ các trường cần cho hiển thị/thao tác danh sách ảnh. */
 export interface PhotoRef {
   id: string;
-  driveFileId: string;
+  /** Đường dẫn object trong bucket `place-photos`: `<user_id>/<place_id>/<photo_id>.<đuôi>`. */
+  storagePath: string;
   position: number;
   /** Thời điểm thêm ảnh (ISO), dùng để chọn "ảnh mới thêm gần đây" (U3). */
   createdAt: string;

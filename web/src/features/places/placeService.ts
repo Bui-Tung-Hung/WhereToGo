@@ -68,10 +68,8 @@ export async function updatePlace(
 }
 
 /**
- * Xoá một địa điểm: xoá từng ảnh trên Google Drive trước, rồi xoá dòng
- * `places` (RLS + `on delete cascade` tự dọn `place_tags`/`photos`/`visits`
- * còn sót ở phía dữ liệu; xoá ảnh trên Drive phải làm thủ công vì Drive
- * không biết gì về Supabase).
+ * Xoá một địa điểm: xoá từng ảnh trên Storage trước, rồi xoá dòng `places`
+ * (RLS + `on delete cascade` dọn các dòng con).
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */

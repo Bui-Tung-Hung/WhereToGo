@@ -1,6 +1,6 @@
 import { env } from '../config/env';
 import { getSupabaseAccessToken } from '../features/auth/authService';
-import { ApiError, AuthRequiredError, GoogleReauthRequiredError, NetworkError } from './errors';
+import { ApiError, AuthRequiredError, NetworkError } from './errors';
 
 /** Thân lỗi JSON chuẩn mà server FastAPI trả về (xem PLAN.md mục 5.2). */
 interface ApiErrorBody {
@@ -18,10 +18,7 @@ export interface ApiClientOptions {
 }
 
 export interface ApiClient {
-  getJson<T>(path: string): Promise<T>;
   postJson<T>(path: string, body?: unknown): Promise<T>;
-  getBlob(path: string): Promise<Blob>;
-  delete(path: string): Promise<void>;
 }
 
 /**
@@ -36,21 +33,6 @@ async function readErrorBody(response: Response): Promise<ApiErrorBody> {
   }
 }
 
-const googleReauthListeners = new Set<() => void>();
-
-/**
- * Đăng ký nhận thông báo mỗi khi một lời gọi API bất kỳ trả
- * `GoogleReauthRequiredError` (để UI hiện banner "Cần kết nối lại Google Drive").
- *
- * @returns Hàm huỷ đăng ký.
- */
-export function onGoogleReauthRequired(listener: () => void): () => void {
-  googleReauthListeners.add(listener);
-  return () => {
-    googleReauthListeners.delete(listener);
-  };
-}
-
 /** Ánh xạ một response lỗi (status ngoài 2xx) sang lớp lỗi tương ứng của app. */
 async function throwForErrorResponse(response: Response): Promise<never> {
   const body = await readErrorBody(response);
@@ -58,10 +40,6 @@ async function throwForErrorResponse(response: Response): Promise<never> {
 
   if (response.status === 401) {
     throw new AuthRequiredError();
-  }
-  if (response.status === 409 && code === 'google_reauth_required') {
-    googleReauthListeners.forEach((listener) => listener());
-    throw new GoogleReauthRequiredError();
   }
   throw new ApiError(response.status, code, body.message);
 }
@@ -71,7 +49,7 @@ async function throwForErrorResponse(response: Response): Promise<never> {
  * request và ánh xạ lỗi HTTP/mạng sang các lớp lỗi của `lib/errors.ts`.
  *
  * @param options - Cấu hình client (mục 6.5 PLAN.md).
- * @returns Client với các hàm `getJson`, `postJson`, `getBlob`, `delete`.
+ * @returns Client với hàm `postJson` (nơi duy nhất còn dùng là đọc link Maps).
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const { baseUrl, getAccessToken, fetchImpl = fetch } = options;
@@ -95,11 +73,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   return {
-    async getJson<T>(path: string): Promise<T> {
-      const response = await request(path, { method: 'GET' });
-      return (await response.json()) as T;
-    },
-
     async postJson<T>(path: string, body?: unknown): Promise<T> {
       const response = await request(path, {
         method: 'POST',
@@ -110,15 +83,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         return undefined as T;
       }
       return (await response.json()) as T;
-    },
-
-    async getBlob(path: string): Promise<Blob> {
-      const response = await request(path, { method: 'GET' });
-      return response.blob();
-    },
-
-    async delete(path: string): Promise<void> {
-      await request(path, { method: 'DELETE' });
     },
   };
 }

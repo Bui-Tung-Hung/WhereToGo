@@ -1,43 +1,16 @@
-import { apiClient } from '../../lib/apiClient';
-import { DriveUploadError, toUserMessage } from '../../lib/errors';
+import { PhotoStorageError, toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { assertOnline } from '../../lib/onlineGuard';
-import { getPhotoFolderId } from '../google/driveFolderApi';
-import { uploadFileToDrive } from '../google/driveUpload';
-import { getDriveAccessToken } from '../google/googleTokenService';
+import { getCurrentUserId } from '../auth/authService';
 import type { PhotoRef } from '../places/types';
 import { prepareImageForUpload } from './imageConversion';
 import { deletePhotoRow, insertPhoto } from './photoRepository';
+import { buildPhotoPath, removePhotoObject, uploadPhotoObject } from './photoStorage';
 
 /** Tối đa 20 ảnh mỗi địa điểm (D23 PLAN.md). */
 const MAX_PHOTOS_PER_PLACE = 20;
 /** Tối đa 25 MB mỗi file (D23 PLAN.md). */
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
-
-/** `prepareImageForUpload` chỉ còn trả về 1 trong 3 định dạng này (mục 6.6 PLAN.md). */
-const MIME_TO_EXTENSION: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-};
-
-/** Dấu thời gian `yyyyMMddHHmmss` theo giờ hệ thống, dùng để đặt tên file trên Drive. */
-function timestampForFileName(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
-    `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
-  );
-}
-
-/**
- * Tên file trên Drive: `wtg_<placeId>_<yyyyMMddHHmmss>_<chỉ số>.<ext>` (mục
- * 6.6 PLAN.md). `index` là vị trí (`position`) của ảnh trong địa điểm.
- */
-function buildFileName(placeId: string, index: number, mimeType: string): string {
-  const extension = MIME_TO_EXTENSION[mimeType] ?? 'jpg';
-  return `wtg_${placeId}_${timestampForFileName(new Date())}_${index}.${extension}`;
-}
 
 /** Một ảnh không thêm được, kèm lý do (D23, hoặc lỗi trong lúc chuẩn bị/tải lên). */
 export interface PhotoUploadFailure {
@@ -51,22 +24,22 @@ export interface AddPhotosResult {
 }
 
 /**
- * Thêm nhiều ảnh vào một địa điểm (mục 1, 6.6, D23 PLAN.md).
+ * Thêm nhiều ảnh vào một địa điểm, lưu file trên Supabase Storage.
  *
  * - Vị trí bắt đầu = (`position` lớn nhất trong `existingPhotos`, hoặc −1) + 1;
  *   mỗi ảnh thêm thành công tiếp theo +1.
  * - Chỉ nhận `20 − existingPhotos.length` file đầu tiên (theo thứ tự trong
- *   `files`); phần dư được báo lỗi, không upload (D23).
- * - Mỗi file phải ≤ 25 MB (kiểm trước khi qua `prepareImageForUpload`, vì
- *   file HEIC gốc có thể đã hợp lệ nhưng ảnh JPEG sau chuyển đổi lại phình
- *   to hơn — D6b không giới hạn kích thước sau chuyển đổi ngoài số điểm ảnh).
- * - Chạy TUẦN TỰ từng ảnh một: `prepareImageForUpload` → lấy folder → lấy
- *   token → upload lên Drive → chèn dòng `photos`.
- * - Chèn dòng lỗi → xoá file vừa upload trên Drive (bù trừ, tránh ảnh mồ
- *   côi) rồi ghi nhận ảnh đó là lỗi, tiếp tục ảnh kế tiếp.
+ *   `files`); phần dư được báo lỗi, không tải lên (D23).
+ * - Mỗi file gốc phải ≤ 25 MB (kiểm trước khi nén).
+ * - Chạy TUẦN TỰ từng ảnh một: nén trên máy (`prepareImageForUpload`) → tạo
+ *   id ảnh và đường dẫn `<user_id>/<place_id>/<photo_id>.jpg` → tải file lên
+ *   Storage → chèn dòng `photos` cùng id đó.
+ * - Chèn dòng lỗi → xoá file vừa tải lên Storage (bù trừ, tránh file mồ côi)
+ *   rồi ghi nhận ảnh đó là lỗi, tiếp tục ảnh kế tiếp.
  *
  * @returns Số ảnh thêm thành công và danh sách ảnh lỗi (kèm lý do).
  * @throws {OfflineError} Khi đang offline (D13).
+ * @throws {AuthRequiredError} Khi không còn phiên đăng nhập.
  */
 export async function addPhotos(
   placeId: string,
@@ -87,6 +60,7 @@ export async function addPhotos(
     });
   }
 
+  const userId = await getCurrentUserId();
   let nextPosition =
     existingPhotos.length > 0 ? Math.max(...existingPhotos.map((photo) => photo.position)) + 1 : 0;
   let successCount = 0;
@@ -100,38 +74,33 @@ export async function addPhotos(
 
     try {
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        throw new DriveUploadError('image_too_large');
+        throw new PhotoStorageError('image_too_large');
       }
       const prepared = await prepareImageForUpload(file);
-      const folderId = await getPhotoFolderId();
-      const accessToken = await getDriveAccessToken();
-      const fileName = buildFileName(placeId, nextPosition, prepared.type);
+      const photoId = crypto.randomUUID();
+      const path = buildPhotoPath(userId, placeId, photoId);
 
-      const uploaded = await uploadFileToDrive({
-        file: prepared,
-        folderId,
-        accessToken,
-        fileName,
-        onProgress: (fraction) => onProgress?.(index, fraction),
-      });
+      await uploadPhotoObject(path, prepared.file);
+      onProgress?.(index, 1);
 
       try {
         await insertPhoto({
+          id: photoId,
           placeId,
-          driveFileId: uploaded.id,
-          mimeType: uploaded.mimeType,
-          width: uploaded.width,
-          height: uploaded.height,
-          sizeBytes: uploaded.size,
+          storagePath: path,
+          mimeType: 'image/jpeg',
+          width: prepared.width,
+          height: prepared.height,
+          sizeBytes: prepared.file.size,
           position: nextPosition,
         });
         successCount += 1;
         nextPosition += 1;
       } catch (insertError) {
-        // Chèn dòng thất bại: xoá file mồ côi trên Drive (bù trừ, mục 1 PLAN.md).
-        await apiClient.delete(`/api/photos/${uploaded.id}`).catch((cleanupError: unknown) => {
+        // Chèn dòng thất bại: xoá file mồ côi trên Storage (bù trừ).
+        await removePhotoObject(path).catch((cleanupError: unknown) => {
           logger.error('orphan_photo_cleanup_failed', {
-            driveFileId: uploaded.id,
+            storagePath: path,
             message: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
           });
         });
@@ -146,9 +115,9 @@ export async function addPhotos(
   return { successCount, errors };
 }
 
-/** Xoá một ảnh: xoá file trên Google Drive trước, rồi mới xoá dòng dữ liệu. */
+/** Xoá một ảnh: xoá file trên Storage trước, rồi mới xoá dòng dữ liệu. */
 export async function removePhoto(photo: PhotoRef): Promise<void> {
   assertOnline();
-  await apiClient.delete(`/api/photos/${photo.driveFileId}`);
+  await removePhotoObject(photo.storagePath);
   await deletePhotoRow(photo.id);
 }

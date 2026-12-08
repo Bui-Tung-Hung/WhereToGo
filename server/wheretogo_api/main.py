@@ -53,13 +53,26 @@ def create_app() -> FastAPI:
         lifespan=_lifespan,
     )
 
-    # CORS must be the first middleware added so its headers reach every response,
-    # including ones produced by later middleware or exception handlers.
+    # Starlette wraps each newly added middleware around the ones added before it,
+    # so the last one added runs first. The order below therefore runs as
+    # request-id -> CORS -> error catcher -> route: an unexpected exception is turned
+    # into a JSON 500 inside CORS (so the response still carries CORS headers) and
+    # the request-id middleware still logs `request_completed` for it.
+    @app.middleware("http")
+    async def _unhandled_error_middleware(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Turn any exception escaping the route into the app's generic JSON 500."""
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            return await unhandled_error_handler(request, exc)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_origin_regex=settings.allowed_origin_regex,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["X-Request-ID"],
         max_age=600,
@@ -89,6 +102,7 @@ def create_app() -> FastAPI:
 
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
+    # Last resort for errors raised outside the error-catching middleware.
     app.add_exception_handler(Exception, unhandled_error_handler)
 
     app.include_router(api_router, prefix="/api")
