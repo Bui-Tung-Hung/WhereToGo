@@ -20,7 +20,7 @@ order by bang;
 
 
 -- ===== PHẦN TRƯỚC: bảng ánh xạ ảnh =====
--- Chạy trên LAPTOP, sau restore, TRƯỚC migration 20261208000100. Mong đợi: 4 dòng.
+-- Chạy trên LAPTOP, sau restore, TRƯỚC migration 20261208000100. Mong đợi: 9 dòng (bằng `photos` ở PHẦN 0).
 -- Lưu kết quả vào ~/wheretogo/migration/photo-map.txt (migration sẽ xoá cột drive_file_id).
 select pl.name as quan,
        p.position as vi_tri,
@@ -64,7 +64,7 @@ where p.storage_path is null or p.storage_path = ''
 order by muc;
 
 
--- ===== PHẦN SAU-2: chạy SAU khi tải 4 ảnh cũ lên (chạy lại ở GATE D) =====
+-- ===== PHẦN SAU-2: chạy SAU khi xoá 9 dòng ảnh thử (P29) (chạy lại ở GATE D) =====
 -- Mong đợi: mọi da_co_file = true; dòng file_mo_coi = 0.
 select p.storage_path,
        (o.id is not null) as da_co_file,

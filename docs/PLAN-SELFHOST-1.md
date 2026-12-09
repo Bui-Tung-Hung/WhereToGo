@@ -16,7 +16,7 @@ Bảo mật khi làm: Claude không mở, không in file `.env`, `.env.local`, `
 1. Supabase tự host bằng Docker trên laptop Ubuntu 16 GB. Cổng chỉ mở cho chính máy (127.0.0.1). Khoá ký ES256. Đăng nhập Google. Tự chạy lại sau khi bật máy. Không ngủ khi gập máy.
 2. Ra Internet bằng Tailscale Funnel: URL HTTPS cố định `https://<host>`, 0 đồng. Studio chỉ mở trong tailnet.
 3. Chuyển dữ liệu từ Supabase cloud sang laptop bằng dump/restore. Giữ nguyên id tài khoản và id dữ liệu.
-4. Ảnh: chuyển từ Google Drive sang Supabase Storage (bucket riêng tư) + imgproxy. Web tải lên, hiển thị, xoá ảnh qua Storage và nén ảnh trên máy trước khi tải. 4 ảnh cũ chuyển bằng tay.
+4. Ảnh: chuyển từ Google Drive sang Supabase Storage (bucket riêng tư) + imgproxy. Web tải lên, hiển thị, xoá ảnh qua Storage và nén ảnh trên máy trước khi tải. 9 ảnh cũ là ảnh thử, không chuyển; xoá 9 dòng `photos` trên laptop (P29).
 5. Bỏ toàn bộ code Google Drive ở web, server và jobs. API chỉ còn đọc link Maps, vẫn chạy ở Vercel.
 6. Sao lưu DB và ảnh ra thư mục khác trên laptop, mỗi ngày.
 7. Sửa 2 lỗi cũ:
@@ -69,6 +69,12 @@ Bảo mật khi làm: Claude không mở, không in file `.env`, `.env.local`, `
 | P22 | Laptop không ngủ | Mask `sleep.target`, `suspend.target`, `hibernate.target`, `hybrid-sleep.target`; `HandleLidSwitch=ignore` cho cả 3 trường hợp gập máy |
 | P23 | Supabase cloud cũ | Không xoá trong đợt 1. Để tự tạm dừng khi không còn ai dùng. File dump giữ tới khi user cho xoá project cloud |
 | P24 | Google Cloud, GitHub, Vercel | Thêm redirect URI mới, giữ URI cloud tới khi xoá project cloud. Bỏ scope `drive.file` ở Data Access. Xoá 5 GitHub Secrets và 4 biến Vercel cũ sau khi chuyển xong (GATE F) |
+| P25 | Dump dữ liệu (sửa trong EXECUTE, 2026-12-08) | Lệnh dump dữ liệu thêm `--schema auth,public`. Lý do: lần restore đầu lỗi `permission denied for table buckets_vectors` vì `postgres` tự host không có quyền ghi một số bảng nội bộ của `storage`; mọi bảng `storage` trên cloud đều rỗng. Giữ `roles.sql`, `schema.sql` và lệnh restore |
+| P26 | Số ảnh cũ (sửa trong EXECUTE, 2026-12-08) | Cloud có 9 dòng `photos` (PHẦN 0), không phải 4. PHẦN TRƯỚC mong đợi 9 dòng; chuyển 9 ảnh bằng tay |
+| P27 | Cách tải ảnh cũ lên (sửa trong EXECUTE, 2026-12-09) | Không dùng nút New folder của Studio (tạo file rỗng `.emptyFolderPlaceholder`: thành file mồ côi ở SAU-2, bucket chỉ nhận ảnh). Tải 9 ảnh từ Drive (đúng tài khoản sở hữu) về `%USERPROFILE%\Downloads\wtg-photos\tai-ve`; xếp vào `...\wtg-photos\upload\<user_id>\<place_id>\<photo_id>.<đuôi>` (Claude đưa đoạn PowerShell ghép theo đúng số byte, chỉ trong chat); kéo thả các thư mục `<user_id>` vào gốc bucket `place-photos` trong Studio |
+| P28 | Mạng của laptop (sửa trong EXECUTE, 2026-12-09) | Wi-Fi yếu (54%, −72 dBm) và `wifi.powersave = 3` làm rớt gói lớn (ping 1400 byte tới router mất 40%), Studio kẹt ở tải trang. Tắt tiết kiệm điện Wi-Fi bằng `/etc/NetworkManager/conf.d/wifi-powersave-off.conf` (`wifi.powersave = 2`) + restart NetworkManager; ưu tiên cắm dây mạng, nếu không thì đặt máy gần điểm phát. Ghi ở SELFHOST.md mục 2 |
+| P29 | Ảnh cũ là ảnh thử (sửa trong EXECUTE, 2026-12-09) | User cho biết 9 ảnh cũ chỉ là ảnh thử: KHÔNG chuyển (thay P27). Xoá 9 dòng `public.photos` trên laptop bằng `delete from public.photos returning id, storage_path;` (mong đợi 9 dòng). Không có FK hay trigger nào trỏ tới `photos`. Bản gốc còn ở DB cloud (P23), `~/wheretogo/migration/data.sql` và Drive. SAU-2 mong đợi chỉ còn `file_mo_coi` = 0 |
+| P30 | Lỗi policy tải ảnh (sửa trong EXECUTE, 2026-12-09) | Ở bước 50, mọi lần tải ảnh đều lỗi `new row violates row-level security policy for table "objects"`. Nguyên nhân: trong `place_photos_insert_own` (migration `20261208000100`), chữ `name` trong `exists (select 1 from public.places p ...)` bị hiểu là `places.name`. Sửa bằng migration mới `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql`: `alter policy` ghi rõ `objects.name` ở cả 2 chỗ, không sửa file migration cũ. User chạy trong Studio; Claude kiểm qua SSH (`with_check` dùng `objects.name`; thử insert trong giao dịch rồi rollback: quán của mình được, quán lạ bị chặn). Rồi làm lại bước 50 |
 
 ---
 
@@ -144,7 +150,7 @@ Header giống file kiểm tra cũ: CHỈ ĐỌC, chạy trong SQL Editor, mỗi
 - **PHẦN TRƯỚC, bảng ánh xạ ảnh.** Chạy trên laptop, sau restore, trước migration.
   - Cột `quan` (tên quán), `vi_tri` (`position`), `photo_id`, `drive_file_id`, `mime_type`, `size_bytes`, `storage_path`.
   - `storage_path` tính đúng công thức ở 3.1.B.2.
-  - Sắp theo `quan`, `vi_tri`. Mong đợi: 4 dòng.
+  - Sắp theo `quan`, `vi_tri`. Mong đợi: 9 dòng.
 - **PHẦN SAU-1.** Chạy ngay sau migration. Cột `muc | chi_tiet | so_luong`, gồm 5 mục:
 
   | `muc` | Nội dung | Mong đợi |
@@ -154,7 +160,7 @@ Header giống file kiểm tra cũ: CHỈ ĐỌC, chạy trong SQL Editor, mỗi
   | `cot_drive_file_id` | Số cột tên `drive_file_id` trong `public.photos`, đếm từ `information_schema.columns` | 0 |
   | `bang_google_credentials` | `to_regclass('public.google_credentials') is null` | `true` |
   | `anh_khong_duong_dan` | Số dòng `photos` có `storage_path` rỗng | 0 |
-- **PHẦN SAU-2.** Chạy sau khi tải 4 ảnh cũ lên, và chạy lại ở GATE D.
+- **PHẦN SAU-2.** Chạy sau khi xoá 9 dòng ảnh thử (P29), và chạy lại ở GATE D.
   - Mỗi dòng `photos` một dòng: `storage_path`, `da_co_file` (left join `storage.objects` theo `bucket_id = 'place-photos'` và `name = storage_path`), `kich_thuoc` (`metadata->>'size'`).
   - Cộng thêm 1 dòng `file_mo_coi`: số object trong bucket không có dòng `photos` nào trỏ tới.
   - Mong đợi: mọi `da_co_file = true`, `file_mo_coi = 0`.
@@ -166,6 +172,7 @@ Header giống file kiểm tra cũ: CHỈ ĐỌC, chạy trong SQL Editor, mỗi
 ### 4.1 File mới
 
 - `supabase/migrations/20261208000100_photos_to_storage.sql` (mục 3.1)
+- `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` (P30)
 - `supabase/checks/20261208000100_verify.sql` (mục 3.2)
 - `web/src/features/auth/authBootstrap.ts` + `authBootstrap.test.ts` (mục 5.1)
 - `web/src/features/photos/photoStorage.ts` + `photoStorage.test.ts` (mục 5.3)
@@ -703,7 +710,7 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
    5. Dump 3 lần:
       - `supabase db dump --db-url "$OLD_DB_URL" -f roles.sql --role-only`
       - `supabase db dump --db-url "$OLD_DB_URL" -f schema.sql`
-      - `supabase db dump --db-url "$OLD_DB_URL" -f data.sql --use-copy --data-only`
+      - `supabase db dump --db-url "$OLD_DB_URL" -f data.sql --use-copy --data-only --schema auth,public`
       - Nếu CLI báo không có cờ `--db-url`: dừng, gửi `supabase db dump --help` cho Claude.
    6. `unset OLD_DB_URL`.
    7. `docker cp ~/wheretogo/migration supabase-db:/tmp/`.
@@ -713,11 +720,8 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
    - Lỗi ở bước 8: toàn bộ được huỷ (single-transaction). KHÔNG sửa tay; gửi nguyên thông báo lỗi cho Claude.
 9. **Ảnh và môi trường thử trên máy Windows.**
    - Thứ tự: PHẦN TRƯỚC → lưu kết quả vào `~/wheretogo/migration/photo-map.txt` → chạy migration → PHẦN SAU-1.
-   - Với từng dòng của bảng ánh xạ:
-     1. Mở `https://drive.google.com/file/d/<drive_file_id>/view` → Tải xuống.
-     2. Đổi tên file thành phần cuối của `storage_path`.
-     3. Trong Studio → Storage → `place-photos`, tạo thư mục `<user_id>` rồi `<place_id>`, tải file lên đúng chỗ.
-   - Rồi chạy PHẦN SAU-2.
+   - Ảnh cũ (P29): 9 ảnh cũ là ảnh thử, không chuyển. Xoá 9 dòng trên laptop bằng `delete from public.photos returning id, storage_path;` (mong đợi 9 dòng; bản gốc còn ở DB cloud, `data.sql`, Drive).
+   - Rồi chạy PHẦN SAU-2 (mong đợi chỉ còn `file_mo_coi` = 0).
    - Cuối mục, cách đặt `web/.env.local` và `server/.env` cho GATE D (user tự sửa):
      - `web/.env.local`: `VITE_SUPABASE_URL=https://<host>`, `VITE_SUPABASE_PUBLISHABLE_KEY=<publishable>`, `VITE_API_BASE_URL=http://localhost:8000`.
      - `server/.env`: chỉ còn `SUPABASE_URL=https://<host>`, `ALLOWED_ORIGINS=http://localhost:5173`, `LOG_LEVEL=INFO`.
@@ -750,7 +754,7 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
   - "Từ tháng 12/2026, WhereToGo chạy Supabase tự host trên laptop Ubuntu: làm theo [SELFHOST.md](SELFHOST.md).
   - File này giữ lại để tham khảo cách cài trên Supabase cloud.
   - Các phần về Google Drive, khoá mã hoá refresh token (bước 6), GitHub Secrets, `keepalive` và `backup` không còn dùng."
-- Bước 5: thêm dòng 7 `supabase/migrations/20261208000100_photos_to_storage.sql`.
+- Bước 5: thêm dòng 7 `supabase/migrations/20261208000100_photos_to_storage.sql` và dòng 8 `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` (P30).
 - Không sửa chỗ khác.
 
 ### 10.3 `README.md`
@@ -870,16 +874,16 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
 41. `[USER]` Từ bước này tới hết bước 54, không thêm hay sửa dữ liệu trên app.
 42. `[USER]` SELFHOST.md mục 8 (CLI, PHẦN 0 trên cloud, dump, restore, PHẦN 0 trên laptop).
 43. `[USER]` Chạy PHẦN TRƯỚC trên Studio laptop, gửi bảng cho Claude, lưu vào `~/wheretogo/migration/photo-map.txt`.
-44. `[USER]` Chạy migration `20261208000100_photos_to_storage.sql` trong Studio laptop (đúng một lần), rồi PHẦN SAU-1.
-45. `[USER]` Tải 4 ảnh từ Drive, đổi tên, tải lên Studio Storage đúng đường dẫn (SELFHOST.md mục 9), rồi chạy PHẦN SAU-2.
-46. `[GATE C]` Claude đối chiếu: PHẦN 0 cloud = laptop; PHẦN TRƯỚC 4 dòng; SAU-1 đúng 5 mục; SAU-2 mọi `da_co_file = true`, `file_mo_coi = 0`.
+44. `[USER]` Chạy migration `20261208000100_photos_to_storage.sql` trong Studio laptop (đúng một lần), rồi `20261209000100_fix_place_photos_insert_policy.sql` (P30), rồi PHẦN SAU-1.
+45. `[USER]` Xoá 9 dòng ảnh thử trong Studio (`delete from public.photos returning id, storage_path;`, mong đợi 9 dòng), rồi chạy PHẦN SAU-2 (P29, SELFHOST.md mục 9).
+46. `[GATE C]` Claude đối chiếu: PHẦN 0 cloud = laptop; PHẦN TRƯỚC 9 dòng; SAU-1 đúng 5 mục; lệnh xoá trả 9 dòng; SAU-2 chỉ còn `file_mo_coi = 0`; kiểm qua SSH `photos` còn 0 dòng.
 
 **I. Thử trên máy tính (GATE D)**
 47. `[USER]` Sửa `web/.env.local` và `server/.env` theo SELFHOST.md mục 9; chạy API local trong terminal riêng.
 48. Claude chạy `web-dev` (cổng 5173) trong Browser pane. `[USER]` tự đăng nhập Google trong pane (Claude không nhập thông tin đăng nhập).
 49. Claude kiểm trên pane:
     - Trang chủ hiện 3 quán.
-    - 4 ảnh cũ hiện ở thẻ và ở thư viện ảnh; request `/storage/v1/render/image/authenticated/place-photos/…` trả 200.
+    - Thẻ quán không còn ảnh cũ (P29), console không có lỗi tải ảnh.
     - Header token trong localStorage `wtg-auth` có `alg` = `ES256` (chỉ giải mã và in phần header, không in token).
     - Dán link Maps rút gọn đọc được (API local).
     - Cài đặt không còn mục Drive.

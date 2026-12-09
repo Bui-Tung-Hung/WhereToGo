@@ -33,6 +33,15 @@ printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHa
 
 Cấu hình gập máy có hiệu lực sau lần khởi động lại ở mục 11.
 
+**Mạng (P28).** Nên cắm dây mạng (Zenbook 14 cần bộ chuyển USB-C sang Ethernet). Nếu dùng Wi-Fi, đặt máy gần điểm phát và tắt tiết kiệm điện Wi-Fi (bật thì trễ và rớt gói lớn, Studio và app tải mãi không xong):
+
+```bash
+printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/wifi-powersave-off.conf
+sudo systemctl restart NetworkManager
+```
+
+**Mong đợi:** lệnh `tee` in lại 2 dòng của file; mạng rớt vài giây rồi tự nối lại. Kiểm: `ping -c 10 -s 1400 <địa chỉ router>` mất 0%.
+
 ## 3. Cài Docker
 
 1. Làm theo trang chính thức "Install Docker Engine on Ubuntu", cách **apt repository**: https://docs.docker.com/engine/install/ubuntu/
@@ -194,9 +203,11 @@ Từ bước này tới khi chuyển hẳn (GATE E), **không thêm hay sửa d�
    ```bash
    supabase db dump --db-url "$OLD_DB_URL" -f roles.sql --role-only
    supabase db dump --db-url "$OLD_DB_URL" -f schema.sql
-   supabase db dump --db-url "$OLD_DB_URL" -f data.sql --use-copy --data-only
+   supabase db dump --db-url "$OLD_DB_URL" -f data.sql --use-copy --data-only --schema auth,public
    ```
    Nếu CLI báo không có cờ `--db-url`: dừng, gửi kết quả `supabase db dump --help` cho Claude.
+   Cảnh báo `--db-url is deprecated` (CLI 3.x) là bình thường, cứ chạy tiếp.
+   Dữ liệu chỉ lấy `auth` và `public`: Storage trên cloud rỗng (ảnh cũ ở Drive), và `postgres` trên bản tự host không có quyền ghi vào một số bảng nội bộ của `storage` (lần chạy ngày 2026-12-08 lỗi `permission denied for table buckets_vectors`).
 6. Xoá URI khỏi phiên:
    ```bash
    unset OLD_DB_URL
@@ -224,17 +235,19 @@ Lỗi ở bước 8: toàn bộ được huỷ (single-transaction), DB laptop k
 
 **Thứ tự** (trong Studio → SQL Editor):
 
-1. Chạy **PHẦN TRƯỚC**. Lưu kết quả vào `~/wheretogo/migration/photo-map.txt` (dán bằng `nano`) và gửi bảng cho Claude. Mong đợi: 4 dòng.
-2. Dán toàn bộ `supabase/migrations/20261208000100_photos_to_storage.sql` → **Run**. Chạy đúng **một** lần.
+1. Chạy **PHẦN TRƯỚC**. Lưu kết quả vào `~/wheretogo/migration/photo-map.txt` (dán bằng `nano`) và gửi bảng cho Claude. Mong đợi: số dòng bằng `photos` ở PHẦN 0 (9 dòng).
+2. Dán toàn bộ `supabase/migrations/20261208000100_photos_to_storage.sql` → **Run**. Chạy đúng **một** lần. Rồi dán toàn bộ `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` → **Run** (P30).
 3. Chạy **PHẦN SAU-1**. Mong đợi: `bucket` = `false`, `26214400`, 3 loại ảnh; `policy_anh` = 3; `cot_drive_file_id` = 0; `bang_google_credentials` = `true`; `anh_khong_duong_dan` = 0.
 
-**Chuyển 4 ảnh cũ** — với từng dòng của bảng ánh xạ (`photo-map.txt`):
+**Ảnh cũ (P29).** 9 ảnh cũ trên Drive chỉ là ảnh thử nên **không chuyển**. Xoá 9 dòng của chúng trên laptop (bản gốc vẫn còn ở DB cloud, file `~/wheretogo/migration/data.sql` và Drive):
 
-1. Mở `https://drive.google.com/file/d/<drive_file_id>/view` → **Tải xuống**.
-2. Đổi tên file thành phần cuối của `storage_path` (dạng `<photo_id>.jpg`, `.png` hoặc `.webp`).
-3. Trong Studio → **Storage** → bucket `place-photos`: tạo thư mục `<user_id>`, trong đó tạo thư mục `<place_id>`, rồi tải file lên đúng thư mục đó (đường dẫn cuối cùng phải trùng `storage_path`).
+```sql
+delete from public.photos returning id, storage_path;
+```
 
-Rồi chạy **PHẦN SAU-2**. Mong đợi: mọi `da_co_file = true`, `file_mo_coi = 0`.
+**Mong đợi:** trả về đúng 9 dòng. Trên laptop không hoàn tác được.
+
+Rồi chạy **PHẦN SAU-2**. Mong đợi: chỉ còn dòng `file_mo_coi` = 0.
 
 **Môi trường thử trên máy Windows (GATE D)** — bạn tự sửa 2 file (Claude không mở các file này):
 

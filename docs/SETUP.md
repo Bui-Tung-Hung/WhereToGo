@@ -76,6 +76,7 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 5. `supabase/migrations/20261016000100_categories_swipes_favorites_story.sql`
 6. `supabase/migrations/20261016000200_drop_legacy_tags.sql` — **chỉ chạy sau khi bản web mới đã lên** (xem mục "Nâng cấp giao diện phần 1" bên dưới nếu app đã có dữ liệu).
 7. `supabase/migrations/20261208000100_photos_to_storage.sql`
+8. `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql`
 
 ## Bước 6 — Khoá mã hoá refresh token
 
