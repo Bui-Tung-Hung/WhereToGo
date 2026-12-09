@@ -236,7 +236,7 @@ Lỗi ở bước 8: toàn bộ được huỷ (single-transaction), DB laptop k
 **Thứ tự** (trong Studio → SQL Editor):
 
 1. Chạy **PHẦN TRƯỚC**. Lưu kết quả vào `~/wheretogo/migration/photo-map.txt` (dán bằng `nano`) và gửi bảng cho Claude. Mong đợi: số dòng bằng `photos` ở PHẦN 0 (9 dòng).
-2. Dán toàn bộ `supabase/migrations/20261208000100_photos_to_storage.sql` → **Run**. Chạy đúng **một** lần. Rồi dán toàn bộ `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` → **Run** (P30).
+2. Dán toàn bộ `supabase/migrations/20261208000100_photos_to_storage.sql` → **Run**. Chạy đúng **một** lần. Rồi dán toàn bộ `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` → **Run** (P30). Rồi dán toàn bộ `supabase/migrations/20261209000200_list_orphan_photo_paths.sql` → **Run** (P33).
 3. Chạy **PHẦN SAU-1**. Mong đợi: `bucket` = `false`, `26214400`, 3 loại ảnh; `policy_anh` = 3; `cot_drive_file_id` = 0; `bang_google_credentials` = `true`; `anh_khong_duong_dan` = 0.
 
 **Ảnh cũ (P29).** 9 ảnh cũ trên Drive chỉ là ảnh thử nên **không chuyển**. Xoá 9 dòng của chúng trên laptop (bản gốc vẫn còn ở DB cloud, file `~/wheretogo/migration/data.sql` và Drive):
@@ -339,6 +339,7 @@ Các lệnh chạy trong `~/wheretogo/supabase-project`:
 - Khi laptop tắt, app trên iPhone vẫn mở được dữ liệu đã lưu tạm, nhưng không tải được dữ liệu mới và ảnh chưa từng xem.
 - Bản sao lưu nằm ở `~/wheretogo/backups` (chủ sở hữu là root, xem bằng `sudo ls -la ~/wheretogo/backups`). Giữ 14 bản mới nhất.
 - Xem lịch sao lưu: `systemctl list-timers wheretogo-backup.timer`. Xem kết quả lần chạy gần nhất: `journalctl -u wheretogo-backup.service -n 30 --no-pager`.
+- Mỗi lần mở app (đã đăng nhập), app tự xoá file ảnh mồ côi của chính bạn: file trên Storage không có dòng `photos`, tạo trước đó hơn 1 giờ. File kiểu này thường do iPhone không nhận được câu trả lời lúc tải ảnh lên (P33).
 
 ## 13. Nhật ký cài đặt
 

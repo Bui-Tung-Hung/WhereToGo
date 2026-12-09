@@ -4,8 +4,13 @@ import { assertOnline } from '../../lib/onlineGuard';
 import { getCurrentUserId } from '../auth/authService';
 import type { PhotoRef } from '../places/types';
 import { prepareImageForUpload } from './imageConversion';
-import { deletePhotoRow, insertPhoto } from './photoRepository';
-import { buildPhotoPath, removePhotoObject, uploadPhotoObject } from './photoStorage';
+import { deletePhotoRow, insertPhoto, listOrphanPhotoPaths } from './photoRepository';
+import {
+  buildPhotoPath,
+  removePhotoObject,
+  removePhotoObjects,
+  uploadPhotoObject,
+} from './photoStorage';
 
 /** Tối đa 20 ảnh mỗi địa điểm (D23 PLAN.md). */
 const MAX_PHOTOS_PER_PLACE = 20;
@@ -36,6 +41,9 @@ export interface AddPhotosResult {
  *   Storage → chèn dòng `photos` cùng id đó.
  * - Chèn dòng lỗi → xoá file vừa tải lên Storage (bù trừ, tránh file mồ côi)
  *   rồi ghi nhận ảnh đó là lỗi, tiếp tục ảnh kế tiếp.
+ * - Tải lên mà không nhận được câu trả lời (mạng yếu): file có thể đã nằm trên
+ *   Storage mà không có dòng `photos`. Ảnh vẫn bị báo lỗi; `cleanupOrphanPhotos`
+ *   xoá file đó ở lần mở app sau, khi đã quá 1 giờ (P33).
  *
  * @returns Số ảnh thêm thành công và danh sách ảnh lỗi (kèm lý do).
  * @throws {OfflineError} Khi đang offline (D13).
@@ -120,4 +128,23 @@ export async function removePhoto(photo: PhotoRef): Promise<void> {
   assertOnline();
   await removePhotoObject(photo.storagePath);
   await deletePhotoRow(photo.id);
+}
+
+/**
+ * Xoá các file ảnh mồ côi của user đang đăng nhập (P33 PLAN-SELFHOST-1.md):
+ * file trên Storage tạo trước đó hơn 1 giờ mà không có dòng `photos`, tối đa
+ * 100 file mỗi lần. Gọi mỗi lần mở app từ `AuthProvider`.
+ *
+ * @throws {OfflineError} Khi đang offline (D13).
+ * @throws {ApiError} Khi RPC `list_orphan_photo_paths` lỗi.
+ * @throws {PhotoStorageError} `delete_failed` khi Storage không xoá được.
+ */
+export async function cleanupOrphanPhotos(): Promise<void> {
+  assertOnline();
+  const paths = await listOrphanPhotoPaths();
+  if (paths.length === 0) {
+    return;
+  }
+  await removePhotoObjects(paths);
+  logger.info('orphan_photos_removed', { count: paths.length });
 }

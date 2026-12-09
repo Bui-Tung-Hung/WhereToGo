@@ -1,6 +1,6 @@
 # KẾ HOẠCH TỰ HOST — ĐỢT 1: HẠ TẦNG
 
-**Đợt 1 xong: 2026-12-09.** GATE B–F đạt; các sửa đổi trong EXECUTE ghi ở P25–P32.
+**Đợt 1 xong: 2026-12-09.** GATE B–F đạt; các sửa đổi trong EXECUTE ghi ở P25–P32. REVIEW: chấp nhận 14 lệch nhỏ, sửa thêm P33 (mục 13).
 
 Ngày: 2026-12-08. Chế độ: **PLAN** (chưa thực hiện cho tới khi user gõ `ENTER EXECUTE MODE`).
 Nguồn quyết định: hội thoại RESEARCH/INNOVATE ngày 2026-12-07 và 2026-12-08. A: Tailscale Funnel; B1: web ở GitHub Pages; C3: API chỉ còn đọc link Maps; D1: Supabase Storage + imgproxy; S1: giữ Supabase (tự host); G1: hạ tầng trước, phân quyền (E3, F1) ở đợt 2, giao diện ở đợt 3; H: sao lưu ra thư mục khác; sửa luôn 2 lỗi cũ.
@@ -79,6 +79,7 @@ Bảo mật khi làm: Claude không mở, không in file `.env`, `.env.local`, `
 | P30 | Lỗi policy tải ảnh (sửa trong EXECUTE, 2026-12-09) | Ở bước 50, mọi lần tải ảnh đều lỗi `new row violates row-level security policy for table "objects"`. Nguyên nhân: trong `place_photos_insert_own` (migration `20261208000100`), chữ `name` trong `exists (select 1 from public.places p ...)` bị hiểu là `places.name`. Sửa bằng migration mới `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql`: `alter policy` ghi rõ `objects.name` ở cả 2 chỗ, không sửa file migration cũ. User chạy trong Studio; Claude kiểm qua SSH (`with_check` dùng `objects.name`; thử insert trong giao dịch rồi rollback: quán của mình được, quán lạ bị chặn). Rồi làm lại bước 50 |
 | P31 | Deploy API lên Vercel (sửa trong EXECUTE, 2026-12-09) | Ignored Build Step (`git diff HEAD^ HEAD --quiet -- .`, thư mục `server/`) huỷ mọi bản deploy của commit không sửa `server/` (`28cab09`), kể cả Redeploy và Create Deployment từ `main`. Cách xử lý: Create Deployment từ commit cuối có sửa `server/` (`f648c08`; code `server/` giống hệt `28cab09`). Vercel chỉ cho tạo Preview từ một commit, nên tạo Preview rồi Promote to Production (build lại bằng biến Production). Không đổi cài đặt Vercel, không thêm commit. Kiểm: `/api/google/access-token` và `/api/photos/x/thumbnail` trả 404, `/api/health` trả `ok` |
 | P32 | Ảnh tải lên không gắn vào quán (sửa trong EXECUTE, 2026-12-09) | Ở bước 54, trên iPhone, một ảnh 844 KB mất 12,2 giây để tải lên (Wi-Fi laptop lại yếu: ping 1400 byte tới router mất 10%, trễ tới 112 ms). File đã lên Storage (200) nhưng app không tạo dòng `photos`, nên quán không có ảnh và còn 1 file mồ côi. User không dời được laptop, không cắm được dây mạng, chấp nhận mạng yếu, nên bỏ bước sửa mạng. User xoá file mồ côi trong Studio; Studio tự tạo `.emptyFolderPlaceholder` khi thư mục rỗng nên xoá luôn thư mục rỗng đó. Thử lại trên iPhone (khoảng 2 giây): tải lên 200, lưu ảnh 201, xem ảnh 200; 2 file trong bucket khớp 2 dòng `photos`, không còn file mồ côi. Không sửa code app. Điểm yếu còn lại (khi không rõ tải ảnh thành hay bại, app không xoá file vừa tải) ghi ở REVIEW |
+| P33 | Dọn file ảnh mồ côi (sau REVIEW, 2026-12-09) | Mỗi lần mở app, web gọi RPC `list_orphan_photo_paths` (migration `20261209000200`) rồi xoá các file đó qua Storage API. Chi tiết ở mục 13 |
 
 ---
 
@@ -917,3 +918,55 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
 57. `[GATE F]` User gửi journal sao lưu, `ls` thư mục sao lưu, 20 dòng `pg_restore --list`, `docker compose ps` và `tailscale funnel status` sau khởi động lại, kết quả thử iPhone. Claude đối chiếu.
 58. `[USER]` Xoá 5 GitHub Secrets và 4 biến Vercel cũ (mục 9).
 59. Claude cập nhật SELFHOST.md mục Nhật ký (ngày, commit Supabase, các phiên bản user đã gửi) và ghi "Đợt 1 xong" vào đầu file kế hoạch này; `git add` 2 file. `[USER]` commit và push.
+
+## 13. Sau REVIEW (2026-12-09)
+
+### 13.1 Lệch đã chấp nhận
+
+User chấp nhận cả 14 lệch nhỏ mà REVIEW báo; không lệch nào làm hỏng chức năng.
+
+1. `supabase/checks/20261208000100_verify.sql`: giá trị cột `muc` có thêm chữ "(mong đợi …)", ví dụ `file_mo_coi (mong đợi 0)`; kế hoạch ghi đúng tên `bucket`, `policy_anh`, …, `file_mo_coi`.
+2. `server/wheretogo_api/config.py`: ví dụ trong docstring `supabase_url` đổi thành `https://<host>.ts.net`.
+3. `docs/SELFHOST.md` mục 2: thêm lệnh `sudo mkdir -p /etc/systemd/logind.conf.d`; ghi "khởi động lại ở mục 11" (mục 10.1 của kế hoạch ghi nhầm "mục 10").
+4. `docs/SELFHOST.md` mục 6, 8, 12: thêm câu dặn mở link bật Funnel ở lần chạy đầu, câu "cảnh báo `--db-url is deprecated` là bình thường", và chi tiết sao lưu (chủ sở hữu root, giữ 14 bản, laptop tắt thì không tải được dữ liệu mới).
+5. `docs/SETUP.md`: đoạn mở đầu viết thành khối trích dẫn, câu đầu in đậm.
+6. `docs/SELFHOST.md` mục 13 (bước 59): phiên bản Compose và Tailscale do Claude đọc qua SSH, không phải do user gửi; giá trị trùng với lúc GATE B.
+7. Bước 42 (GATE C): Claude chạy PHẦN 0 trên laptop qua SSH thay vì user chạy trong Studio.
+8. Bước 53: dùng curl tới GitHub API công khai thay cho `gh run list` (máy Windows không cài `gh`).
+9. P32 bước 4: lần kiểm thứ hai (sau khi xoá thư mục rỗng) do Claude chạy qua SSH thay vì user chạy SAU-2.
+10. P32 bước 1–2 (sửa mạng và kiểm mạng) bỏ qua vì user không dời được laptop, không cắm được dây mạng và chấp nhận mạng yếu.
+11. P32 bước 3: xoá thêm thư mục rỗng có `.emptyFolderPlaceholder` do Studio tự tạo.
+12. Bước 54: Claude dặn "bấm vào ảnh để xem to" trong khi app không có tính năng phóng to (kế hoạch chỉ ghi "ảnh").
+13. Bước 41 và 54: 2 ảnh thử được thêm vào quán thật Cơm Niêu Ngọc Lâm thay vì quán thử; cả 2 đã xoá, dữ liệu quán giống bản dump gốc, chỉ `updated_at` đổi.
+14. Bước 47 và 52: 2 lỗi tạm đã sửa: lần đăng nhập đầu ở GATE D đi vào cloud vì `web/.env.local` chưa đổi; Variable `VITE_API_BASE_URL` bị đổi nhầm sang laptop rồi trả lại trước khi push.
+
+### 13.2 P33: dọn file ảnh mồ côi
+
+**Vấn đề.** Khi iPhone không nhận được câu trả lời của lần tải ảnh lên (P32), file đã nằm trên laptop nhưng app báo lỗi và không tạo dòng `photos`. `addPhotos` chỉ xoá file khi bước lưu dòng ảnh lỗi, nên file kiểu này nằm lại mãi.
+
+**Quyết định.**
+
+| Mã | Nội dung |
+|---|---|
+| Q1 | File mồ côi: file trong bucket `place-photos`, nằm trong thư mục của user đang đăng nhập, không có dòng `photos` nào có `storage_path` trùng tên file, tạo cách đây hơn 1 giờ |
+| Q2 | Ngưỡng 1 giờ: từ lúc tải file lên đến lúc lưu dòng ảnh chỉ vài giây; 1 giờ đủ để không xoá nhầm file đang tải dở, kể cả khi dùng 2 máy cùng lúc |
+| Q3 | Dọn mỗi lần mở app, ngay khi biết đã đăng nhập, cùng chỗ tạo nhãn và nhóm mặc định (đúng 1 lần mỗi lần mở); chạy nền, không chặn màn hình |
+| Q4 | Tìm bằng hàm SQL `public.list_orphan_photo_paths()`, `security invoker` (RLS của `storage.objects` và `photos` vẫn áp dụng); chỉ `authenticated` được gọi |
+| Q5 | Xoá bằng `remove` của Storage API (policy `place_photos_delete_own`); không xoá thẳng trong `storage.objects` vì file trên đĩa vẫn còn |
+| Q6 | Mỗi lần tối đa 100 file, cũ nhất trước; còn thì lần mở sau xoá tiếp |
+| Q7 | Dọn lỗi (offline, mạng yếu, RPC lỗi): chỉ ghi log `warn`, không báo user; lần mở sau thử lại |
+| Q8 | Không đổi luồng `addPhotos`: khi mất câu trả lời, app vẫn báo ảnh lỗi; file cũ được dọn ở lần mở app sau |
+| Q9 | Phiên bản web `0.3.0` → `0.3.1` để thấy trong Cài đặt là bản mới đã lên |
+
+**File đổi.**
+
+- Mới: `supabase/migrations/20261209000200_list_orphan_photo_paths.sql`.
+- Web:
+  - `web/src/features/photos/photoStorage.ts`: thêm `removePhotoObjects`; `removePhotoObject` gọi lại hàm này.
+  - `web/src/features/photos/photoRepository.ts`: thêm `listOrphanPhotoPaths`.
+  - `web/src/features/photos/photoService.ts`: thêm `cleanupOrphanPhotos`, thêm 1 gạch đầu dòng vào JSDoc của `addPhotos`.
+  - `web/src/features/auth/AuthProvider.tsx`: gọi `cleanupOrphanPhotos` trong effect chạy một lần sau khi đăng nhập; đổi tên ref thành `hasRunSignedInTasksRef`.
+  - `web/package.json`, `web/package-lock.json`: `0.3.1`.
+- Tài liệu: `docs/SETUP.md` (bước 5, dòng 9), `docs/SELFHOST.md` (mục 9, 12, 13), file kế hoạch này (dòng 3, P33, mục 13).
+
+**Kết quả kiểm.** (điền sau GATE P33-B)

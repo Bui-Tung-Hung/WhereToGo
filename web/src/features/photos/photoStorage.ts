@@ -45,7 +45,18 @@ export async function uploadPhotoObject(path: string, file: File): Promise<void>
  * @throws {PhotoStorageError} `delete_failed` khi Storage trả lỗi.
  */
 export async function removePhotoObject(path: string): Promise<void> {
-  const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+  await removePhotoObjects([path]);
+}
+
+/**
+ * Xoá nhiều object ảnh khỏi bucket trong một lần gọi. Object không còn tồn
+ * tại không bị coi là lỗi.
+ *
+ * @param paths - Các đường dẫn object cần xoá.
+ * @throws {PhotoStorageError} `delete_failed` khi Storage trả lỗi.
+ */
+export async function removePhotoObjects(paths: readonly string[]): Promise<void> {
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([...paths]);
   if (error) {
     throw new PhotoStorageError('delete_failed', undefined, error);
   }

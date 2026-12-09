@@ -4,6 +4,7 @@ import { createContext, useEffect, useRef, useState, type ReactNode } from 'reac
 import { logger } from '../../lib/logger';
 import { AUTH_STORAGE_KEY, supabase } from '../../lib/supabaseClient';
 import { seedDefaultCategories } from '../categories/categoryRepository';
+import { cleanupOrphanPhotos } from '../photos/photoService';
 import { QUERY_KEYS } from '../places/queryKeys';
 import { seedDefaultTags } from '../tags/tagRepository';
 import {
@@ -40,14 +41,15 @@ export interface AuthProviderProps {
  *
  * Khi `status` chuyển sang `signed_in`: gọi `seedDefaultTags()` và
  * `seedDefaultCategories()` đúng một lần mỗi lần mở app (tạo nhãn và nhóm mặc
- * định nếu chưa có) rồi làm mới cache `['tags']`/`['categories']`.
+ * định nếu chưa có) rồi làm mới cache `['tags']`/`['categories']`. Cùng lúc đó
+ * gọi `cleanupOrphanPhotos()` (P33) để xoá file ảnh mồ côi; lỗi chỉ ghi log `warn`.
  */
 export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element {
   const [state, setState] = useState<AuthState>(() =>
     initialAuthState(readStoredSession(getBrowserStorage(), AUTH_STORAGE_KEY)),
   );
   const queryClient = useQueryClient();
-  const hasSeededDefaultsRef = useRef(false);
+  const hasRunSignedInTasksRef = useRef(false);
   const { status } = state;
 
   useEffect(() => {
@@ -70,12 +72,12 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
     };
   }, []);
 
-  // Seed nhãn và nhóm mặc định một lần mỗi lần mở app, ngay khi vừa xác định đã đăng nhập.
+  // Việc chạy một lần mỗi lần mở app, ngay khi vừa xác định đã đăng nhập: seed nhãn, nhóm mặc định và dọn file ảnh mồ côi.
   useEffect(() => {
-    if (status !== 'signed_in' || hasSeededDefaultsRef.current) {
+    if (status !== 'signed_in' || hasRunSignedInTasksRef.current) {
       return;
     }
-    hasSeededDefaultsRef.current = true;
+    hasRunSignedInTasksRef.current = true;
     void seedDefaultTags()
       .then(() => {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
@@ -94,6 +96,11 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
           message: error instanceof Error ? error.message : String(error),
         });
       });
+    void cleanupOrphanPhotos().catch((error: unknown) => {
+      logger.warn('orphan_photo_sweep_failed', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    });
   }, [status, queryClient]);
 
   const value: AuthContextValue = {

@@ -73,3 +73,13 @@ export async function insertPhoto(input: InsertPhotoInput): Promise<PhotoRef> {
 export async function deletePhotoRow(id: string): Promise<void> {
   await assertNoError(supabase.from('photos').delete().eq('id', id));
 }
+
+/**
+ * Đường dẫn các file ảnh mồ côi của user đang đăng nhập (RPC
+ * `list_orphan_photo_paths`, P33 PLAN-SELFHOST-1.md): file trên Storage tạo
+ * trước đó hơn 1 giờ mà không có dòng `photos`. Tối đa 100, cũ nhất trước.
+ */
+export async function listOrphanPhotoPaths(): Promise<string[]> {
+  const paths = await unwrap<string[]>(supabase.rpc('list_orphan_photo_paths'));
+  return paths ?? [];
+}
