@@ -969,4 +969,15 @@ User chấp nhận cả 14 lệch nhỏ mà REVIEW báo; không lệch nào làm
   - `web/package.json`, `web/package-lock.json`: `0.3.1`.
 - Tài liệu: `docs/SETUP.md` (bước 5, dòng 9), `docs/SELFHOST.md` (mục 9, 12, 13), file kế hoạch này (dòng 3, P33, mục 13).
 
-**Kết quả kiểm.** (điền sau GATE P33-B)
+**Kết quả kiểm (2026-12-09).**
+
+- Bước 9: user chạy migration trong Studio, kết quả "Success. No rows returned".
+- GATE P33-A đạt:
+  - Hàm có `prosecdef = f`, `provolatile = s`, `proconfig = {search_path=public}`, trả `text[]`; `anon` không được gọi, `authenticated` được gọi.
+  - Thử 4 file O1–O4 trong một giao dịch kết thúc bằng ROLLBACK: hàm trả đúng `{O1}`. Sau ROLLBACK bucket còn 0 object, `photos` 0 dòng.
+- Bước 11: bước 11 chỉ có 1 object, Studio không tạo `.emptyFolderPlaceholder`. File thử `e39a1e63-…/1.jpg` (46 458 byte) tải lên lúc 17:26:12 giờ VN. Kỳ vọng của bước 11 đã sửa ở PLAN, user duyệt.
+- Bước 13: commit `1ce6475`, ci và deploy-web đều xanh.
+- GATE P33-B đạt:
+  - User mở lại app trên iPhone, Cài đặt hiện `0.3.1`.
+  - Log `supabase-envoy` lúc 15:47:53 UTC (22:47 giờ VN): `POST /rest/v1/rpc/list_orphan_photo_paths` 200 rồi `DELETE /storage/v1/object/place-photos` 200 trong cùng giây.
+  - Bucket `place-photos` còn 0 object; `photos` vẫn 0 dòng.
