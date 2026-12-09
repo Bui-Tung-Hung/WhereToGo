@@ -346,3 +346,6 @@ KHÔNG ghi bí mật vào bảng này.
 
 | Ngày | Việc | Commit Supabase | `docker compose version` | `tailscale version` | Ghi chú |
 |---|---|---|---|---|---|
+| 2026-12-08 | Cài Supabase tự host, mở Funnel (mục 1–7, GATE B) | `f88693deb5b14792d36854164d8b7c254e727f44` | v5.8.1 | 1.106.4 | Ubuntu 22.04.5, Docker 29.10.1, Postgres 17.6.1.136; `<host>` = `wheretogo.tail9c1e44.ts.net` |
+| 2026-12-09 | Chuyển dữ liệu, migration ảnh + P30, chuyển hẳn web/API (mục 8–9, GATE C–E) | `f88693deb5b14792d36854164d8b7c254e727f44` | v5.8.1 | 1.106.4 | 9 ảnh cũ là ảnh thử, không chuyển (P29); Wi-Fi laptop yếu, user chấp nhận (P28, P32) |
+| 2026-12-09 | Sao lưu, khởi động lại, xoá secret cũ (mục 10–11, GATE F) | `f88693deb5b14792d36854164d8b7c254e727f44` | v5.8.1 | 1.106.4 | Bản sao lưu đầu `2026-12-09_123502`; timer 03:00 mỗi ngày; khởi động lại không đăng nhập vẫn phục vụ iPhone |

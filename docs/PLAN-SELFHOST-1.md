@@ -1,5 +1,7 @@
 # KẾ HOẠCH TỰ HOST — ĐỢT 1: HẠ TẦNG
 
+**Đợt 1 xong: 2026-12-09.** GATE B–F đạt; các sửa đổi trong EXECUTE ghi ở P25–P32.
+
 Ngày: 2026-12-08. Chế độ: **PLAN** (chưa thực hiện cho tới khi user gõ `ENTER EXECUTE MODE`).
 Nguồn quyết định: hội thoại RESEARCH/INNOVATE ngày 2026-12-07 và 2026-12-08. A: Tailscale Funnel; B1: web ở GitHub Pages; C3: API chỉ còn đọc link Maps; D1: Supabase Storage + imgproxy; S1: giữ Supabase (tự host); G1: hạ tầng trước, phân quyền (E3, F1) ở đợt 2, giao diện ở đợt 3; H: sao lưu ra thư mục khác; sửa luôn 2 lỗi cũ.
 Quy ước giống PLAN.md và PLAN-UI-1.md: `[USER]` = bước chỉ user làm được; `[GATE]` = dừng, chờ user gửi kết quả và Claude đối chiếu; `P#` = mặc định kỹ thuật do kế hoạch này đặt, user duyệt cùng kế hoạch.
@@ -75,6 +77,8 @@ Bảo mật khi làm: Claude không mở, không in file `.env`, `.env.local`, `
 | P28 | Mạng của laptop (sửa trong EXECUTE, 2026-12-09) | Wi-Fi yếu (54%, −72 dBm) và `wifi.powersave = 3` làm rớt gói lớn (ping 1400 byte tới router mất 40%), Studio kẹt ở tải trang. Tắt tiết kiệm điện Wi-Fi bằng `/etc/NetworkManager/conf.d/wifi-powersave-off.conf` (`wifi.powersave = 2`) + restart NetworkManager; ưu tiên cắm dây mạng, nếu không thì đặt máy gần điểm phát. Ghi ở SELFHOST.md mục 2 |
 | P29 | Ảnh cũ là ảnh thử (sửa trong EXECUTE, 2026-12-09) | User cho biết 9 ảnh cũ chỉ là ảnh thử: KHÔNG chuyển (thay P27). Xoá 9 dòng `public.photos` trên laptop bằng `delete from public.photos returning id, storage_path;` (mong đợi 9 dòng). Không có FK hay trigger nào trỏ tới `photos`. Bản gốc còn ở DB cloud (P23), `~/wheretogo/migration/data.sql` và Drive. SAU-2 mong đợi chỉ còn `file_mo_coi` = 0 |
 | P30 | Lỗi policy tải ảnh (sửa trong EXECUTE, 2026-12-09) | Ở bước 50, mọi lần tải ảnh đều lỗi `new row violates row-level security policy for table "objects"`. Nguyên nhân: trong `place_photos_insert_own` (migration `20261208000100`), chữ `name` trong `exists (select 1 from public.places p ...)` bị hiểu là `places.name`. Sửa bằng migration mới `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql`: `alter policy` ghi rõ `objects.name` ở cả 2 chỗ, không sửa file migration cũ. User chạy trong Studio; Claude kiểm qua SSH (`with_check` dùng `objects.name`; thử insert trong giao dịch rồi rollback: quán của mình được, quán lạ bị chặn). Rồi làm lại bước 50 |
+| P31 | Deploy API lên Vercel (sửa trong EXECUTE, 2026-12-09) | Ignored Build Step (`git diff HEAD^ HEAD --quiet -- .`, thư mục `server/`) huỷ mọi bản deploy của commit không sửa `server/` (`28cab09`), kể cả Redeploy và Create Deployment từ `main`. Cách xử lý: Create Deployment từ commit cuối có sửa `server/` (`f648c08`; code `server/` giống hệt `28cab09`). Vercel chỉ cho tạo Preview từ một commit, nên tạo Preview rồi Promote to Production (build lại bằng biến Production). Không đổi cài đặt Vercel, không thêm commit. Kiểm: `/api/google/access-token` và `/api/photos/x/thumbnail` trả 404, `/api/health` trả `ok` |
+| P32 | Ảnh tải lên không gắn vào quán (sửa trong EXECUTE, 2026-12-09) | Ở bước 54, trên iPhone, một ảnh 844 KB mất 12,2 giây để tải lên (Wi-Fi laptop lại yếu: ping 1400 byte tới router mất 10%, trễ tới 112 ms). File đã lên Storage (200) nhưng app không tạo dòng `photos`, nên quán không có ảnh và còn 1 file mồ côi. User không dời được laptop, không cắm được dây mạng, chấp nhận mạng yếu, nên bỏ bước sửa mạng. User xoá file mồ côi trong Studio; Studio tự tạo `.emptyFolderPlaceholder` khi thư mục rỗng nên xoá luôn thư mục rỗng đó. Thử lại trên iPhone (khoảng 2 giây): tải lên 200, lưu ảnh 201, xem ảnh 200; 2 file trong bucket khớp 2 dòng `photos`, không còn file mồ côi. Không sửa code app. Điểm yếu còn lại (khi không rõ tải ảnh thành hay bại, app không xoá file vừa tải) ghi ở REVIEW |
 
 ---
 
@@ -810,7 +814,7 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
 | User thêm dữ liệu trên app cũ sau lúc dump | Dặn ở GATE C; nếu lỡ thì làm lại GATE C từ bước dump (DB laptop được dựng lại từ đầu) |
 | File `.env` của Supabase lộ | Chỉ nằm trên laptop; Claude không đọc; SELFHOST.md có cảnh báo |
 | Mất file `.env` của Supabase (bản sao lưu chỉ gồm DB và ảnh, không gồm `.env`) | SELFHOST.md mục 5 bước 9: user tự cất một bản `.env` vào trình quản lý mật khẩu hoặc USB |
-| Vercel bỏ qua build vì `Ignored Build Step` chỉ so commit cuối với commit trước | Đợt 1 commit thành MỘT commit (bước 34); bước 53 kiểm Vercel có deploy mới, nếu không thì user bấm Redeploy |
+| Vercel bỏ qua build vì `Ignored Build Step` chỉ so commit cuối với commit trước | Đợt 1 commit thành MỘT commit (bước 34); bước 53 kiểm Vercel có deploy mới, nếu không thì user Create Deployment từ commit cuối có sửa `server/`, rồi Promote to Production (P31) |
 
 ---
 
@@ -895,7 +899,7 @@ Các mục, mỗi mục kèm lệnh chính xác và kết quả mong đợi:
 52. `[USER]` Đổi GitHub Variables và Vercel `SUPABASE_URL` (mục 9), rồi push `main`.
 53. Claude kiểm:
     - CI xanh, `deploy-web` xanh (`gh run list`).
-    - Vercel có bản deploy mới từ commit vừa push (user xem tab Deployments). Không có thì user bấm Redeploy.
+    - Vercel có bản deploy mới từ commit vừa push (user xem tab Deployments). Không có thì user Create Deployment từ commit cuối có sửa `server/`, rồi Promote to Production (P31).
     - `https://wheretogo-api.vercel.app/api/health` trả `ok`.
     - Mở `https://bui-tung-hung.github.io/WhereToGo/` trong Browser pane: trang Đăng nhập hiện, console không lỗi, bundle trỏ tới `<host>`.
 54. `[GATE E]` `[USER]` Trên iPhone (app đã cài):
