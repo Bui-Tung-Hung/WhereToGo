@@ -24,3 +24,9 @@ __pycache__/
 client_secret_1069082529119-9b1scum2kpplctcssn4b6d3scq1ds2rm.apps.googleusercontent.com.json
 
 recovery-codes.txt
+
+# Local-only files (not part of the app)
+.claude/
+.playwright-mcp/
+img/
+stitch_web_page_builder.zip

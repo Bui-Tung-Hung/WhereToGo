@@ -976,6 +976,7 @@ User chấp nhận cả 14 lệch nhỏ mà REVIEW báo; không lệch nào làm
   - Hàm có `prosecdef = f`, `provolatile = s`, `proconfig = {search_path=public}`, trả `text[]`; `anon` không được gọi, `authenticated` được gọi.
   - Thử 4 file O1–O4 trong một giao dịch kết thúc bằng ROLLBACK: hàm trả đúng `{O1}`. Sau ROLLBACK bucket còn 0 object, `photos` 0 dòng.
 - Bước 11: bước 11 chỉ có 1 object, Studio không tạo `.emptyFolderPlaceholder`. File thử `e39a1e63-…/1.jpg` (46 458 byte) tải lên lúc 17:26:12 giờ VN. Kỳ vọng của bước 11 đã sửa ở PLAN, user duyệt.
+- Bước 12 lệch: commit `1ce6475` lỡ kèm 17 file ngoài kế hoạch (user chạy `git add .`); đã quét, không có bí mật. Sau P33 đã bỏ theo dõi 16 file (`.claude/launch.json`, `.playwright-mcp/`, `img/`, `stitch_web_page_builder.zip`) và thêm vào `.gitignore`; giữ `docs/UI-AUDIT-2026-10-21.md`. Các file này vẫn còn trong lịch sử của `1ce6475`.
 - Bước 13: commit `1ce6475`, ci và deploy-web đều xanh.
 - GATE P33-B đạt:
   - User mở lại app trên iPhone, Cài đặt hiện `0.3.1`.

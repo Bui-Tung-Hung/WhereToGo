@@ -1,6 +1,0 @@
-- main [ref=e5]:
-  - generic [ref=e8]:
-    - heading "WhereToGo" [level=1] [ref=e9]
-    - paragraph [ref=e10]: Kho địa điểm của riêng bạn
-    - button "Tiếp tục với Google" [ref=e12] [cursor=pointer]
-    - paragraph [ref=e14]: App sẽ xin quyền lưu ảnh vào một thư mục riêng trên Google Drive của bạn.
