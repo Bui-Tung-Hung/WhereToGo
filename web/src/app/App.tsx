@@ -12,6 +12,7 @@ import { HomePage } from '../features/home/HomePage';
 import { PlaceDetailPage } from '../features/places/PlaceDetailPage';
 import { PlaceFormPage } from '../features/places/PlaceFormPage';
 import { PlaceListPage } from '../features/places/PlaceListPage';
+import { RequireRole } from '../features/roles/RequireRole';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { SwipePage } from '../features/swipe/SwipePage';
 import { ManageTagsPage } from '../features/tags/ManageTagsPage';
@@ -38,7 +39,8 @@ function authed(element: ReactNode): React.JSX.Element {
  * qua cache cũ đã persist thay vì cố phục hồi dữ liệu có thể không còn khớp
  * hình dạng mới. Route: `#/login`, `#/home` (trang chủ), `#/swipe` (vuốt thẻ),
  * `#/search`, `#/favorites`, `#/nearby`, `#/categories/:id` (danh sách tạm —
- * P9), `#/settings`, `#/settings/tags`, `#/settings/categories`,
+ * P9), `#/settings`, `#/settings/tags`, `#/settings/categories` (2 trang này chỉ admin vào
+ * được, người khác bị chuyển về `#/settings` — P13 PLAN-SELFHOST-2A.md),
  * `#/places/new`, `#/places/:id`, `#/places/:id/edit`. Link cũ `#/tabs/*` và
  * `/` chuyển về `#/home`; hash không khớp route nào chuyển về `/` (không bao
  * giờ ra màn hình trắng).
@@ -78,8 +80,22 @@ export function App(): React.JSX.Element {
               />
               <Route path="/categories/:id" element={authed(<CategoryPlacesPage />)} />
               <Route path="/settings" element={authed(<SettingsPage />)} />
-              <Route path="/settings/tags" element={authed(<ManageTagsPage />)} />
-              <Route path="/settings/categories" element={authed(<ManageCategoriesPage />)} />
+              <Route
+                path="/settings/tags"
+                element={authed(
+                  <RequireRole minRole="admin">
+                    <ManageTagsPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route
+                path="/settings/categories"
+                element={authed(
+                  <RequireRole minRole="admin">
+                    <ManageCategoriesPage />
+                  </RequireRole>,
+                )}
+              />
               <Route path="/places/new" element={authed(<PlaceFormPage />)} />
               <Route path="/places/:id" element={authed(<PlaceDetailPage />)} />
               <Route path="/places/:id/edit" element={authed(<PlaceFormPage />)} />

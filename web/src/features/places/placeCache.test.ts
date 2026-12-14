@@ -22,6 +22,7 @@ function makePlace(id: string, overrides: Partial<PlaceWithRelations> = {}): Pla
     openingHours: null,
     interestScore: 0,
     favoritedAt: null,
+    reviewStatus: 'approved',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     categoryIds: [],

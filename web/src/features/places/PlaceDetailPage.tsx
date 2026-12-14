@@ -29,16 +29,21 @@ import { StatusChip } from '../../shared/components/StatusChip';
 import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { formatVndRange } from '../../shared/money/vnd';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useAuth } from '../auth/useAuth';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { OpeningHoursView } from '../opening-hours/OpeningHoursView';
 import { PhotoGallery } from '../photos/PhotoGallery';
+import { canEditPlace } from '../roles/permissions';
+import { useMyRole } from '../roles/roleQueries';
 import { useTags } from '../tags/tagQueries';
 import { AddVisitSheet } from '../visits/AddVisitSheet';
 import { VisitLog } from '../visits/VisitLog';
 import { buildGoogleMapsLink } from './buildGoogleMapsLink';
 import { openMapsLink } from './openMapsLink';
+import { PersonalStateSheet } from './PersonalStateSheet';
 import { usePlace, useSetFavorite } from './placeQueries';
+import { ReviewStatusBadge } from './ReviewStatusBadge';
 import type { PlaceWithRelations } from './types';
 import { usePlaceDistance } from './usePlaceDistance';
 
@@ -46,9 +51,11 @@ const SUCCESS_TOAST_MS = 1500;
 const ERROR_TOAST_MS = 2500;
 
 /**
- * Chi tiết một địa điểm (mục 6.6 PLAN.md, mục 6.7 PLAN-UI-1.md): ảnh → tên → trạng thái/sao →
- * nhóm → nhãn → thông tin (địa chỉ/giá/khoảng cách) → giờ mở cửa → câu chuyện → ghi chú → các
- * lần đi; header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa".
+ * Chi tiết một địa điểm (mục 6.6 PLAN.md, mục 6.7 PLAN-UI-1.md): ảnh → tên → nhãn duyệt/trạng
+ * thái/sao → nhóm → nhãn → thông tin (địa chỉ/giá/khoảng cách) → giờ mở cửa → câu chuyện → ghi
+ * chú của bạn → các lần đi; header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và
+ * "Sửa" (người sửa được quán) hoặc "Sửa đánh giá" (người khác, mở sheet phần riêng — P16
+ * PLAN-SELFHOST-2A.md). Chưa biết vai trò thì coi là `user`.
  */
 export function PlaceDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -60,6 +67,9 @@ export function PlaceDetailPage(): React.JSX.Element {
   const setFavorite = useSetFavorite();
   const [presentToast] = useIonToast();
   const [isAddVisitOpen, setIsAddVisitOpen] = useState(false);
+  const [isPersonalStateOpen, setIsPersonalStateOpen] = useState(false);
+  const { user } = useAuth();
+  const { data: role = 'user' } = useMyRole();
 
   const tagNameById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
   const place = placeQuery.data;
@@ -127,6 +137,7 @@ export function PlaceDetailPage(): React.JSX.Element {
   const mapsLink = buildGoogleMapsLink(place);
   const priceText = formatVndRange(place.priceMinVnd, place.priceMaxVnd);
   const isFavorite = place.favoritedAt !== null;
+  const canEdit = canEditPlace(place, role, user?.id ?? null);
   const placeCategories = resolvePlaceCategories(place, categories);
   const tagNames = place.tagIds
     .map((tagId) => tagNameById.get(tagId))
@@ -176,6 +187,7 @@ export function PlaceDetailPage(): React.JSX.Element {
               flexWrap: 'wrap',
             }}
           >
+            <ReviewStatusBadge status={place.reviewStatus} />
             <StatusChip status={place.status} />
             <StarRatingView value={place.rating} />
           </div>
@@ -232,7 +244,7 @@ export function PlaceDetailPage(): React.JSX.Element {
           </div>
 
           <div className="wtg-group">
-            <p className="wtg-group-title">Ghi chú</p>
+            <p className="wtg-group-title">Ghi chú của bạn</p>
             <p className="wtg-caption">{place.notes || 'Chưa có ghi chú.'}</p>
           </div>
 
@@ -280,7 +292,7 @@ export function PlaceDetailPage(): React.JSX.Element {
                 Mở Google Maps
               </IonButton>
             )}
-            {isOnline && (
+            {isOnline && canEdit && (
               <IonButton
                 className="wtg-tap-target"
                 expand="block"
@@ -289,6 +301,17 @@ export function PlaceDetailPage(): React.JSX.Element {
               >
                 <IonIcon icon={createOutline} slot="start" aria-hidden="true" />
                 Sửa
+              </IonButton>
+            )}
+            {isOnline && !canEdit && (
+              <IonButton
+                className="wtg-tap-target"
+                expand="block"
+                style={{ flex: 1 }}
+                onClick={() => setIsPersonalStateOpen(true)}
+              >
+                <IonIcon icon={starOutline} slot="start" aria-hidden="true" />
+                Sửa đánh giá
               </IonButton>
             )}
           </div>
@@ -300,6 +323,11 @@ export function PlaceDetailPage(): React.JSX.Element {
         currentStatus={place.status}
         isOpen={isAddVisitOpen}
         onDismiss={() => setIsAddVisitOpen(false)}
+      />
+      <PersonalStateSheet
+        place={place}
+        isOpen={isPersonalStateOpen}
+        onDismiss={() => setIsPersonalStateOpen(false)}
       />
     </IonPage>
   );

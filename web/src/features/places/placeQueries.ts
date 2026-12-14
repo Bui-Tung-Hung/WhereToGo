@@ -1,20 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getCurrentUserId } from '../auth/authService';
 import { applyPlacePatch, withFavoritedAt } from './placeCache';
 import { getPlace, listPlaces } from './placeRepository';
 import {
   createPlace,
   deletePlace,
   setFavorite,
+  updatePersonalState,
   updatePlace,
   type PhotoUploadProgress,
   type SavePlaceResult,
 } from './placeService';
 import { QUERY_KEYS } from './queryKeys';
-import type { PhotoRef, PlaceInput, PlaceWithRelations } from './types';
+import type { PersonalStateInput, PhotoRef, PlaceInput, PlaceWithRelations } from './types';
 
-/** Danh sách toàn bộ địa điểm của user hiện tại. */
+/**
+ * Danh sách địa điểm cho các trang danh sách: quán đã duyệt và quán chưa duyệt do chính
+ * user hiện tại tạo (P11 PLAN-SELFHOST-2A.md).
+ */
 export function usePlaces() {
-  return useQuery({ queryKey: QUERY_KEYS.places, queryFn: listPlaces });
+  return useQuery({
+    queryKey: QUERY_KEYS.places,
+    queryFn: async () => listPlaces(await getCurrentUserId()),
+  });
 }
 
 /** Một địa điểm theo id — lấy tạm từ dữ liệu `['places']` đã có trong cache (nếu có) trong lúc chờ tải. */
@@ -65,6 +73,27 @@ export function useUpdatePlace() {
       updatePlace(id, input, newPhotos, removedPhotos, onProgress),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
+    },
+  });
+}
+
+/** Tham số cho `useUpdatePersonalState`. */
+export interface UpdatePersonalStateVariables {
+  placeId: string;
+  input: PersonalStateInput;
+}
+
+/**
+ * Ghi phần riêng (trạng thái, sao, ghi chú) ở sheet "Sửa đánh giá"; thành công thì làm mới
+ * `['places']` và `['places', id]`.
+ */
+export function useUpdatePersonalState() {
+  const queryClient = useQueryClient();
+  return useMutation<void, unknown, UpdatePersonalStateVariables>({
+    mutationFn: ({ placeId, input }) => updatePersonalState(placeId, input),
+    onSuccess: (_data, { placeId }) => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.place(placeId) });
     },
   });
 }

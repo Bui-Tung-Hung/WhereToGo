@@ -21,7 +21,13 @@ import {
   type TextareaCustomEvent,
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
-import { alertCircleOutline, closeOutline, locateOutline, trashOutline } from 'ionicons/icons';
+import {
+  alertCircleOutline,
+  closeOutline,
+  locateOutline,
+  lockClosedOutline,
+  trashOutline,
+} from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -31,6 +37,7 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { PriceRangeInput, type PriceRangeValue } from '../../shared/components/PriceRangeInput';
 import { StarRatingInput } from '../../shared/components/StarRatingInput';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
 import { getCurrentPosition } from '../location/geolocation';
 import { extractFromMapsLink } from '../maps-link/mapsLinkService';
@@ -40,19 +47,16 @@ import { createDefaultWeek } from '../opening-hours/openingHours';
 import { OpeningHoursEditor } from '../opening-hours/OpeningHoursEditor';
 import { PhotoGallery } from '../photos/PhotoGallery';
 import { PhotoPicker } from '../photos/PhotoPicker';
+import { canEditPlace } from '../roles/permissions';
+import { useMyRole } from '../roles/roleQueries';
 import { TagPicker } from '../tags/TagPicker';
 import { useCreatePlace, useDeletePlace, useUpdatePlace } from './placeQueries';
 import { QUERY_KEYS } from './queryKeys';
 import { getPlace } from './placeRepository';
 import { placeFormSchema, type PlaceFormValues } from './placeSchema';
 import type { PhotoUploadProgress } from './placeService';
+import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
 import type { PhotoRef, PlaceStatus, PlaceWithRelations } from './types';
-
-const STATUS_OPTIONS: { value: PlaceStatus; label: string }[] = [
-  { value: 'interested', label: 'Hứng thú' },
-  { value: 'not_visited', label: 'Chưa đi' },
-  { value: 'visited', label: 'Đã đi' },
-];
 
 const NOTES_MAX_LENGTH = 5000;
 const STORY_MAX_LENGTH = 5000;
@@ -103,7 +107,8 @@ function buildEditDefaults(place: PlaceWithRelations): PlaceFormValues {
 /**
  * Tạo/sửa một địa điểm (mục 6.6 PLAN.md). Đường dẫn `/places/new` (tạo) và
  * `/places/:id/edit` (sửa) đều dùng component này; chế độ được xác định bởi
- * sự có mặt của tham số `id`.
+ * sự có mặt của tham số `id`. Trạng thái, sao, ghi chú là phần riêng của người đang đăng nhập.
+ * Ở chế độ sửa, ai không sửa được quán (P6, P16 PLAN-SELFHOST-2A.md) thấy thông báo thay vì form.
  */
 export function PlaceFormPage(): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
@@ -112,6 +117,8 @@ export function PlaceFormPage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
+  const { user } = useAuth();
+  const { data: role } = useMyRole();
 
   // Không dùng `usePlace` (mục 6.6, placeQueries.ts) trực tiếp ở đây để tránh
   // fetch lãng phí khi đang ở chế độ tạo mới (`usePlace` không nhận `enabled`).
@@ -285,7 +292,7 @@ export function PlaceFormPage(): React.JSX.Element {
           color: 'warning',
         });
       }
-      navigate(`/places/${result.place.id}`, { replace: true });
+      navigate(`/places/${result.placeId}`, { replace: true });
     } catch (error) {
       logger.error('save_place_failed', {});
       void presentAlert({
@@ -353,6 +360,37 @@ export function PlaceFormPage(): React.JSX.Element {
           ) : (
             <p className="wtg-caption">Đang tải…</p>
           )}
+        </IonContent>
+      </IonPage>
+    );
+  }
+
+  const loadedPlace = existingPlaceQuery.data;
+  if (
+    isEditMode &&
+    loadedPlace &&
+    role !== undefined &&
+    !canEditPlace(loadedPlace, role, user?.id ?? null)
+  ) {
+    return (
+      <IonPage>
+        <IonHeader>
+          <IonToolbar>
+            <IonButtons slot="start">
+              <IonButton className="wtg-tap-target" onClick={() => navigate(-1)}>
+                Huỷ
+              </IonButton>
+            </IonButtons>
+            <IonTitle>Sửa địa điểm</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <EmptyState
+            icon={lockClosedOutline}
+            title="Bạn không sửa được địa điểm này"
+            message="Bạn vẫn sửa được đánh giá của mình ở trang chi tiết địa điểm."
+            action={{ label: 'Quay lại', onClick: () => navigate(-1) }}
+          />
         </IonContent>
       </IonPage>
     );
@@ -578,7 +616,7 @@ export function PlaceFormPage(): React.JSX.Element {
           </div>
 
           <div className="wtg-group">
-            <p className="wtg-group-title">Trạng thái</p>
+            <p className="wtg-group-title">Trạng thái của bạn</p>
             <Controller
               control={control}
               name="status"
@@ -589,7 +627,7 @@ export function PlaceFormPage(): React.JSX.Element {
                     field.onChange(event.detail.value as PlaceStatus)
                   }
                 >
-                  {STATUS_OPTIONS.map((option) => (
+                  {PLACE_STATUS_OPTIONS.map((option) => (
                     <IonSegmentButton key={option.value} value={option.value}>
                       <IonLabel>{option.label}</IonLabel>
                     </IonSegmentButton>
@@ -642,7 +680,7 @@ export function PlaceFormPage(): React.JSX.Element {
           )}
 
           <div className="wtg-group">
-            <p className="wtg-group-title">Ghi chú</p>
+            <p className="wtg-group-title">Ghi chú của bạn</p>
             <Controller
               control={control}
               name="notes"

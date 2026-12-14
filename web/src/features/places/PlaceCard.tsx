@@ -6,6 +6,7 @@ import { formatVndRange } from '../../shared/money/vnd';
 import { StarRatingView } from '../../shared/components/StarRatingView';
 import { StatusChip } from '../../shared/components/StatusChip';
 import { AuthedImage } from '../photos/AuthedImage';
+import { ReviewStatusBadge } from './ReviewStatusBadge';
 import type { PlaceWithRelations } from './types';
 
 /** Số nhãn tối đa hiển thị trực tiếp trên thẻ trước khi gộp thành "+N" (mục 6.6 PLAN.md). */
@@ -20,8 +21,13 @@ export interface PlaceCardProps {
 }
 
 /** Nối tối đa {@link MAX_VISIBLE_TAGS} tên nhãn, phần dư gộp thành `"+N"`. */
-function formatTagNames(tagIds: readonly string[], tagNameById: ReadonlyMap<string, string>): string {
-  const names = tagIds.map((id) => tagNameById.get(id)).filter((name): name is string => Boolean(name));
+function formatTagNames(
+  tagIds: readonly string[],
+  tagNameById: ReadonlyMap<string, string>,
+): string {
+  const names = tagIds
+    .map((id) => tagNameById.get(id))
+    .filter((name): name is string => Boolean(name));
   if (names.length === 0) {
     return '';
   }
@@ -32,10 +38,14 @@ function formatTagNames(tagIds: readonly string[], tagNameById: ReadonlyMap<stri
 
 /**
  * Thẻ địa điểm trong danh sách (mục 6.6 PLAN.md): ảnh đầu tiên 88×88 bên
- * trái, tên/nhãn+giá/sao+trạng thái+khoảng cách bên phải. Chạm vào thẻ mở
+ * trái, tên/nhãn+giá/sao+trạng thái+nhãn duyệt+khoảng cách bên phải. Chạm vào thẻ mở
  * trang chi tiết.
  */
-export function PlaceCard({ place, tagNameById, distanceMeters }: PlaceCardProps): React.JSX.Element {
+export function PlaceCard({
+  place,
+  tagNameById,
+  distanceMeters,
+}: PlaceCardProps): React.JSX.Element {
   const navigate = useNavigate();
   const firstPhoto = place.photos[0];
 
@@ -107,6 +117,7 @@ export function PlaceCard({ place, tagNameById, distanceMeters }: PlaceCardProps
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <StarRatingView value={place.rating} size="small" />
           <StatusChip status={place.status} />
+          <ReviewStatusBadge status={place.reviewStatus} />
           {distanceMeters !== undefined && (
             <span className="wtg-caption" style={{ color: 'var(--ion-color-medium)' }}>
               {formatDistance(distanceMeters)}

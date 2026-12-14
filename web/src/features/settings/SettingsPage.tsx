@@ -21,16 +21,21 @@ import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../auth/authService';
 import { useAuth } from '../auth/useAuth';
 import { clearThumbnails } from '../photos/thumbnailCache';
+import { canManageTaxonomy, ROLE_LABELS } from '../roles/permissions';
+import { useMyRole } from '../roles/roleQueries';
 
 const TOAST_DURATION_MS = 2000;
 
 /**
- * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản, quản lý dữ liệu (nhóm, nhãn,
- * ảnh lưu tạm), thông tin ứng dụng, và đăng xuất. Mở từ avatar ở trang chủ
- * và trang vuốt thẻ (U2), có nút quay lại trang chủ.
+ * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản và vai trò (P19 PLAN-SELFHOST-2A.md), quản lý dữ
+ * liệu (nhóm và nhãn — chỉ admin, P13; ảnh lưu tạm), thông tin ứng dụng, và đăng xuất. Mở từ
+ * avatar ở trang chủ và trang vuốt thẻ (U2), có nút quay lại trang chủ. Chưa biết vai trò thì
+ * coi là `user`.
  */
 export function SettingsPage(): React.JSX.Element {
   const { user } = useAuth();
+  const { data: role = 'user' } = useMyRole();
+  const canManage = canManageTaxonomy(role);
   const navigate = useNavigate();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
@@ -86,30 +91,38 @@ export function SettingsPage(): React.JSX.Element {
               <IonItem lines="none">
                 <IonLabel>{user?.email ?? '(không có email)'}</IonLabel>
               </IonItem>
+              <IonItem lines="none">
+                <IonLabel>Vai trò</IonLabel>
+                <IonNote slot="end">{ROLE_LABELS[role]}</IonNote>
+              </IonItem>
             </IonList>
           </div>
 
           <div className="wtg-group">
             <p className="wtg-group-title">Dữ liệu</p>
             <IonList inset>
-              <IonItem
-                lines="none"
-                button
-                className="wtg-tap-target"
-                onClick={() => navigate('/settings/categories')}
-              >
-                <IonLabel>Quản lý nhóm</IonLabel>
-                <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
-              </IonItem>
-              <IonItem
-                lines="none"
-                button
-                className="wtg-tap-target"
-                onClick={() => navigate('/settings/tags')}
-              >
-                <IonLabel>Quản lý nhãn</IonLabel>
-                <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
-              </IonItem>
+              {canManage && (
+                <IonItem
+                  lines="none"
+                  button
+                  className="wtg-tap-target"
+                  onClick={() => navigate('/settings/categories')}
+                >
+                  <IonLabel>Quản lý nhóm</IonLabel>
+                  <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
+                </IonItem>
+              )}
+              {canManage && (
+                <IonItem
+                  lines="none"
+                  button
+                  className="wtg-tap-target"
+                  onClick={() => navigate('/settings/tags')}
+                >
+                  <IonLabel>Quản lý nhãn</IonLabel>
+                  <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
+                </IonItem>
+              )}
               <IonItem
                 lines="none"
                 button

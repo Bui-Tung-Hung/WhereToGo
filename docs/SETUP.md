@@ -78,6 +78,14 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 7. `supabase/migrations/20261208000100_photos_to_storage.sql`
 8. `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql`
 9. `supabase/migrations/20261209000200_list_orphan_photo_paths.sql`
+10. `supabase/migrations/20261211000100_shared_catalog_roles.sql` (kho chung và vai trò, `docs/PLAN-SELFHOST-2A.md`). Sau file này chạy đoạn **đặt chủ** bên dưới. Thay `<owner_id>` bằng id tài khoản chính: xem ở **Authentication → Users** sau khi tài khoản này đăng nhập app lần đầu. Chạy đúng thứ tự: dòng vai trò trước, dòng chủ sau.
+
+    ```sql
+    insert into public.user_roles (user_id, role) values ('<owner_id>', 'admin');
+    insert into public.app_owner (user_id) values ('<owner_id>');
+    ```
+
+11. `supabase/migrations/20261211000200_drop_personal_columns.sql` — **chỉ chạy khi bản web 0.4.0 trở lên đã lên** (web cũ còn đọc các cột mà file này xoá).
 
 ## Bước 6 — Khoá mã hoá refresh token
 

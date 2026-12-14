@@ -12,7 +12,7 @@ export interface SwipeEventInput {
 
 /**
  * Ghi một lượt vuốt vào `swipe_events`; trigger trong DB tự cộng `delta` vào
- * `places.interest_score` (U14).
+ * `place_user_state.interest_score` của chính người vuốt (U14, P9 PLAN-SELFHOST-2A.md).
  *
  * @throws {OfflineError} khi đang offline.
  */
@@ -26,7 +26,8 @@ export async function insertSwipeEvent(input: SwipeEventInput): Promise<void> {
 }
 
 /**
- * Xoá một lượt vuốt (Hoàn tác — U16); trigger trong DB tự trừ lại `delta` khỏi điểm hứng thú.
+ * Xoá một lượt vuốt (Hoàn tác — U16); trigger trong DB tự trừ lại `delta` khỏi điểm hứng thú
+ * riêng của người vuốt (`place_user_state.interest_score`).
  *
  * @throws {OfflineError} khi đang offline.
  */

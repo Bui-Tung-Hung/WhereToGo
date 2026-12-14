@@ -1,9 +1,11 @@
-import { mapPostgrestError } from '../../lib/errors';
 import { assertOnline } from '../../lib/onlineGuard';
 import { supabase } from '../../lib/supabaseClient';
 import { assertNoError, unwrap } from '../../lib/supabaseResult';
 
-/** Một nhãn (thẻ phân loại) của user hiện tại. */
+/**
+ * Một nhãn (thẻ phân loại) trong bộ nhãn chung của cả app. Ai đăng nhập cũng đọc được; chỉ
+ * admin tạo, sửa, xoá (P13 PLAN-SELFHOST-2A.md).
+ */
 export interface Tag {
   id: string;
   name: string;
@@ -22,17 +24,14 @@ function mapTagRow(row: TagRow): Tag {
   return { id: row.id, name: row.name, createdAt: row.created_at };
 }
 
-/**
- * Danh sách nhãn của user hiện tại (RLS lọc theo `auth.uid()`), sắp theo tên
- * (collation mặc định của Postgres).
- */
+/** Danh sách nhãn chung, sắp theo tên (collation mặc định của Postgres). */
 export async function listTags(): Promise<Tag[]> {
   const rows = await unwrap<TagRow[]>(supabase.from('tags').select(TAG_COLUMNS).order('name'));
   return (rows ?? []).map(mapTagRow);
 }
 
 /**
- * Tạo một nhãn mới cho user hiện tại.
+ * Tạo một nhãn chung mới (RLS chỉ cho admin).
  *
  * @param name - Tên nhãn (1–50 ký tự, việc kiểm định dạng do nơi gọi đảm nhiệm).
  */
@@ -44,7 +43,7 @@ export async function createTag(name: string): Promise<Tag> {
   return mapTagRow(row);
 }
 
-/** Đổi tên một nhãn đã có. */
+/** Đổi tên một nhãn đã có (RLS chỉ cho admin). */
 export async function renameTag(id: string, name: string): Promise<Tag> {
   assertOnline();
   const row = await unwrap<TagRow>(
@@ -53,20 +52,8 @@ export async function renameTag(id: string, name: string): Promise<Tag> {
   return mapTagRow(row);
 }
 
-/** Xoá một nhãn (RLS + `on delete cascade` của `place_tags` tự gỡ nhãn khỏi mọi địa điểm). */
+/** Xoá một nhãn (RLS chỉ cho admin; `on delete cascade` của `place_tags` tự gỡ nhãn khỏi mọi địa điểm). */
 export async function deleteTag(id: string): Promise<void> {
   assertOnline();
   await assertNoError(supabase.from('tags').delete().eq('id', id));
-}
-
-/**
- * Tạo nhãn mặc định "Hẹn hò" khi user chưa có nhãn nào (RPC `seed_default_tags`;
- * 3 nhãn cũ đã thành nhóm — mục 2.1.J PLAN-UI-1.md); nhãn mặc định đã xoá
- * hoặc đổi tên không bị tạo lại. An toàn gọi nhiều lần.
- */
-export async function seedDefaultTags(): Promise<void> {
-  const { error } = await supabase.rpc('seed_default_tags');
-  if (error) {
-    throw mapPostgrestError(error);
-  }
 }

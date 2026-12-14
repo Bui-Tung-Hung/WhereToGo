@@ -1,10 +1,12 @@
-import { mapPostgrestError } from '../../lib/errors';
 import { assertOnline } from '../../lib/onlineGuard';
 import { supabase } from '../../lib/supabaseClient';
 import { assertNoError, unwrap } from '../../lib/supabaseResult';
 import type { CategoryInput } from './categorySchema';
 
-/** Một nhóm địa điểm của user hiện tại (U39: nhóm hiện thành thẻ trên trang chủ). */
+/**
+ * Một nhóm địa điểm trong bộ nhóm chung của cả app (U39: nhóm hiện thành thẻ trên trang chủ).
+ * Ai đăng nhập cũng đọc được; chỉ admin tạo, sửa, xoá (P13 PLAN-SELFHOST-2A.md).
+ */
 export interface Category {
   id: string;
   name: string;
@@ -35,7 +37,7 @@ function mapCategoryRow(row: CategoryRow): Category {
   };
 }
 
-/** Danh sách nhóm của user hiện tại (RLS lọc theo `auth.uid()`), sắp theo thời điểm tạo rồi tên. */
+/** Danh sách nhóm chung, sắp theo thời điểm tạo rồi tên. */
 export async function listCategories(): Promise<Category[]> {
   const rows = await unwrap<CategoryRow[]>(
     supabase.from('categories').select(CATEGORY_COLUMNS).order('created_at').order('name'),
@@ -44,7 +46,7 @@ export async function listCategories(): Promise<Category[]> {
 }
 
 /**
- * Tạo một nhóm mới cho user hiện tại.
+ * Tạo một nhóm chung mới (RLS chỉ cho admin).
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */
@@ -61,7 +63,7 @@ export async function createCategory(input: CategoryInput): Promise<Category> {
 }
 
 /**
- * Sửa tên, câu gợi ý và biểu tượng của một nhóm.
+ * Sửa tên, câu gợi ý và biểu tượng của một nhóm (RLS chỉ cho admin).
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */
@@ -79,7 +81,8 @@ export async function updateCategory(id: string, input: CategoryInput): Promise<
 }
 
 /**
- * Xoá một nhóm (`on delete cascade` của `place_categories` tự gỡ nhóm khỏi mọi địa điểm).
+ * Xoá một nhóm (RLS chỉ cho admin; `on delete cascade` của `place_categories` tự gỡ nhóm khỏi
+ * mọi địa điểm).
  * Nơi gọi phải chặn trước trường hợp có địa điểm chỉ thuộc riêng nhóm này (P18).
  *
  * @throws {OfflineError} Khi đang offline (D13).
@@ -87,18 +90,4 @@ export async function updateCategory(id: string, input: CategoryInput): Promise<
 export async function deleteCategory(id: string): Promise<void> {
   assertOnline();
   await assertNoError(supabase.from('categories').delete().eq('id', id));
-}
-
-/**
- * Tạo 4 nhóm mặc định khi user chưa có nhóm nào (RPC `seed_default_categories`); nhóm mặc định
- * đã xoá hoặc đổi tên không bị tạo lại. An toàn gọi nhiều lần.
- *
- * @throws {OfflineError} Khi đang offline (D13).
- */
-export async function seedDefaultCategories(): Promise<void> {
-  assertOnline();
-  const { error } = await supabase.rpc('seed_default_categories');
-  if (error) {
-    throw mapPostgrestError(error);
-  }
 }

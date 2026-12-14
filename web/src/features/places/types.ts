@@ -4,13 +4,21 @@ import type { PlaceFormValues } from './placeSchema';
 /** Trạng thái của một địa điểm (D16 PLAN.md), loại trừ lẫn nhau. */
 export type PlaceStatus = 'interested' | 'not_visited' | 'visited';
 
+/** Trạng thái duyệt của một quán trong kho chung (P5, P7 PLAN-SELFHOST-2A.md). */
+export type PlaceReviewStatus = 'pending' | 'approved' | 'rejected';
+
 /**
  * Một địa điểm, các cột của bảng `public.places` đổi sang camelCase
  * (mục 4.1, 6.6 PLAN.md). Các trường tuỳ chọn dùng `null` giống cột DB
  * tương ứng (không phải `undefined`).
+ *
+ * 5 trường `rating`, `notes`, `status`, `interestScore`, `favoritedAt` là dữ liệu RIÊNG của
+ * người đang đăng nhập (bảng `place_user_state`, P9 PLAN-SELFHOST-2A.md); chưa có dòng thì là
+ * mặc định: sao `null`, ghi chú `null`, `not_visited`, điểm 0, không Yêu thích.
  */
 export interface Place {
   id: string;
+  /** Người tạo quán (P8 PLAN-SELFHOST-2A.md). */
   userId: string;
   name: string;
   address: string | null;
@@ -31,6 +39,8 @@ export interface Place {
   interestScore: number;
   /** Thời điểm đánh dấu Yêu thích (ISO); `null` = không yêu thích (U24). */
   favoritedAt: string | null;
+  /** Trạng thái duyệt; chỉ manager/admin và người tạo thấy quán chưa duyệt. */
+  reviewStatus: PlaceReviewStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -67,3 +77,10 @@ export interface PlaceWithRelations extends Place {
  * đến một cái tên duy nhất, `PlaceInput`.
  */
 export type PlaceInput = PlaceFormValues;
+
+/** Phần riêng của người đang đăng nhập sửa được ở sheet "Sửa đánh giá" (P16 PLAN-SELFHOST-2A.md). */
+export interface PersonalStateInput {
+  status: PlaceStatus;
+  rating: number | null;
+  notes: string | null;
+}

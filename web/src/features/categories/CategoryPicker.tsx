@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 import { toUserMessage } from '../../lib/errors';
 import { ToggleChip } from '../../shared/components/ToggleChip';
 import { nameErrorMessage, validateName } from '../../shared/text/nameValidation';
+import { canManageTaxonomy } from '../roles/permissions';
+import { useMyRole } from '../roles/roleQueries';
 import { resolveCategoryIcon } from './categoryIcons';
 import { useCategories, useCreateCategory } from './categoryQueries';
 import { sortCategoriesByCreation } from './categoryRules';
@@ -18,11 +20,14 @@ export interface CategoryPickerProps {
 /**
  * Chọn nhóm cho một địa điểm trong form (mục 6.6 PLAN-UI-1.md): mỗi nhóm là một chip bật/tắt
  * (có biểu tượng), kèm chip "＋ Nhóm mới" mở hộp thoại nhập tên; tạo xong tự chọn nhóm vừa tạo.
- * Câu gợi ý và biểu tượng của nhóm mới để trống (dùng mặc định — M1).
+ * Câu gợi ý và biểu tượng của nhóm mới để trống (dùng mặc định — M1). Chip "Nhóm mới" chỉ hiện
+ * với admin (P13 PLAN-SELFHOST-2A.md); chưa biết vai trò thì coi là `user`.
  */
 export function CategoryPicker({ value, onChange }: CategoryPickerProps): React.JSX.Element {
   const { data: categories = [] } = useCategories();
   const createCategory = useCreateCategory();
+  const { data: role = 'user' } = useMyRole();
+  const canCreate = canManageTaxonomy(role);
   const [presentAlert] = useIonAlert();
   const sorted = useMemo(() => sortCategoriesByCreation(categories), [categories]);
 
@@ -92,22 +97,24 @@ export function CategoryPicker({ value, onChange }: CategoryPickerProps): React.
           onToggle={() => toggleCategory(category.id)}
         />
       ))}
-      <IonChip
-        className="wtg-tap-target"
-        outline
-        role="button"
-        tabIndex={0}
-        onClick={openCreateAlert}
-        onKeyDown={(event: React.KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            openCreateAlert();
-          }
-        }}
-      >
-        <IonIcon icon={addOutline} aria-hidden="true" />
-        <IonLabel>Nhóm mới</IonLabel>
-      </IonChip>
+      {canCreate && (
+        <IonChip
+          className="wtg-tap-target"
+          outline
+          role="button"
+          tabIndex={0}
+          onClick={openCreateAlert}
+          onKeyDown={(event: React.KeyboardEvent) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openCreateAlert();
+            }
+          }}
+        >
+          <IonIcon icon={addOutline} aria-hidden="true" />
+          <IonLabel>Nhóm mới</IonLabel>
+        </IonChip>
+      )}
     </div>
   );
 }
