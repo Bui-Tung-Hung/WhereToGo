@@ -390,4 +390,34 @@ IMPLEMENTATION CHECKLIST:
 
 ## Kết quả
 
-(điền sau bước 24)
+**Kết quả kiểm (2026-12-11 → 2026-12-14).**
+
+- Bước 15: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (27 file, 182 test), build, check:size (36 file precache) đều đạt.
+- Bước 17: bản sao lưu `2026-12-11_150005` (`db.dump` 474 594 byte).
+- GATE A đạt:
+  - Migration 1 chạy trong Studio lúc 22:01 giờ VN ngày 11/12. Studio báo `42P01: relation "category_map" does not exist`, nhưng `pg_stat_statements` cho thấy mọi câu của migration chạy đúng 1 lần và giao dịch đã commit (mọi dòng `place_user_state` cùng một `updated_at`). Lỗi đến từ phần chạy sau `commit` trong cùng request, nguyên nhân chưa rõ. User chấp nhận trạng thái, không chạy lại.
+  - Đoạn đặt chủ chạy ngày 14/12; PHẦN SAU-1 khớp cả 12 dòng.
+  - Cấu trúc đúng mục 2.1: thuộc tính hàm, trigger, quyền theo cột, RLS bật ở 11 bảng.
+  - T1–T12 đạt; sau ROLLBACK số dòng không đổi.
+- GATE B đạt (dev server, tài khoản chủ rồi tài khoản phụ):
+  - B1–B5 đạt. B6, B7 lần đầu chưa bấm Hoàn tác và bỏ Yêu thích; làm lại thì đạt.
+  - B8–B11 đạt. Quán do tài khoản phụ tạo ở trạng thái `pending`; tài khoản chủ không thấy nó trong danh sách, mở link trực tiếp thì thấy, và xoá được.
+  - Dọn: xoá quán chờ duyệt của tài khoản phụ trong app; xoá 1 lần vuốt thừa bằng SQL trong Studio (điểm quán về 0). Hai quán thử của chủ (Bánh Mì Chấm Hung Tubes, OM Nướng - Ba Son) không xoá, còn trong danh mục.
+  - Môi trường thử cần chạy API local ở cổng 8000, vì `web/.env.local` trỏ tới đó.
+- Bước 20–21: commit `26882f3` (37 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.4.0.
+- GATE C đạt trên iPhone; database không còn lần vuốt hay Yêu thích dư.
+- GATE D đạt:
+  - Bản sao lưu gần nhất trước migration 2: `2026-12-14_030015`.
+  - Migration 2 chạy ngày 14/12, kết quả "Success. No rows returned". Sau đó user chạy nhầm PHẦN SAU-1 (lỗi `column p.interest_score does not exist`, không đổi gì); Claude chạy PHẦN SAU-2 qua SSH: cả 3 dòng = 0.
+  - `places` chỉ còn cột chung và `review_status`; trigger `places_set_updated_at` chỉ theo cột chung; quyền ghi theo cột chỉ còn trên cột chung.
+  - Sau migration: tài khoản chủ sửa quán trên iPhone được; tài khoản phụ "Sửa đánh giá" đổi 3 → 5 sao, `places.updated_at` không đổi.
+- Số dòng cuối: 7 quán, 8 dòng `place_user_state`, 4 nhóm, 1 nhãn, 6 dòng quán–nhóm, 7 lần vuốt.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Migration 1: bật RLS trên `place_user_state` (mục 2.1 ngầm định, không ghi rõ); policy Storage dùng `(select auth.uid())`.
+- Web: nút Lưu của sheet "Đánh giá của bạn" khoá khi offline; trang chi tiết và Cài đặt coi vai trò là `user` khi chưa tải xong; Prettier định dạng lại vài dòng có sẵn của `PlaceCard.tsx`.
+- Tài liệu: `docs/SETUP.md` thêm ghi chú chủ phải đăng nhập app một lần trước khi chạy đoạn đặt chủ.
+- Bước 15: 20 file bị đổi sang CRLF khi sửa bằng Python, đã đổi lại LF.
+- Bước 18: lỗi `category_map` ở Studio (xem trên). T1–T12 chạy trong một giao dịch duy nhất, dùng savepoint cho các câu mong đợi lỗi, thay vì mỗi phép thử một giao dịch như mục 2.5.
+- Bước 20: dòng "Tài khoản" ở mục 2.5 có 8 ký tự đầu mã của 2 tài khoản phụ; user chọn giữ nguyên và commit.
