@@ -237,7 +237,7 @@ Lỗi ở bước 8: toàn bộ được huỷ (single-transaction), DB laptop k
 
 1. Chạy **PHẦN TRƯỚC**. Lưu kết quả vào `~/wheretogo/migration/photo-map.txt` (dán bằng `nano`) và gửi bảng cho Claude. Mong đợi: số dòng bằng `photos` ở PHẦN 0 (9 dòng).
 2. Dán toàn bộ `supabase/migrations/20261208000100_photos_to_storage.sql` → **Run**. Chạy đúng **một** lần. Rồi dán toàn bộ `supabase/migrations/20261209000100_fix_place_photos_insert_policy.sql` → **Run** (P30). Rồi dán toàn bộ `supabase/migrations/20261209000200_list_orphan_photo_paths.sql` → **Run** (P33).
-   Cài mới: chạy tiếp phần đợt 2a (`docs/PLAN-SELFHOST-2A.md`). Dán toàn bộ `supabase/migrations/20261211000100_shared_catalog_roles.sql` → **Run**, rồi chạy đoạn **đặt chủ** dưới đây (thay `<owner_id>` bằng id tài khoản chính; dòng vai trò trước, dòng chủ sau), rồi dán toàn bộ `supabase/migrations/20261211000200_drop_personal_columns.sql` → **Run** (chỉ khi web 0.4.0 trở lên đã lên).
+   Cài mới: chạy tiếp phần đợt 2a (`docs/PLAN-SELFHOST-2A.md`). Dán toàn bộ `supabase/migrations/20261211000100_shared_catalog_roles.sql` → **Run**, rồi chạy đoạn **đặt chủ** dưới đây (thay `<owner_id>` bằng id tài khoản chính; dòng vai trò trước, dòng chủ sau), rồi dán toàn bộ `supabase/migrations/20261211000200_drop_personal_columns.sql` → **Run** (chỉ khi web 0.4.0 trở lên đã lên). Rồi chạy phần đợt 2b (`docs/PLAN-SELFHOST-2B.md`): dán toàn bộ `supabase/migrations/20261215000100_review_versions_audit.sql` → **Run**, rồi dán toàn bộ `supabase/migrations/20261215000200_place_writes_via_functions.sql` → **Run** (chỉ khi web 0.5.0 trở lên đã lên).
 
    ```sql
    insert into public.user_roles (user_id, role) values ('<owner_id>', 'admin');

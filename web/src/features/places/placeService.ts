@@ -1,17 +1,20 @@
 import { assertOnline } from '../../lib/onlineGuard';
 import { getCurrentUserId } from '../auth/authService';
-import { addPhotos, removePhoto, type PhotoUploadFailure } from '../photos/photoService';
 import {
-  deletePlaceRow,
+  discardUploadedPhotos,
+  uploadPhotos,
+  type PhotoUploadFailure,
+} from '../photos/photoService';
+import { buildPlacePayload, toPayloadPhoto } from './placePayload';
+import {
+  createPlaceRecord,
   getPlace,
-  insertPlace,
-  replacePlaceCategories,
-  replacePlaceTags,
-  updatePlace as updatePlaceRow,
+  softDeletePlace,
   updatePlaceFavorite,
+  updatePlaceRecord,
   upsertPersonalState,
 } from './placeRepository';
-import type { PersonalStateInput, PlaceInput, PhotoRef, PlaceWithRelations } from './types';
+import type { PersonalStateInput, PlaceInput, PhotoRef } from './types';
 
 /** Tiến độ tải ảnh lên: chỉ số file (0-based trong lần gọi này) và phần trăm hoàn thành (0–1). */
 export type PhotoUploadProgress = (fileIndex: number, fraction: number) => void;
@@ -29,10 +32,10 @@ function toPersonalState(input: PlaceInput): PersonalStateInput {
 }
 
 /**
- * Tạo một địa điểm mới: chèn dòng `places` → gắn nhãn → gắn nhóm → ghi phần riêng (trạng
- * thái, sao, ghi chú của form) → thêm ảnh (mục 6.6 PLAN.md). Ảnh lỗi không làm hỏng việc tạo
- * địa điểm (D23). Quán do manager/admin tạo được duyệt ngay, còn lại chờ duyệt (P7
- * PLAN-SELFHOST-2A.md).
+ * Tạo một địa điểm mới (P2, P7 PLAN-SELFHOST-2B.md): web tự sinh id quán → tải ảnh lên Storage →
+ * gọi `create_place` (một giao dịch: quán, nhóm, nhãn, ảnh, phiên bản 1, nhật ký) → ghi phần
+ * riêng (trạng thái, sao, ghi chú của form). Ảnh lỗi không làm hỏng việc tạo địa điểm (D23).
+ * Quán do manager/admin tạo được duyệt ngay, còn lại chờ duyệt (P7 PLAN-SELFHOST-2A.md).
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */
@@ -42,20 +45,25 @@ export async function createPlace(
   onProgress?: PhotoUploadProgress,
 ): Promise<SavePlaceResult> {
   assertOnline();
-  const placeId = await insertPlace(input);
-  await replacePlaceTags(placeId, input.tagIds);
-  await replacePlaceCategories(placeId, input.categoryIds);
+  const placeId = crypto.randomUUID();
+  const { uploaded, errors } = await uploadPhotos(placeId, photos, 0, onProgress);
+  try {
+    await createPlaceRecord(placeId, buildPlacePayload(input, uploaded));
+  } catch (error) {
+    // Hàm lưu lỗi: xoá ngay các file vừa tải lên (P7 PLAN-SELFHOST-2B.md).
+    await discardUploadedPhotos(uploaded);
+    throw error;
+  }
   await upsertPersonalState(await getCurrentUserId(), placeId, toPersonalState(input));
-  const { errors } = await addPhotos(placeId, photos, [], onProgress);
   return { placeId, photoErrors: errors };
 }
 
 /**
- * Cập nhật một địa điểm đã có: cập nhật các cột chung → đồng bộ nhãn → đồng bộ nhóm → ghi
- * phần riêng → xoá các ảnh bị gỡ → thêm ảnh mới (mục 6.6 PLAN.md). Vị trí cho ảnh mới được
- * tính dựa trên danh sách ảnh còn lại SAU khi đã xoá (đọc lại từ server để luôn
- * đúng, không dựa vào trạng thái phía client). Chỉ manager/admin, hoặc người tạo khi quán
- * chưa được duyệt, sửa được (P6 PLAN-SELFHOST-2A.md); người khác dùng `updatePersonalState`.
+ * Cập nhật một địa điểm đã có (P2, P4 PLAN-SELFHOST-2B.md): đọc lại ảnh hiện có từ server → bỏ
+ * các ảnh bị gỡ → tải ảnh mới lên → gọi `update_place` với đủ trạng thái (một giao dịch, một
+ * phiên bản mới) → ghi phần riêng. Ảnh bị gỡ chỉ rời khỏi quán, file vẫn giữ để còn khôi phục
+ * bản cũ (P5). Chỉ manager/admin, hoặc người tạo khi quán chưa được duyệt, sửa được (P6
+ * PLAN-SELFHOST-2A.md); người khác dùng `updatePersonalState`.
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */
@@ -67,16 +75,21 @@ export async function updatePlace(
   onProgress?: PhotoUploadProgress,
 ): Promise<SavePlaceResult> {
   assertOnline();
-  const placeId = await updatePlaceRow(id, input);
-  await replacePlaceTags(id, input.tagIds);
-  await replacePlaceCategories(id, input.categoryIds);
-  await upsertPersonalState(await getCurrentUserId(), id, toPersonalState(input));
-  for (const photo of removedPhotos) {
-    await removePhoto(photo);
-  }
   const current = await getPlace(id);
-  const { errors } = await addPhotos(id, newPhotos, current.photos, onProgress);
-  return { placeId, photoErrors: errors };
+  const removedIds = new Set(removedPhotos.map((photo) => photo.id));
+  const keptPhotos = current.photos
+    .filter((photo) => !removedIds.has(photo.id))
+    .map(toPayloadPhoto);
+  const { uploaded, errors } = await uploadPhotos(id, newPhotos, keptPhotos.length, onProgress);
+  try {
+    await updatePlaceRecord(id, buildPlacePayload(input, [...keptPhotos, ...uploaded]));
+  } catch (error) {
+    // Hàm lưu lỗi: xoá ngay các file vừa tải lên (P7 PLAN-SELFHOST-2B.md).
+    await discardUploadedPhotos(uploaded);
+    throw error;
+  }
+  await upsertPersonalState(await getCurrentUserId(), id, toPersonalState(input));
+  return { placeId: id, photoErrors: errors };
 }
 
 /**
@@ -94,18 +107,15 @@ export async function updatePersonalState(
 }
 
 /**
- * Xoá một địa điểm: xoá từng ảnh trên Storage trước, rồi xoá dòng `places`
- * (RLS + `on delete cascade` dọn các dòng con). Chỉ manager/admin, hoặc người tạo khi quán
- * chưa được duyệt, xoá được (P6 PLAN-SELFHOST-2A.md).
+ * Xoá mềm một địa điểm (P8 PLAN-SELFHOST-2B.md): quán biến khỏi danh sách, dữ liệu và ảnh giữ
+ * nguyên để manager/admin khôi phục. Chỉ manager/admin, hoặc người tạo khi quán chưa được duyệt,
+ * xoá được (P6 PLAN-SELFHOST-2A.md).
  *
  * @throws {OfflineError} Khi đang offline (D13).
  */
-export async function deletePlace(place: PlaceWithRelations): Promise<void> {
+export async function deletePlace(placeId: string): Promise<void> {
   assertOnline();
-  for (const photo of place.photos) {
-    await removePhoto(photo);
-  }
-  await deletePlaceRow(place.id);
+  await softDeletePlace(placeId);
 }
 
 /**

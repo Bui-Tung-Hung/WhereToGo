@@ -98,13 +98,17 @@ export function useUpdatePersonalState() {
   });
 }
 
-/** Xoá một địa điểm; thành công thì làm mới danh sách `['places']`. */
+/**
+ * Xoá mềm một địa điểm theo id (P8 PLAN-SELFHOST-2B.md); thành công thì làm mới `['places']` và
+ * `['places', id]`.
+ */
 export function useDeletePlace() {
   const queryClient = useQueryClient();
-  return useMutation<void, unknown, PlaceWithRelations>({
-    mutationFn: (place) => deletePlace(place),
-    onSuccess: () => {
+  return useMutation<void, unknown, string>({
+    mutationFn: (placeId) => deletePlace(placeId),
+    onSuccess: (_data, placeId) => {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.place(placeId) });
     },
   });
 }

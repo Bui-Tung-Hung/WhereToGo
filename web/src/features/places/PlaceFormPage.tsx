@@ -312,7 +312,7 @@ export function PlaceFormPage(): React.JSX.Element {
     }
     void presentAlert({
       header: 'Xoá địa điểm',
-      message: `Xoá "${current.name}"? Ảnh của địa điểm cũng sẽ bị xoá.`,
+      message: `Xoá "${current.name}"? Quản lý có thể khôi phục lại địa điểm này.`,
       buttons: [
         { text: 'Huỷ', role: 'cancel' },
         {
@@ -321,7 +321,7 @@ export function PlaceFormPage(): React.JSX.Element {
           handler: () => {
             void (async () => {
               try {
-                await deletePlaceMutation.mutateAsync(current);
+                await deletePlaceMutation.mutateAsync(current.id);
                 navigate('/home', { replace: true });
               } catch (error) {
                 void presentAlert({

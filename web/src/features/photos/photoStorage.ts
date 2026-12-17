@@ -38,17 +38,6 @@ export async function uploadPhotoObject(path: string, file: File): Promise<void>
 }
 
 /**
- * Xoá một object ảnh khỏi bucket. Object không còn tồn tại không bị coi là
- * lỗi (Storage trả danh sách rỗng).
- *
- * @param path - Đường dẫn object cần xoá.
- * @throws {PhotoStorageError} `delete_failed` khi Storage trả lỗi.
- */
-export async function removePhotoObject(path: string): Promise<void> {
-  await removePhotoObjects([path]);
-}
-
-/**
  * Xoá nhiều object ảnh khỏi bucket trong một lần gọi. Object không còn tồn
  * tại không bị coi là lỗi.
  *

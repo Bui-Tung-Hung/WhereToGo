@@ -1,13 +1,8 @@
 import { supabase } from '../../lib/supabaseClient';
 import { assertNoError, unwrap } from '../../lib/supabaseResult';
 import type { OpeningHours } from '../opening-hours/openingHours';
-import type {
-  Place,
-  PlaceInput,
-  PlaceReviewStatus,
-  PlaceStatus,
-  PlaceWithRelations,
-} from './types';
+import type { PlacePayload } from './placePayload';
+import type { Place, PlaceReviewStatus, PlaceStatus, PlaceWithRelations } from './types';
 
 /** Các cột chung của bảng `places` (kho chung, P8 PLAN-SELFHOST-2A.md). */
 interface PlaceColumnsRow {
@@ -24,6 +19,8 @@ interface PlaceColumnsRow {
   story: string | null;
   opening_hours: OpeningHours | null;
   review_status: string;
+  review_note: string | null;
+  deleted_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -56,7 +53,8 @@ export interface PersonalStatePatch {
 
 const PLACE_COLUMNS =
   'id, user_id, name, address, latitude, longitude, google_maps_url, google_place_ref, ' +
-  'price_min_vnd, price_max_vnd, story, opening_hours, review_status, created_at, updated_at';
+  'price_min_vnd, price_max_vnd, story, opening_hours, review_status, review_note, deleted_at, ' +
+  'created_at, updated_at';
 
 const PERSONAL_STATE_COLUMNS = 'rating, notes, status, interest_score, favorited_at';
 
@@ -70,10 +68,6 @@ const DEFAULT_PERSONAL_STATE: PersonalStateRow = {
   interest_score: 0,
   favorited_at: null,
 };
-
-/** Bảng nối giữa địa điểm và nhóm/nhãn, cùng tên cột id phía bên kia. */
-type JoinTable = 'place_tags' | 'place_categories';
-type JoinColumn = 'tag_id' | 'category_id';
 
 /** Gộp cột chung của quán với phần riêng của người đang đăng nhập thành một `Place`. */
 function mapPlaceColumns(row: PlaceColumnsRow, personal: PersonalStateRow): Place {
@@ -96,6 +90,8 @@ function mapPlaceColumns(row: PlaceColumnsRow, personal: PersonalStateRow): Plac
     interestScore: personal.interest_score,
     favoritedAt: personal.favorited_at,
     reviewStatus: row.review_status as PlaceReviewStatus,
+    reviewNote: row.review_note,
+    deletedAt: row.deleted_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -128,31 +124,10 @@ export function mapPlaceRow(row: PlaceRelationsRow): PlaceWithRelations {
 }
 
 /**
- * Chuyển các trường chung của `PlaceInput` (camelCase) sang tên cột của bảng `places`
- * (snake_case). Phần riêng (sao, ghi chú, trạng thái) ghi riêng qua `upsertPersonalState`;
- * `user_id`, `review_status`, `created_at` do database đặt (P7 PLAN-SELFHOST-2A.md).
- */
-function toPlaceColumns(
-  input: PlaceInput,
-): Omit<PlaceColumnsRow, 'id' | 'user_id' | 'review_status' | 'created_at' | 'updated_at'> {
-  return {
-    name: input.name,
-    address: input.address,
-    latitude: input.latitude,
-    longitude: input.longitude,
-    google_maps_url: input.googleMapsUrl,
-    google_place_ref: input.googlePlaceRef,
-    price_min_vnd: input.priceMinVnd,
-    price_max_vnd: input.priceMaxVnd,
-    story: input.story,
-    opening_hours: input.openingHours,
-  };
-}
-
-/**
  * Danh sách địa điểm cho các trang danh sách (P11 PLAN-SELFHOST-2A.md): quán đã duyệt và quán
  * chưa duyệt do chính `currentUserId` tạo, kèm quan hệ, sắp theo `updated_at` giảm dần.
  * Manager/admin KHÔNG thấy quán chờ duyệt của người khác ở đây (RLS vẫn cho mở theo id).
+ * Không có quán đã xoá mềm, kể cả với manager/admin (P8 PLAN-SELFHOST-2B.md).
  */
 export async function listPlaces(currentUserId: string): Promise<PlaceWithRelations[]> {
   const rows = await unwrap<PlaceRelationsRow[]>(
@@ -160,12 +135,16 @@ export async function listPlaces(currentUserId: string): Promise<PlaceWithRelati
       .from('places')
       .select(PLACE_WITH_RELATIONS_COLUMNS)
       .or(`review_status.eq.approved,user_id.eq.${currentUserId}`)
+      .is('deleted_at', null)
       .order('updated_at', { ascending: false }),
   );
   return (rows ?? []).map(mapPlaceRow);
 }
 
-/** Một địa điểm theo id, kèm quan hệ. */
+/**
+ * Một địa điểm theo id, kèm quan hệ. Manager/admin mở được cả quán đã xoá mềm (P8
+ * PLAN-SELFHOST-2B.md); người khác thì RLS ẩn quán đó.
+ */
 export async function getPlace(id: string): Promise<PlaceWithRelations> {
   const row = await unwrap<PlaceRelationsRow>(
     supabase.from('places').select(PLACE_WITH_RELATIONS_COLUMNS).eq('id', id).single(),
@@ -174,29 +153,27 @@ export async function getPlace(id: string): Promise<PlaceWithRelations> {
 }
 
 /**
- * Tạo một địa điểm mới, chỉ các trường chung (chưa gắn phần riêng/nhóm/nhãn/ảnh — xem
- * `placeService.createPlace`). Database tự đặt người tạo và trạng thái duyệt (P7).
+ * Tạo một quán mới qua hàm database `create_place` (P2 PLAN-SELFHOST-2B.md): một giao dịch gồm
+ * quán, nhóm, nhãn, ảnh, phiên bản 1 và dòng nhật ký. Database tự đặt người tạo và trạng thái
+ * duyệt (P7 PLAN-SELFHOST-2A.md). Ảnh trong `payload` phải đã nằm trên Storage.
  *
- * @returns Id của địa điểm mới.
+ * @param placeId Id quán do web tự sinh (để tải ảnh lên trước, P7 PLAN-SELFHOST-2B.md).
+ * @throws {ApiError} Khi hàm database báo lỗi (mã lỗi P14 PLAN-SELFHOST-2B.md).
  */
-export async function insertPlace(input: PlaceInput): Promise<string> {
-  const row = await unwrap<{ id: string }>(
-    supabase.from('places').insert(toPlaceColumns(input)).select('id').single(),
-  );
-  return row.id;
+export async function createPlaceRecord(placeId: string, payload: PlacePayload): Promise<void> {
+  await assertNoError(supabase.rpc('create_place', { p_place_id: placeId, p_payload: payload }));
 }
 
 /**
- * Cập nhật các trường chung của một địa điểm đã có (không đụng tới phần riêng/nhóm/nhãn/ảnh/
- * lần đi). RLS chỉ cho manager/admin, hoặc người tạo khi quán chưa được duyệt (P6).
+ * Ghi đè phần chung của một quán qua hàm database `update_place` (P2, P3 PLAN-SELFHOST-2B.md):
+ * một giao dịch gồm trường chung, nhóm, nhãn, danh sách ảnh, một phiên bản mới và dòng nhật ký.
+ * Ảnh không còn trong `payload` chỉ bị gỡ khỏi quán, file vẫn giữ (P5). Chỉ manager/admin, hoặc
+ * người tạo khi quán chưa được duyệt, sửa được (P6 PLAN-SELFHOST-2A.md).
  *
- * @returns Id của địa điểm.
+ * @throws {ApiError} Khi hàm database báo lỗi (mã lỗi P14 PLAN-SELFHOST-2B.md).
  */
-export async function updatePlace(id: string, input: PlaceInput): Promise<string> {
-  const row = await unwrap<{ id: string }>(
-    supabase.from('places').update(toPlaceColumns(input)).eq('id', id).select('id').single(),
-  );
-  return row.id;
+export async function updatePlaceRecord(placeId: string, payload: PlacePayload): Promise<void> {
+  await assertNoError(supabase.rpc('update_place', { p_place_id: placeId, p_payload: payload }));
 }
 
 /**
@@ -251,55 +228,12 @@ export async function updatePlaceFavorite(
 }
 
 /**
- * Xoá hẳn một địa điểm (`on delete cascade` tự xoá phần riêng/nhóm/nhãn/ảnh/lần đi/lượt vuốt
- * của mọi người). RLS chỉ cho manager/admin, hoặc người tạo khi quán chưa được duyệt (P6).
+ * Xoá mềm một quán qua hàm database `delete_place` (P8 PLAN-SELFHOST-2B.md): quán biến khỏi mọi
+ * danh sách, dữ liệu và ảnh giữ nguyên để manager/admin khôi phục được. Chỉ manager/admin, hoặc
+ * người tạo khi quán chưa được duyệt, xoá được.
+ *
+ * @throws {ApiError} Khi hàm database báo lỗi (mã lỗi P14 PLAN-SELFHOST-2B.md).
  */
-export async function deletePlaceRow(id: string): Promise<void> {
-  await assertNoError(supabase.from('places').delete().eq('id', id));
-}
-
-/**
- * Đồng bộ các dòng của một bảng nối về đúng danh sách `ids`: xoá các dòng
- * thừa, chèn các dòng còn thiếu (không đụng tới các dòng đã đúng sẵn).
- */
-async function replaceJoinRows(
-  table: JoinTable,
-  column: JoinColumn,
-  placeId: string,
-  ids: readonly string[],
-): Promise<void> {
-  const existingRows = await unwrap<Record<string, string>[]>(
-    supabase.from(table).select(column).eq('place_id', placeId),
-  );
-  const existingIds = new Set(
-    (existingRows ?? []).map((row) => row[column]).filter((id): id is string => id !== undefined),
-  );
-  const nextIds = new Set(ids);
-
-  const idsToRemove = [...existingIds].filter((id) => !nextIds.has(id));
-  const idsToAdd = [...nextIds].filter((id) => !existingIds.has(id));
-
-  if (idsToRemove.length > 0) {
-    await assertNoError(
-      supabase.from(table).delete().eq('place_id', placeId).in(column, idsToRemove),
-    );
-  }
-  if (idsToAdd.length > 0) {
-    await assertNoError(
-      supabase.from(table).insert(idsToAdd.map((id) => ({ place_id: placeId, [column]: id }))),
-    );
-  }
-}
-
-/** Đồng bộ nhãn của một địa điểm về đúng danh sách `tagIds`. */
-export async function replacePlaceTags(placeId: string, tagIds: readonly string[]): Promise<void> {
-  await replaceJoinRows('place_tags', 'tag_id', placeId, tagIds);
-}
-
-/** Đồng bộ nhóm của một địa điểm về đúng danh sách `categoryIds`. */
-export async function replacePlaceCategories(
-  placeId: string,
-  categoryIds: readonly string[],
-): Promise<void> {
-  await replaceJoinRows('place_categories', 'category_id', placeId, categoryIds);
+export async function softDeletePlace(placeId: string): Promise<void> {
+  await assertNoError(supabase.rpc('delete_place', { p_place_id: placeId }));
 }

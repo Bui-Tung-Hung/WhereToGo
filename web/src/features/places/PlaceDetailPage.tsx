@@ -34,6 +34,7 @@ import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { OpeningHoursView } from '../opening-hours/OpeningHoursView';
 import { PhotoGallery } from '../photos/PhotoGallery';
+import { PlaceReviewPanel } from '../review/PlaceReviewPanel';
 import { canEditPlace } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
 import { useTags } from '../tags/tagQueries';
@@ -52,10 +53,12 @@ const ERROR_TOAST_MS = 2500;
 
 /**
  * Chi tiết một địa điểm (mục 6.6 PLAN.md, mục 6.7 PLAN-UI-1.md): ảnh → tên → nhãn duyệt/trạng
- * thái/sao → nhóm → nhãn → thông tin (địa chỉ/giá/khoảng cách) → giờ mở cửa → câu chuyện → ghi
- * chú của bạn → các lần đi; header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và
- * "Sửa" (người sửa được quán) hoặc "Sửa đánh giá" (người khác, mở sheet phần riêng — P16
- * PLAN-SELFHOST-2A.md). Chưa biết vai trò thì coi là `user`.
+ * thái/sao → khung "Duyệt quán" (P1 PLAN-SELFHOST-2B.md) → nhóm → nhãn → thông tin (địa chỉ/giá/
+ * khoảng cách) → giờ mở cửa → câu chuyện → ghi chú của bạn → các lần đi; header có nút Yêu
+ * thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người sửa được quán) hoặc "Sửa đánh
+ * giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán đã xoá mềm (chỉ
+ * manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md). Chưa biết
+ * vai trò thì coi là `user`.
  */
 export function PlaceDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -138,6 +141,7 @@ export function PlaceDetailPage(): React.JSX.Element {
   const priceText = formatVndRange(place.priceMinVnd, place.priceMaxVnd);
   const isFavorite = place.favoritedAt !== null;
   const canEdit = canEditPlace(place, role, user?.id ?? null);
+  const isDeleted = place.deletedAt !== null;
   const placeCategories = resolvePlaceCategories(place, categories);
   const tagNames = place.tagIds
     .map((tagId) => tagNameById.get(tagId))
@@ -191,6 +195,13 @@ export function PlaceDetailPage(): React.JSX.Element {
             <StatusChip status={place.status} />
             <StarRatingView value={place.rating} />
           </div>
+
+          <PlaceReviewPanel
+            place={place}
+            role={role}
+            currentUserId={user?.id ?? null}
+            isOnline={isOnline}
+          />
 
           {placeCategories.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
@@ -292,7 +303,7 @@ export function PlaceDetailPage(): React.JSX.Element {
                 Mở Google Maps
               </IonButton>
             )}
-            {isOnline && canEdit && (
+            {isOnline && !isDeleted && canEdit && (
               <IonButton
                 className="wtg-tap-target"
                 expand="block"
@@ -303,7 +314,7 @@ export function PlaceDetailPage(): React.JSX.Element {
                 Sửa
               </IonButton>
             )}
-            {isOnline && !canEdit && (
+            {isOnline && !isDeleted && !canEdit && (
               <IonButton
                 className="wtg-tap-target"
                 expand="block"

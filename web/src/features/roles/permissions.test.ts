@@ -22,8 +22,12 @@ describe('hasRole', () => {
 });
 
 describe('canEditPlace', () => {
-  function makePlace(userId: string, reviewStatus: PlaceReviewStatus) {
-    return { userId, reviewStatus };
+  function makePlace(
+    userId: string,
+    reviewStatus: PlaceReviewStatus,
+    deletedAt: string | null = null,
+  ) {
+    return { userId, reviewStatus, deletedAt };
   }
 
   it('manager sửa được quán đã duyệt của người khác', () => {
@@ -52,6 +56,12 @@ describe('canEditPlace', () => {
 
   it('chưa biết người đang đăng nhập thì user không sửa được', () => {
     expect(canEditPlace(makePlace('me', 'pending'), 'user', null)).toBe(false);
+  });
+
+  it('quán đã xoá thì manager cũng không sửa được', () => {
+    expect(
+      canEditPlace(makePlace('other', 'approved', '2026-12-15T00:00:00.000Z'), 'manager', 'me'),
+    ).toBe(false);
   });
 });
 

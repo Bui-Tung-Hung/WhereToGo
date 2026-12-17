@@ -41,6 +41,10 @@ export interface Place {
   favoritedAt: string | null;
   /** Trạng thái duyệt; chỉ manager/admin và người tạo thấy quán chưa duyệt. */
   reviewStatus: PlaceReviewStatus;
+  /** Lý do từ chối (P9 PLAN-SELFHOST-2B.md); chỉ người tạo và manager/admin thấy. */
+  reviewNote: string | null;
+  /** Thời điểm xoá mềm (ISO, P8 PLAN-SELFHOST-2B.md); chỉ manager/admin thấy quán đã xoá. */
+  deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

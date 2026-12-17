@@ -158,10 +158,22 @@ export function toUserMessage(error: unknown): string {
     return error.message || 'Dữ liệu không hợp lệ.';
   }
   if (error instanceof ApiError) {
-    // 23505 = unique_violation của Postgres (vd. trùng tên nhãn).
-    return error.code === '23505'
-      ? 'Dữ liệu này đã tồn tại.'
-      : 'Đã có lỗi xảy ra, vui lòng thử lại.';
+    // Mã lỗi Postgres: 23505 = unique_violation (vd. trùng tên nhãn); 4 mã còn lại do các hàm
+    // database của đợt 2b ném ra (P14 PLAN-SELFHOST-2B.md).
+    switch (error.code) {
+      case '23505':
+        return 'Dữ liệu này đã tồn tại.';
+      case '42501':
+        return 'Bạn không có quyền làm việc này.';
+      case '55000':
+        return 'Địa điểm đã thay đổi, hãy tải lại trang.';
+      case 'P0002':
+        return 'Không tìm thấy dữ liệu, có thể đã bị xoá.';
+      case '22023':
+        return 'Dữ liệu không hợp lệ.';
+      default:
+        return 'Đã có lỗi xảy ra, vui lòng thử lại.';
+    }
   }
   if (error instanceof AppError) {
     return 'Đã có lỗi xảy ra, vui lòng thử lại.';

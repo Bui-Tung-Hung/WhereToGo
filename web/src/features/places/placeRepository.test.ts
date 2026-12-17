@@ -21,6 +21,8 @@ function makeRow(overrides: Partial<PlaceRelationsRow> = {}): PlaceRelationsRow 
     story: null,
     opening_hours: null,
     review_status: 'approved',
+    review_note: null,
+    deleted_at: null,
     created_at: '2026-12-01T00:00:00.000Z',
     updated_at: '2026-12-02T00:00:00.000Z',
     place_user_state: [],
@@ -67,6 +69,18 @@ describe('mapPlaceRow', () => {
     const place = mapPlaceRow(makeRow({ user_id: 'creator-2', review_status: 'pending' }));
     expect(place.userId).toBe('creator-2');
     expect(place.reviewStatus).toBe('pending');
+  });
+
+  it('chép đúng lý do từ chối và thời điểm xoá mềm', () => {
+    const place = mapPlaceRow(
+      makeRow({
+        review_status: 'rejected',
+        review_note: 'Thiếu địa chỉ',
+        deleted_at: '2026-12-15T00:00:00.000Z',
+      }),
+    );
+    expect(place.reviewNote).toBe('Thiếu địa chỉ');
+    expect(place.deletedAt).toBe('2026-12-15T00:00:00.000Z');
   });
 
   it('vẫn sắp ảnh theo position tăng dần', () => {
