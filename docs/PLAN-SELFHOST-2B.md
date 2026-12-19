@@ -571,4 +571,43 @@ IMPLEMENTATION CHECKLIST:
 
 ## Kết quả
 
-Điền ở bước 26.
+**Kết quả kiểm (2026-12-15 → 2026-12-19).**
+
+- Bước 17: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (29 file, 195 test), build, check:size đều đạt. File mới và file sửa không có ký tự CR.
+- Bước 19: bản sao lưu `2026-12-15_144616`.
+- GATE A đạt (16/12):
+  - PHẦN TRƯỚC khớp cả 11 dòng. Migration 1 chạy trong Studio. PHẦN SAU-1 khớp cả 12 dòng.
+  - Cấu trúc đúng mục 2.1: 27 hàm có `search_path = public`; hàm nội bộ không gọi được bằng `authenticated`, `anon`; policy, trigger, khoá ngoại đúng.
+  - T1–T17 đạt (24 lỗi mong đợi, đúng chỗ). Sau ROLLBACK, PHẦN SAU-1 và số dòng không đổi.
+- GATE B đạt (16–17/12, dev server, tài khoản A và tài khoản phụ C):
+  - B1–B5 đạt. P1 có phiên bản 1 `create`, rồi phiên bản 2 `update`. File ảnh bị gỡ ở B3 vẫn còn và vẫn tính là đang dùng (có trong phiên bản 1). Xoá rồi khôi phục P1 được.
+  - B6 lần đầu: từ chối P2 nhưng `review_note` rỗng. Claude thử riêng ô nhập của `useIonAlert` trong Browser pane: gõ chữ thì nút Từ chối nhận đúng lý do, nên code chạy đúng; lần đó trình duyệt không ghi nhận phím nào. User chọn làm lại: C gửi duyệt lại, A từ chối với lý do "thử từ chối".
+  - B7–B9 đạt. C chấm P2 3 sao, vuốt P1; P2 vẫn trong Yêu thích của C.
+- Bước 22–23: commit `1480166` (33 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.5.0.
+- GATE C đạt trên iPhone (17/12): P1 có 3 ảnh, phiên bản 3 `update`, dòng `place_update`; có 1 lần vuốt mới của A.
+- GATE D đạt (19/12):
+  - Migration 2 chạy trong Studio, kết quả "Success. No rows returned". PHẦN SAU-2 cả 3 dòng = 0.
+  - Qua SSH: 4 bảng `places`, `place_categories`, `place_tags`, `photos` chỉ còn policy `*_select`, RLS vẫn bật. `authenticated` chỉ còn REFERENCES, SELECT, TRIGGER, TRUNCATE trên 4 bảng, không còn quyền ghi theo cột.
+  - D1–D4 đạt: D1, D2 bốn lần 42501; D3 phiên bản của P1 từ 3 lên 4; D4 `pending`. Sau ROLLBACK, P1 vẫn 3 phiên bản, không có quán thử của D4, nhật ký vẫn 11 dòng.
+  - iPhone, tài khoản A: sửa giá P1 → phiên bản 4 `update`, dòng `place_update`. Xoá P1 rồi P2 → `deleted_at` có giá trị, người xoá là A, 2 dòng `place_delete`; cả hai biến khỏi danh sách.
+  - Sao lưu tự động lúc 03:00 vẫn chạy mỗi ngày (bản gần nhất `2026-12-19_030008`).
+- Số dòng cuối: 9 quán (7 hiện, 2 đã xoá mềm là P1 và P2), 12 phiên bản, 14 dòng nhật ký, 0 đề xuất, 3 dòng `photos` (của P1), 4 file ảnh, 11 dòng `place_user_state`, 9 lần vuốt.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Migration 1:
+  - `set_user_role` báo `owner_role_locked` bằng mã `P0001`, không thuộc 4 mã của P14, nên web hiện thông báo lỗi chung.
+  - Câu nhật ký lấy tên người từ `full_name` của tài khoản Google.
+- Web: khung "Duyệt quán" thêm `marginTop: 16` và `whiteSpace: pre-line` cho dòng lý do (mục 3.1 không ghi).
+- Kịch bản thử:
+  - T12 bật `storage.allow_delete_query` bằng `set_config` để giả lời gọi xoá của Storage API, vì trigger `protect_objects_delete` chặn xoá thẳng `storage.objects`.
+  - T17 chèn quán không đặt id (để database tự sinh).
+- GATE A: user dán cả file kiểm vào Studio, rồi chạy PHẦN SAU-1 trước migration 1; cả hai lần báo `42P01 relation "public.place_versions" does not exist`, database không đổi (Claude kiểm qua SSH). Theo đề nghị của user, Claude tách thành 5 file, mỗi file một bước, trong scratchpad (chép nguyên từ repo, so bằng `cmp`). User không gửi thông báo Studio của migration 1, chỉ gửi kết quả PHẦN SAU-1.
+- GATE B: B6 làm lại, thêm 2 bước ngoài kế hoạch (C gửi duyệt lại, A từ chối lần 2).
+- GATE C: ảnh thêm vào P1 là 619×495, 28 KB, có thể không phải ảnh vừa chụp bằng camera iPhone. Lưu vẫn đúng.
+
+**Ghi chú (không phải lệch).**
+
+- `service_role` có mọi quyền trên `audit_log`, `place_versions`, `place_proposals` (mặc định của Supabase). Trigger vẫn chặn sửa, xoá nhật ký.
+- `anon` vẫn có INSERT, UPDATE, DELETE trên 4 bảng quán; `anon` và `authenticated` có TRUNCATE (mặc định của Supabase; kế hoạch chỉ thu quyền ghi của `authenticated`). Ghi bằng `anon` vẫn bị chặn vì RLS bật và không còn policy ghi; TRUNCATE không gọi được qua API.
+- Đường SSH qua VPN (`10.10.0.42`) hết thời gian chờ vài lần khi VPN tắt; dùng đường Tailscale thay thế.
