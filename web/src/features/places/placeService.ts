@@ -1,11 +1,7 @@
 import { assertOnline } from '../../lib/onlineGuard';
 import { getCurrentUserId } from '../auth/authService';
-import {
-  discardUploadedPhotos,
-  uploadPhotos,
-  type PhotoUploadFailure,
-} from '../photos/photoService';
-import { buildPlacePayload, toPayloadPhoto } from './placePayload';
+import { withUploadedPhotos, type PhotoUploadFailure } from '../photos/photoService';
+import { buildPlacePayload, keptPayloadPhotos } from './placePayload';
 import {
   createPlaceRecord,
   getPlace,
@@ -46,16 +42,11 @@ export async function createPlace(
 ): Promise<SavePlaceResult> {
   assertOnline();
   const placeId = crypto.randomUUID();
-  const { uploaded, errors } = await uploadPhotos(placeId, photos, 0, onProgress);
-  try {
-    await createPlaceRecord(placeId, buildPlacePayload(input, uploaded));
-  } catch (error) {
-    // Hàm lưu lỗi: xoá ngay các file vừa tải lên (P7 PLAN-SELFHOST-2B.md).
-    await discardUploadedPhotos(uploaded);
-    throw error;
-  }
+  const { photoErrors } = await withUploadedPhotos(placeId, [], photos, onProgress, (allPhotos) =>
+    createPlaceRecord(placeId, buildPlacePayload(input, allPhotos)),
+  );
   await upsertPersonalState(await getCurrentUserId(), placeId, toPersonalState(input));
-  return { placeId, photoErrors: errors };
+  return { placeId, photoErrors };
 }
 
 /**
@@ -76,20 +67,16 @@ export async function updatePlace(
 ): Promise<SavePlaceResult> {
   assertOnline();
   const current = await getPlace(id);
-  const removedIds = new Set(removedPhotos.map((photo) => photo.id));
-  const keptPhotos = current.photos
-    .filter((photo) => !removedIds.has(photo.id))
-    .map(toPayloadPhoto);
-  const { uploaded, errors } = await uploadPhotos(id, newPhotos, keptPhotos.length, onProgress);
-  try {
-    await updatePlaceRecord(id, buildPlacePayload(input, [...keptPhotos, ...uploaded]));
-  } catch (error) {
-    // Hàm lưu lỗi: xoá ngay các file vừa tải lên (P7 PLAN-SELFHOST-2B.md).
-    await discardUploadedPhotos(uploaded);
-    throw error;
-  }
+  const keptPhotos = keptPayloadPhotos(current.photos, removedPhotos);
+  const { photoErrors } = await withUploadedPhotos(
+    id,
+    keptPhotos,
+    newPhotos,
+    onProgress,
+    (allPhotos) => updatePlaceRecord(id, buildPlacePayload(input, allPhotos)),
+  );
   await upsertPersonalState(await getCurrentUserId(), id, toPersonalState(input));
-  return { placeId: id, photoErrors: errors };
+  return { placeId: id, photoErrors };
 }
 
 /**

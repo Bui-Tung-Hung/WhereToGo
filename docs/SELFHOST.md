@@ -346,6 +346,7 @@ Các lệnh chạy trong `~/wheretogo/supabase-project`:
 - Bản sao lưu nằm ở `~/wheretogo/backups` (chủ sở hữu là root, xem bằng `sudo ls -la ~/wheretogo/backups`). Giữ 14 bản mới nhất.
 - Xem lịch sao lưu: `systemctl list-timers wheretogo-backup.timer`. Xem kết quả lần chạy gần nhất: `journalctl -u wheretogo-backup.service -n 30 --no-pager`.
 - Mỗi lần mở app (đã đăng nhập), app tự xoá file ảnh mồ côi của chính bạn: file trên Storage không có dòng `photos`, tạo trước đó hơn 1 giờ. File kiểu này thường do iPhone không nhận được câu trả lời lúc tải ảnh lên (P33).
+- Duyệt quán và đề xuất, khôi phục quán đã xoá hoặc bản cũ, đổi vai trò, xem nhật ký: làm trong app (Cài đặt → nhóm "Quản lý"), không cần Studio. Studio chỉ còn cho việc xoá hẳn.
 
 ## 13. Nhật ký cài đặt
 

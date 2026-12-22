@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCurrentUserId } from '../auth/authService';
 import { applyPlacePatch, withFavoritedAt } from './placeCache';
+import { invalidatePlaceData } from './placeDataInvalidation';
 import { getPlace, listPlaces } from './placeRepository';
 import {
   createPlace,
@@ -45,14 +46,12 @@ export interface CreatePlaceVariables {
   onProgress?: PhotoUploadProgress;
 }
 
-/** Tạo địa điểm mới; thành công thì làm mới danh sách `['places']`. */
+/** Tạo địa điểm mới; thành công thì làm mới dữ liệu quán (`invalidatePlaceData`). */
 export function useCreatePlace() {
   const queryClient = useQueryClient();
   return useMutation<SavePlaceResult, unknown, CreatePlaceVariables>({
     mutationFn: ({ input, photos, onProgress }) => createPlace(input, photos, onProgress),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-    },
+    onSuccess: () => invalidatePlaceData(queryClient),
   });
 }
 
@@ -65,15 +64,13 @@ export interface UpdatePlaceVariables {
   onProgress?: PhotoUploadProgress;
 }
 
-/** Cập nhật một địa điểm; thành công thì làm mới danh sách `['places']`. */
+/** Cập nhật một địa điểm; thành công thì làm mới dữ liệu quán (`invalidatePlaceData`). */
 export function useUpdatePlace() {
   const queryClient = useQueryClient();
   return useMutation<SavePlaceResult, unknown, UpdatePlaceVariables>({
     mutationFn: ({ id, input, newPhotos, removedPhotos, onProgress }) =>
       updatePlace(id, input, newPhotos, removedPhotos, onProgress),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-    },
+    onSuccess: () => invalidatePlaceData(queryClient),
   });
 }
 
@@ -99,17 +96,14 @@ export function useUpdatePersonalState() {
 }
 
 /**
- * Xoá mềm một địa điểm theo id (P8 PLAN-SELFHOST-2B.md); thành công thì làm mới `['places']` và
- * `['places', id]`.
+ * Xoá mềm một địa điểm theo id (P8 PLAN-SELFHOST-2B.md); thành công thì làm mới dữ liệu quán
+ * (`invalidatePlaceData`).
  */
 export function useDeletePlace() {
   const queryClient = useQueryClient();
   return useMutation<void, unknown, string>({
     mutationFn: (placeId) => deletePlace(placeId),
-    onSuccess: (_data, placeId) => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.place(placeId) });
-    },
+    onSuccess: () => invalidatePlaceData(queryClient),
   });
 }
 

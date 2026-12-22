@@ -15,27 +15,36 @@ import {
   useIonAlert,
   useIonToast,
 } from '@ionic/react';
-import { chevronForwardOutline, logOutOutline } from 'ionicons/icons';
+import { logOutOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../auth/authService';
 import { useAuth } from '../auth/useAuth';
 import { clearThumbnails } from '../photos/thumbnailCache';
-import { canManageTaxonomy, ROLE_LABELS } from '../roles/permissions';
+import { usePendingProposals } from '../proposals/proposalQueries';
+import { usePendingPlaces } from '../review/reviewQueries';
+import { canManageTaxonomy, hasRole, ROLE_LABELS } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
+import { SettingsLinkItem } from './SettingsLinkItem';
 
 const TOAST_DURATION_MS = 2000;
 
 /**
- * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản và vai trò (P19 PLAN-SELFHOST-2A.md), quản lý dữ
- * liệu (nhóm và nhãn — chỉ admin, P13; ảnh lưu tạm), thông tin ứng dụng, và đăng xuất. Mở từ
- * avatar ở trang chủ và trang vuốt thẻ (U2), có nút quay lại trang chủ. Chưa biết vai trò thì
- * coi là `user`.
+ * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản và vai trò (P19 PLAN-SELFHOST-2A.md), "Đóng góp"
+ * (Đề xuất của tôi) và "Quản lý" (manager/admin: hàng chờ duyệt kèm số chờ, quán đã xoá; admin
+ * thêm người dùng, nhật ký — P2 PLAN-SELFHOST-2C.md), quản lý dữ liệu (nhóm và nhãn — chỉ admin,
+ * P13; ảnh lưu tạm), thông tin ứng dụng, và đăng xuất. Mở từ avatar ở trang chủ và trang vuốt
+ * thẻ (U2), có nút quay lại trang chủ. Chưa biết vai trò thì coi là `user`.
  */
 export function SettingsPage(): React.JSX.Element {
   const { user } = useAuth();
   const { data: role = 'user' } = useMyRole();
   const canManage = canManageTaxonomy(role);
+  const isManager = hasRole(role, 'manager');
+  const isAdmin = hasRole(role, 'admin');
+  const { data: pendingPlaces = [] } = usePendingPlaces({ enabled: isManager });
+  const { data: pendingProposals = [] } = usePendingProposals({ enabled: isManager });
+  const pendingCount = pendingPlaces.length + pendingProposals.length;
   const navigate = useNavigate();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
@@ -99,30 +108,33 @@ export function SettingsPage(): React.JSX.Element {
           </div>
 
           <div className="wtg-group">
+            <p className="wtg-group-title">Đóng góp</p>
+            <IonList inset>
+              <SettingsLinkItem label="Đề xuất của tôi" to="/settings/my-proposals" />
+            </IonList>
+          </div>
+
+          {isManager && (
+            <div className="wtg-group">
+              <p className="wtg-group-title">Quản lý</p>
+              <IonList inset>
+                <SettingsLinkItem
+                  label="Hàng chờ duyệt"
+                  to="/settings/review"
+                  badgeCount={pendingCount}
+                />
+                <SettingsLinkItem label="Quán đã xoá" to="/settings/deleted" />
+                {isAdmin && <SettingsLinkItem label="Người dùng" to="/settings/users" />}
+                {isAdmin && <SettingsLinkItem label="Nhật ký" to="/settings/audit" />}
+              </IonList>
+            </div>
+          )}
+
+          <div className="wtg-group">
             <p className="wtg-group-title">Dữ liệu</p>
             <IonList inset>
-              {canManage && (
-                <IonItem
-                  lines="none"
-                  button
-                  className="wtg-tap-target"
-                  onClick={() => navigate('/settings/categories')}
-                >
-                  <IonLabel>Quản lý nhóm</IonLabel>
-                  <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
-                </IonItem>
-              )}
-              {canManage && (
-                <IonItem
-                  lines="none"
-                  button
-                  className="wtg-tap-target"
-                  onClick={() => navigate('/settings/tags')}
-                >
-                  <IonLabel>Quản lý nhãn</IonLabel>
-                  <IonIcon icon={chevronForwardOutline} slot="end" aria-hidden="true" />
-                </IonItem>
-              )}
+              {canManage && <SettingsLinkItem label="Quản lý nhóm" to="/settings/categories" />}
+              {canManage && <SettingsLinkItem label="Quản lý nhãn" to="/settings/tags" />}
               <IonItem
                 lines="none"
                 button

@@ -30,12 +30,13 @@ import {
 } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { PriceRangeInput, type PriceRangeValue } from '../../shared/components/PriceRangeInput';
 import { StarRatingInput } from '../../shared/components/StarRatingInput';
+import { NOTE_MAX_LENGTH } from '../../shared/hooks/useNoteAlert';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
@@ -45,22 +46,35 @@ import type { ParsedMapsLink } from '../maps-link/parseGoogleMapsUrl';
 import { PasteMapsLinkButton } from '../maps-link/PasteMapsLinkButton';
 import { createDefaultWeek } from '../opening-hours/openingHours';
 import { OpeningHoursEditor } from '../opening-hours/OpeningHoursEditor';
-import { PhotoGallery } from '../photos/PhotoGallery';
-import { PhotoPicker } from '../photos/PhotoPicker';
+import { useMyProposals, useSubmitEditProposal } from '../proposals/proposalQueries';
+import { getPlaceProposalActions } from '../proposals/proposalState';
 import { canEditPlace } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
 import { TagPicker } from '../tags/TagPicker';
+import { PlaceFormMessagePage } from './PlaceFormMessagePage';
+import { PlaceFormPhotos } from './PlaceFormPhotos';
 import { useCreatePlace, useDeletePlace, useUpdatePlace } from './placeQueries';
 import { QUERY_KEYS } from './queryKeys';
 import { getPlace } from './placeRepository';
 import { placeFormSchema, type PlaceFormValues } from './placeSchema';
-import type { PhotoUploadProgress } from './placeService';
+import type { PhotoUploadProgress, SavePlaceResult } from './placeService';
 import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
-import type { PhotoRef, PlaceStatus, PlaceWithRelations } from './types';
+import type { PlaceStatus, PlaceWithRelations } from './types';
+import { usePlaceFormPhotos } from './usePlaceFormPhotos';
 
 const NOTES_MAX_LENGTH = 5000;
 const STORY_MAX_LENGTH = 5000;
 const TOAST_DURATION_MS = 3000;
+
+/** Chế độ của form địa điểm, do route truyền vào (P16 PLAN-SELFHOST-2C.md). */
+export type PlaceFormMode = 'create' | 'edit' | 'propose';
+
+/** Tiêu đề trang theo chế độ. */
+const FORM_TITLES: Record<PlaceFormMode, string> = {
+  create: 'Địa điểm mới',
+  edit: 'Sửa địa điểm',
+  propose: 'Đề xuất sửa',
+};
 
 /** Giá trị mặc định khi tạo địa điểm mới (D18: mặc định giờ 08:00–22:00 mọi ngày). */
 function buildCreateDefaults(): PlaceFormValues {
@@ -104,15 +118,34 @@ function buildEditDefaults(place: PlaceWithRelations): PlaceFormValues {
   };
 }
 
+/** Dòng báo lỗi dưới một ô của form; không có lỗi thì không vẽ gì. */
+function FieldError({ message }: { message?: string }): React.JSX.Element | null {
+  if (!message) {
+    return null;
+  }
+  return (
+    <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
+      {message}
+    </p>
+  );
+}
+
+export interface PlaceFormPageProps {
+  /** `create` = `/places/new`, `edit` = `/places/:id/edit`, `propose` = `/places/:id/propose`. */
+  mode: PlaceFormMode;
+}
+
 /**
- * Tạo/sửa một địa điểm (mục 6.6 PLAN.md). Đường dẫn `/places/new` (tạo) và
- * `/places/:id/edit` (sửa) đều dùng component này; chế độ được xác định bởi
- * sự có mặt của tham số `id`. Trạng thái, sao, ghi chú là phần riêng của người đang đăng nhập.
- * Ở chế độ sửa, ai không sửa được quán (P6, P16 PLAN-SELFHOST-2A.md) thấy thông báo thay vì form.
+ * Tạo / sửa / đề xuất sửa một địa điểm (mục 6.6 PLAN.md; P6, P16 PLAN-SELFHOST-2C.md). Chế độ do
+ * route truyền vào bằng `mode`. Trạng thái, sao, ghi chú là phần riêng của người đang đăng nhập.
+ * - Sửa: ai không sửa được quán (P6, P16 PLAN-SELFHOST-2A.md) thấy thông báo thay vì form.
+ * - Đề xuất sửa: không có phần riêng và nút xoá, có "Ghi chú cho quản lý", nút "Gửi"; sửa thẳng
+ *   được thì chuyển sang trang sửa; quán chưa duyệt, đã xoá, hoặc đã có đề xuất sửa đang chờ của
+ *   mình thì thấy thông báo.
  */
-export function PlaceFormPage(): React.JSX.Element {
+export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
-  const isEditMode = Boolean(id);
+  const needsExistingPlace = mode !== 'create';
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const [presentAlert] = useIonAlert();
@@ -125,17 +158,18 @@ export function PlaceFormPage(): React.JSX.Element {
   const existingPlaceQuery = useQuery({
     queryKey: QUERY_KEYS.place(id ?? ''),
     queryFn: () => getPlace(id as string),
-    enabled: isEditMode,
+    enabled: needsExistingPlace,
   });
 
   const createPlace = useCreatePlace();
   const updatePlace = useUpdatePlace();
   const deletePlaceMutation = useDeletePlace();
+  const submitProposal = useSubmitEditProposal();
+  const { data: myProposals = [] } = useMyProposals({ enabled: mode === 'propose' });
 
-  const [existingPhotos, setExistingPhotos] = useState<PhotoRef[]>([]);
-  const [removedPhotos, setRemovedPhotos] = useState<PhotoRef[]>([]);
-  const [newPhotoFiles, setNewPhotoFiles] = useState<File[]>([]);
-  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const photos = usePlaceFormPhotos();
+  const { setInitialPhotos, newPhotoFiles, removedPhotos } = photos;
+  const [proposalNote, setProposalNote] = useState('');
   const [noCoordsHint, setNoCoordsHint] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number } | null>(
@@ -149,32 +183,24 @@ export function PlaceFormPage(): React.JSX.Element {
       defaultValues: buildCreateDefaults(),
     });
 
-  // Nạp dữ liệu form khi vào chế độ sửa (chỉ một lần, ngay khi tải xong địa điểm).
+  // Nạp dữ liệu form khi vào chế độ sửa / đề xuất (chỉ một lần, ngay khi tải xong địa điểm).
   useEffect(() => {
-    if (isEditMode && !hasInitializedEdit && existingPlaceQuery.data) {
+    if (needsExistingPlace && !hasInitializedEdit && existingPlaceQuery.data) {
       reset(buildEditDefaults(existingPlaceQuery.data));
-      setExistingPhotos(existingPlaceQuery.data.photos);
+      setInitialPhotos(existingPlaceQuery.data.photos);
       setHasInitializedEdit(true);
     }
-  }, [isEditMode, hasInitializedEdit, existingPlaceQuery.data, reset]);
-
-  // Xem trước ảnh mới chọn qua object URL, giải phóng khi danh sách đổi/unmount.
-  useEffect(() => {
-    const urls = newPhotoFiles.map((file) => URL.createObjectURL(file));
-    setPreviewUrls(urls);
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [newPhotoFiles]);
+  }, [needsExistingPlace, hasInitializedEdit, existingPlaceQuery.data, reset, setInitialPhotos]);
 
   const latitude = watch('latitude');
   const longitude = watch('longitude');
   const priceMinVnd = watch('priceMinVnd');
   const priceMaxVnd = watch('priceMaxVnd');
 
-  const hasUnsavedChanges =
-    formState.isDirty || newPhotoFiles.length > 0 || removedPhotos.length > 0;
-  const isSaving = createPlace.isPending || updatePlace.isPending;
+  const hasUnsavedChanges = formState.isDirty || photos.hasPhotoChanges;
+  const isSaving = createPlace.isPending || updatePlace.isPending || submitProposal.isPending;
+  const showPersonalFields = mode !== 'propose';
+  const savingText = mode === 'propose' ? 'Đang gửi…' : 'Đang lưu…';
 
   function confirmDiscardIfNeeded(onConfirm: () => void): void {
     if (!hasUnsavedChanges) {
@@ -255,35 +281,38 @@ export function PlaceFormPage(): React.JSX.Element {
     setValue('longitude', null, { shouldDirty: true });
   }
 
-  function handlePickPhotos(files: File[]): void {
-    setNewPhotoFiles((previous) => [...previous, ...files]);
-  }
-
-  function handleRemoveNewPhoto(index: number): void {
-    setNewPhotoFiles((previous) => previous.filter((_, i) => i !== index));
-  }
-
-  function handleRemoveExistingPhoto(photo: PhotoRef): void {
-    setExistingPhotos((previous) => previous.filter((p) => p.id !== photo.id));
-    setRemovedPhotos((previous) => [...previous, photo]);
+  /** Gọi đúng hàm lưu theo chế độ; trả id quán và các ảnh không thêm được. */
+  async function saveByMode(
+    values: PlaceFormValues,
+    onProgress: PhotoUploadProgress,
+  ): Promise<SavePlaceResult> {
+    const changes = { input: values, newPhotos: newPhotoFiles, removedPhotos, onProgress };
+    if (mode === 'propose' && id) {
+      const note = proposalNote.trim() || null;
+      const result = await submitProposal.mutateAsync({ placeId: id, note, ...changes });
+      return { placeId: id, photoErrors: result.photoErrors };
+    }
+    if (mode === 'edit' && id) {
+      return updatePlace.mutateAsync({ id, ...changes });
+    }
+    return createPlace.mutateAsync({ input: values, photos: newPhotoFiles, onProgress });
   }
 
   async function onSubmit(values: PlaceFormValues): Promise<void> {
+    if (mode === 'propose' && !hasUnsavedChanges) {
+      void presentAlert({
+        header: FORM_TITLES.propose,
+        message: 'Chưa có thay đổi nào để đề xuất.',
+        buttons: ['Đóng'],
+      });
+      return;
+    }
     setUploadProgress(newPhotoFiles.length > 0 ? { index: 0, total: newPhotoFiles.length } : null);
     const onProgress: PhotoUploadProgress = (fileIndex) => {
       setUploadProgress({ index: fileIndex, total: newPhotoFiles.length });
     };
     try {
-      const result =
-        isEditMode && id
-          ? await updatePlace.mutateAsync({
-              id,
-              input: values,
-              newPhotos: newPhotoFiles,
-              removedPhotos,
-              onProgress,
-            })
-          : await createPlace.mutateAsync({ input: values, photos: newPhotoFiles, onProgress });
+      const result = await saveByMode(values, onProgress);
 
       if (result.photoErrors.length > 0) {
         void presentToast({
@@ -292,9 +321,15 @@ export function PlaceFormPage(): React.JSX.Element {
           color: 'warning',
         });
       }
+      if (mode === 'propose') {
+        void presentToast({
+          message: 'Đã gửi đề xuất. Quản lý sẽ xem và duyệt.',
+          duration: TOAST_DURATION_MS,
+        });
+      }
       navigate(`/places/${result.placeId}`, { replace: true });
     } catch (error) {
-      logger.error('save_place_failed', {});
+      logger.error(mode === 'propose' ? 'submit_proposal_failed' : 'save_place_failed', {});
       void presentAlert({
         header: 'Không lưu được',
         message: toUserMessage(error),
@@ -337,61 +372,72 @@ export function PlaceFormPage(): React.JSX.Element {
     });
   }
 
-  if (isEditMode && !hasInitializedEdit) {
-    return (
-      <IonPage>
-        <IonHeader>
-          <IonToolbar>
-            <IonButtons slot="start">
-              <IonButton className="wtg-tap-target" onClick={() => navigate(-1)}>
-                Huỷ
-              </IonButton>
-            </IonButtons>
-            <IonTitle>Sửa địa điểm</IonTitle>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          {existingPlaceQuery.isError ? (
-            <EmptyState
-              icon={alertCircleOutline}
-              title="Không tải được địa điểm"
-              message={toUserMessage(existingPlaceQuery.error)}
-            />
-          ) : (
-            <p className="wtg-caption">Đang tải…</p>
-          )}
-        </IonContent>
-      </IonPage>
+  const formTitle = FORM_TITLES[mode];
+  const goBack = (): void => navigate(-1);
+  const loadedPlace = existingPlaceQuery.data;
+  const canEditLoaded =
+    !!loadedPlace && role !== undefined && canEditPlace(loadedPlace, role, user?.id ?? null);
+
+  /** Nội dung trang báo thay cho form (P6, P16 PLAN-SELFHOST-2C.md); `null` khi hiện form. */
+  function renderBlockedMessage(): React.JSX.Element | null {
+    if (needsExistingPlace && !hasInitializedEdit) {
+      return existingPlaceQuery.isError ? (
+        <EmptyState
+          icon={alertCircleOutline}
+          title="Không tải được địa điểm"
+          message={toUserMessage(existingPlaceQuery.error)}
+        />
+      ) : (
+        <p className="wtg-caption">Đang tải…</p>
+      );
+    }
+    if (!needsExistingPlace || !loadedPlace || role === undefined || canEditLoaded) {
+      return null;
+    }
+    if (mode === 'edit') {
+      return (
+        <EmptyState
+          icon={lockClosedOutline}
+          title="Bạn không sửa được địa điểm này"
+          message="Bạn vẫn sửa được đánh giá của mình ở trang chi tiết địa điểm."
+          action={{ label: 'Quay lại', onClick: goBack }}
+        />
+      );
+    }
+    const actions = getPlaceProposalActions(loadedPlace, false, myProposals);
+    if (actions.kind === 'hidden') {
+      return (
+        <EmptyState
+          icon={lockClosedOutline}
+          title="Không đề xuất sửa được quán này"
+          message="Chỉ đề xuất được cho quán đã duyệt và chưa bị xoá."
+        />
+      );
+    }
+    const pendingEditId = actions.pendingEditId;
+    return pendingEditId === null ? null : (
+      <EmptyState
+        icon={alertCircleOutline}
+        title="Bạn đã có một đề xuất sửa đang chờ"
+        message="Mỗi quán chỉ có một đề xuất sửa đang chờ của bạn."
+        action={{
+          label: 'Xem đề xuất',
+          onClick: () => navigate(`/proposals/${pendingEditId}`, { replace: true }),
+        }}
+      />
     );
   }
 
-  const loadedPlace = existingPlaceQuery.data;
-  if (
-    isEditMode &&
-    loadedPlace &&
-    role !== undefined &&
-    !canEditPlace(loadedPlace, role, user?.id ?? null)
-  ) {
+  if (mode === 'propose' && hasInitializedEdit && canEditLoaded) {
+    return <Navigate to={`/places/${id}/edit`} replace />;
+  }
+  const blockedMessage = renderBlockedMessage();
+  if (blockedMessage) {
     return (
       <IonPage>
-        <IonHeader>
-          <IonToolbar>
-            <IonButtons slot="start">
-              <IonButton className="wtg-tap-target" onClick={() => navigate(-1)}>
-                Huỷ
-              </IonButton>
-            </IonButtons>
-            <IonTitle>Sửa địa điểm</IonTitle>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <EmptyState
-            icon={lockClosedOutline}
-            title="Bạn không sửa được địa điểm này"
-            message="Bạn vẫn sửa được đánh giá của mình ở trang chi tiết địa điểm."
-            action={{ label: 'Quay lại', onClick: () => navigate(-1) }}
-          />
-        </IonContent>
+        <PlaceFormMessagePage title={formTitle} onCancel={goBack}>
+          {blockedMessage}
+        </PlaceFormMessagePage>
       </IonPage>
     );
   }
@@ -405,7 +451,7 @@ export function PlaceFormPage(): React.JSX.Element {
               Huỷ
             </IonButton>
           </IonButtons>
-          <IonTitle>{isEditMode ? 'Sửa địa điểm' : 'Địa điểm mới'}</IonTitle>
+          <IonTitle>{formTitle}</IonTitle>
           <IonButtons slot="end">
             <IonButton
               className="wtg-tap-target"
@@ -413,7 +459,7 @@ export function PlaceFormPage(): React.JSX.Element {
               disabled={!isOnline || isSaving}
               onClick={() => void handleSubmit(onSubmit)()}
             >
-              Lưu
+              {mode === 'propose' ? 'Gửi' : 'Lưu'}
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -442,11 +488,7 @@ export function PlaceFormPage(): React.JSX.Element {
                 />
               )}
             />
-            {formState.errors.googleMapsUrl && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.googleMapsUrl.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.googleMapsUrl?.message} />
           </div>
 
           <div className="wtg-group">
@@ -464,11 +506,7 @@ export function PlaceFormPage(): React.JSX.Element {
                 />
               )}
             />
-            {formState.errors.name && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.name.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.name?.message} />
           </div>
 
           <div className="wtg-group">
@@ -489,11 +527,7 @@ export function PlaceFormPage(): React.JSX.Element {
                 />
               )}
             />
-            {formState.errors.address && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.address.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.address?.message} />
           </div>
 
           <div className="wtg-group">
@@ -533,62 +567,17 @@ export function PlaceFormPage(): React.JSX.Element {
                 chia sẻ từ màn hình Chỉ đường.
               </p>
             )}
-            {formState.errors.latitude && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.latitude.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.latitude?.message} />
           </div>
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Ảnh</p>
-            {existingPhotos.length > 0 && (
-              <PhotoGallery photos={existingPhotos} editable onRemove={handleRemoveExistingPhoto} />
-            )}
-            {newPhotoFiles.length > 0 && (
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 8,
-                  overflowX: 'auto',
-                  marginTop: existingPhotos.length > 0 ? 8 : 0,
-                }}
-              >
-                {newPhotoFiles.map((file, index) => (
-                  <div
-                    key={`${file.name}-${index}`}
-                    style={{ position: 'relative', flexShrink: 0 }}
-                  >
-                    {previewUrls[index] && (
-                      <img
-                        src={previewUrls[index]}
-                        alt="Ảnh chờ tải lên"
-                        className="wtg-list-thumb"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="wtg-tap-target"
-                      aria-label="Bỏ ảnh này"
-                      onClick={() => handleRemoveNewPhoto(index)}
-                      style={{
-                        position: 'absolute',
-                        top: -4,
-                        right: -4,
-                        background: 'rgba(0, 0, 0, 0.6)',
-                        borderRadius: '50%',
-                      }}
-                    >
-                      <IonIcon icon={closeOutline} color="light" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div style={{ marginTop: 8 }}>
-              <PhotoPicker onPick={handlePickPhotos} />
-            </div>
-          </div>
+          <PlaceFormPhotos
+            existingPhotos={photos.existingPhotos}
+            newPhotoFiles={newPhotoFiles}
+            previewUrls={photos.previewUrls}
+            onPick={photos.pickPhotos}
+            onRemoveNew={photos.removeNewPhoto}
+            onRemoveExisting={photos.removeExistingPhoto}
+          />
 
           <div className="wtg-group">
             <p className="wtg-group-title">Nhóm *</p>
@@ -599,11 +588,7 @@ export function PlaceFormPage(): React.JSX.Element {
                 <CategoryPicker value={field.value} onChange={field.onChange} />
               )}
             />
-            {formState.errors.categoryIds && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.categoryIds.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.categoryIds?.message} />
           </div>
 
           <div className="wtg-group">
@@ -615,38 +600,42 @@ export function PlaceFormPage(): React.JSX.Element {
             />
           </div>
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Trạng thái của bạn</p>
-            <Controller
-              control={control}
-              name="status"
-              render={({ field }) => (
-                <IonSegment
-                  value={field.value}
-                  onIonChange={(event: SegmentCustomEvent) =>
-                    field.onChange(event.detail.value as PlaceStatus)
-                  }
-                >
-                  {PLACE_STATUS_OPTIONS.map((option) => (
-                    <IonSegmentButton key={option.value} value={option.value}>
-                      <IonLabel>{option.label}</IonLabel>
-                    </IonSegmentButton>
-                  ))}
-                </IonSegment>
-              )}
-            />
-          </div>
+          {showPersonalFields && (
+            <>
+              <div className="wtg-group">
+                <p className="wtg-group-title">Trạng thái của bạn</p>
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <IonSegment
+                      value={field.value}
+                      onIonChange={(event: SegmentCustomEvent) =>
+                        field.onChange(event.detail.value as PlaceStatus)
+                      }
+                    >
+                      {PLACE_STATUS_OPTIONS.map((option) => (
+                        <IonSegmentButton key={option.value} value={option.value}>
+                          <IonLabel>{option.label}</IonLabel>
+                        </IonSegmentButton>
+                      ))}
+                    </IonSegment>
+                  )}
+                />
+              </div>
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Đánh giá của bạn</p>
-            <Controller
-              control={control}
-              name="rating"
-              render={({ field }) => (
-                <StarRatingInput value={field.value} onChange={field.onChange} />
-              )}
-            />
-          </div>
+              <div className="wtg-group">
+                <p className="wtg-group-title">Đánh giá của bạn</p>
+                <Controller
+                  control={control}
+                  name="rating"
+                  render={({ field }) => (
+                    <StarRatingInput value={field.value} onChange={field.onChange} />
+                  )}
+                />
+              </div>
+            </>
+          )}
 
           <div className="wtg-group">
             <p className="wtg-group-title">Khoảng giá</p>
@@ -658,11 +647,7 @@ export function PlaceFormPage(): React.JSX.Element {
                 setValue('priceMaxVnd', value.max, { shouldDirty: true });
               }}
             />
-            {formState.errors.priceMinVnd && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.priceMinVnd.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.priceMinVnd?.message} />
           </div>
 
           <Controller
@@ -679,30 +664,28 @@ export function PlaceFormPage(): React.JSX.Element {
             </p>
           )}
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Ghi chú của bạn</p>
-            <Controller
-              control={control}
-              name="notes"
-              render={({ field }) => (
-                <IonTextarea
-                  autoGrow
-                  maxlength={NOTES_MAX_LENGTH}
-                  counter
-                  value={field.value ?? ''}
-                  onIonInput={(event: TextareaCustomEvent) =>
-                    field.onChange(event.detail.value || null)
-                  }
-                  onIonBlur={field.onBlur}
-                />
-              )}
-            />
-            {formState.errors.notes && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.notes.message}
-              </p>
-            )}
-          </div>
+          {showPersonalFields && (
+            <div className="wtg-group">
+              <p className="wtg-group-title">Ghi chú của bạn</p>
+              <Controller
+                control={control}
+                name="notes"
+                render={({ field }) => (
+                  <IonTextarea
+                    autoGrow
+                    maxlength={NOTES_MAX_LENGTH}
+                    counter
+                    value={field.value ?? ''}
+                    onIonInput={(event: TextareaCustomEvent) =>
+                      field.onChange(event.detail.value || null)
+                    }
+                    onIonBlur={field.onBlur}
+                  />
+                )}
+              />
+              <FieldError message={formState.errors.notes?.message} />
+            </div>
+          )}
 
           <div className="wtg-group">
             <p className="wtg-group-title">Câu chuyện</p>
@@ -722,14 +705,25 @@ export function PlaceFormPage(): React.JSX.Element {
                 />
               )}
             />
-            {formState.errors.story && (
-              <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-                {formState.errors.story.message}
-              </p>
-            )}
+            <FieldError message={formState.errors.story?.message} />
           </div>
 
-          {isEditMode && isOnline && (
+          {mode === 'propose' && (
+            <div className="wtg-group">
+              <p className="wtg-group-title">Ghi chú cho quản lý</p>
+              <IonTextarea
+                autoGrow
+                maxlength={NOTE_MAX_LENGTH}
+                counter
+                value={proposalNote}
+                onIonInput={(event: TextareaCustomEvent) =>
+                  setProposalNote(event.detail.value ?? '')
+                }
+              />
+            </div>
+          )}
+
+          {mode === 'edit' && isOnline && (
             <div className="wtg-group">
               <IonButton
                 className="wtg-tap-target"
@@ -750,8 +744,8 @@ export function PlaceFormPage(): React.JSX.Element {
         isOpen={isSaving}
         message={
           uploadProgress
-            ? `Đang lưu… Đang tải ảnh ${uploadProgress.index + 1}/${uploadProgress.total}`
-            : 'Đang lưu…'
+            ? `${savingText} Đang tải ảnh ${uploadProgress.index + 1}/${uploadProgress.total}`
+            : savingText
         }
       />
     </IonPage>

@@ -117,6 +117,48 @@ export async function discardUploadedPhotos(photos: readonly PlacePayloadPhoto[]
   }
 }
 
+/** Kết quả của `withUploadedPhotos`: kết quả của hàm lưu và các ảnh không thêm được. */
+export interface WithUploadedPhotosResult<T> {
+  result: T;
+  photoErrors: PhotoUploadFailure[];
+}
+
+/**
+ * Tải ảnh mới lên rồi mới gọi hàm lưu của database (P7 PLAN-SELFHOST-2B.md), dùng chung cho tạo
+ * quán, sửa quán và đề xuất sửa: tải `newPhotos` bằng `uploadPhotos` (số ảnh đã có = số ảnh giữ
+ * lại) → gọi `save` với ảnh giữ lại nối ảnh mới → `save` lỗi thì xoá ngay các file vừa tải
+ * (`discardUploadedPhotos`) rồi ném lại lỗi.
+ *
+ * @param placeId Id quán (thư mục ảnh `<mình>/<quán>/`).
+ * @param keptPhotos Ảnh quán còn giữ lại, theo thứ tự hiện.
+ * @param newPhotos File ảnh mới, theo thứ tự chọn.
+ * @param onProgress Tiến độ tải từng file.
+ * @param save Hàm lưu, nhận danh sách ảnh cuối cùng theo thứ tự hiện.
+ * @throws Lỗi của `uploadPhotos` (offline, hết phiên) hoặc của `save`.
+ */
+export async function withUploadedPhotos<T>(
+  placeId: string,
+  keptPhotos: readonly PlacePayloadPhoto[],
+  newPhotos: readonly File[],
+  onProgress: ((fileIndex: number, fraction: number) => void) | undefined,
+  save: (photos: PlacePayloadPhoto[]) => Promise<T>,
+): Promise<WithUploadedPhotosResult<T>> {
+  const { uploaded, errors } = await uploadPhotos(
+    placeId,
+    newPhotos,
+    keptPhotos.length,
+    onProgress,
+  );
+  try {
+    const result = await save([...keptPhotos, ...uploaded]);
+    return { result, photoErrors: errors };
+  } catch (error) {
+    // Hàm lưu lỗi: xoá ngay các file vừa tải lên (P7 PLAN-SELFHOST-2B.md).
+    await discardUploadedPhotos(uploaded);
+    throw error;
+  }
+}
+
 /**
  * Xoá các file ảnh mồ côi của user đang đăng nhập (P33 PLAN-SELFHOST-1.md, P6
  * PLAN-SELFHOST-2B.md): file trong thư mục của mình, tạo trước đó hơn 1 giờ, không đang dùng

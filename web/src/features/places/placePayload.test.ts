@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultWeek } from '../opening-hours/openingHours';
-import { buildPlacePayload, toPayloadPhoto, type PlacePayloadPhoto } from './placePayload';
-import type { PlaceInput } from './types';
+import { ValidationError } from '../../lib/errors';
+import {
+  buildPlacePayload,
+  keptPayloadPhotos,
+  parsePlacePayload,
+  placeToPayload,
+  toPayloadPhoto,
+  type PlacePayloadPhoto,
+} from './placePayload';
+import type { PhotoRef, PlaceInput, PlaceWithRelations } from './types';
 
 /** Các trường form đầy đủ cho một quán thử. */
 function makeInput(overrides: Partial<PlaceInput> = {}): PlaceInput {
@@ -89,5 +97,99 @@ describe('toPayloadPhoto', () => {
       height: null,
       size_bytes: null,
     });
+  });
+});
+
+/** Một ảnh đã có của quán. */
+function makePhotoRef(id: string, position: number): PhotoRef {
+  return {
+    id,
+    storagePath: `user-1/place-1/${id}.jpg`,
+    position,
+    createdAt: '2026-12-01T00:00:00.000Z',
+  };
+}
+
+/** Một quán đầy đủ cho thử `placeToPayload`. */
+function makePlace(): PlaceWithRelations {
+  const input = makeInput();
+  return {
+    id: 'place-1',
+    userId: 'user-1',
+    name: input.name,
+    address: input.address,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    googleMapsUrl: input.googleMapsUrl,
+    googlePlaceRef: input.googlePlaceRef,
+    rating: 4,
+    priceMinVnd: input.priceMinVnd,
+    priceMaxVnd: input.priceMaxVnd,
+    notes: 'Ghi chú riêng',
+    story: input.story,
+    status: 'visited',
+    openingHours: input.openingHours,
+    interestScore: 0,
+    favoritedAt: null,
+    reviewStatus: 'approved',
+    reviewNote: null,
+    deletedAt: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    categoryIds: ['cat-1', 'cat-2'],
+    tagIds: ['tag-1'],
+    photos: [makePhotoRef('p2', 0), makePhotoRef('p1', 1)],
+    visitDates: [],
+  };
+}
+
+describe('placeToPayload', () => {
+  it('trả phần chung hiện tại theo tên cột DB, ảnh theo thứ tự hiện', () => {
+    const place = makePlace();
+    expect(placeToPayload(place)).toEqual({
+      ...buildPlacePayload(makeInput(), []),
+      photos: [toPayloadPhoto(place.photos[0]!), toPayloadPhoto(place.photos[1]!)],
+    });
+  });
+
+  it('không có phần riêng (trạng thái, sao, ghi chú)', () => {
+    const payload = placeToPayload(makePlace());
+    expect(payload).not.toHaveProperty('status');
+    expect(payload).not.toHaveProperty('rating');
+    expect(payload).not.toHaveProperty('notes');
+  });
+});
+
+describe('keptPayloadPhotos', () => {
+  it('bỏ ảnh bị gỡ, giữ thứ tự các ảnh còn lại', () => {
+    const current = [makePhotoRef('a', 0), makePhotoRef('b', 1), makePhotoRef('c', 2)];
+    const kept = keptPayloadPhotos(current, [makePhotoRef('b', 1)]);
+    expect(kept.map((photo) => photo.id)).toEqual(['a', 'c']);
+  });
+
+  it('không gỡ ảnh nào thì giữ đủ', () => {
+    const current = [makePhotoRef('a', 0), makePhotoRef('b', 1)];
+    expect(keptPayloadPhotos(current, []).map((photo) => photo.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('parsePlacePayload', () => {
+  it('nhận dữ liệu đúng dạng', () => {
+    const payload = buildPlacePayload(makeInput(), [makeUploadedPhoto('a')]);
+    expect(parsePlacePayload(payload)).toEqual(payload);
+  });
+
+  it('ném ValidationError khi không phải object', () => {
+    expect(() => parsePlacePayload(null)).toThrow(ValidationError);
+    expect(() => parsePlacePayload('abc')).toThrow(ValidationError);
+    expect(() => parsePlacePayload([])).toThrow(ValidationError);
+  });
+
+  it('ném ValidationError khi thiếu tên hoặc danh sách', () => {
+    const payload = buildPlacePayload(makeInput(), []);
+    expect(() => parsePlacePayload({ ...payload, name: 1 })).toThrow(ValidationError);
+    expect(() => parsePlacePayload({ ...payload, category_ids: null })).toThrow(ValidationError);
+    expect(() => parsePlacePayload({ ...payload, tag_ids: 'x' })).toThrow(ValidationError);
+    expect(() => parsePlacePayload({ ...payload, photos: undefined })).toThrow(ValidationError);
   });
 });

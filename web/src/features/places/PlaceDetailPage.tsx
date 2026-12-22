@@ -34,8 +34,9 @@ import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { OpeningHoursView } from '../opening-hours/OpeningHoursView';
 import { PhotoGallery } from '../photos/PhotoGallery';
+import { PlaceProposalActions } from '../proposals/PlaceProposalActions';
 import { PlaceReviewPanel } from '../review/PlaceReviewPanel';
-import { canEditPlace } from '../roles/permissions';
+import { canEditPlace, hasRole } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
 import { useTags } from '../tags/tagQueries';
 import { AddVisitSheet } from '../visits/AddVisitSheet';
@@ -54,8 +55,9 @@ const ERROR_TOAST_MS = 2500;
 /**
  * Chi tiết một địa điểm (mục 6.6 PLAN.md, mục 6.7 PLAN-UI-1.md): ảnh → tên → nhãn duyệt/trạng
  * thái/sao → khung "Duyệt quán" (P1 PLAN-SELFHOST-2B.md) → nhóm → nhãn → thông tin (địa chỉ/giá/
- * khoảng cách) → giờ mở cửa → câu chuyện → ghi chú của bạn → các lần đi; header có nút Yêu
- * thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người sửa được quán) hoặc "Sửa đánh
+ * khoảng cách) → giờ mở cửa → câu chuyện → ghi chú của bạn → các lần đi → "Góp ý cho quán"
+ * (người không sửa thẳng được, P6 và P7 PLAN-SELFHOST-2C.md) → "Quản lý" (manager/admin: "Lịch sử
+ * phiên bản", P9 PLAN-SELFHOST-2C.md); header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người sửa được quán) hoặc "Sửa đánh
  * giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán đã xoá mềm (chỉ
  * manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md). Chưa biết
  * vai trò thì coi là `user`.
@@ -278,6 +280,21 @@ export function PlaceDetailPage(): React.JSX.Element {
             </div>
             <VisitLog placeId={place.id} />
           </div>
+
+          <PlaceProposalActions place={place} canEdit={canEdit} isOnline={isOnline} />
+
+          {hasRole(role, 'manager') && (
+            <div className="wtg-group">
+              <p className="wtg-group-title">Quản lý</p>
+              <IonButton
+                className="wtg-tap-target"
+                fill="outline"
+                onClick={() => navigate(`/places/${place.id}/history`)}
+              >
+                Lịch sử phiên bản
+              </IonButton>
+            </div>
+          )}
         </div>
       </IonContent>
 

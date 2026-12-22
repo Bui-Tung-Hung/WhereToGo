@@ -88,6 +88,7 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 11. `supabase/migrations/20261211000200_drop_personal_columns.sql` — **chỉ chạy khi bản web 0.4.0 trở lên đã lên** (web cũ còn đọc các cột mà file này xoá).
 12. `supabase/migrations/20261215000100_review_versions_audit.sql` (duyệt, phiên bản, nhật ký, `docs/PLAN-SELFHOST-2B.md`).
 13. `supabase/migrations/20261215000200_place_writes_via_functions.sql` — **chỉ chạy khi bản web 0.5.0 trở lên đã lên** (web cũ còn ghi thẳng vào các bảng mà file này khoá).
+14. `supabase/migrations/20261221000100_management_reads.sql` (hàm đọc cho trang quản lý, `docs/PLAN-SELFHOST-2C.md`).
 
 ## Bước 6 — Khoá mã hoá refresh token
 

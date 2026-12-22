@@ -1,5 +1,6 @@
+import { ValidationError } from '../../lib/errors';
 import type { OpeningHours } from '../opening-hours/openingHours';
-import type { PhotoRef, PlaceInput } from './types';
+import type { PhotoRef, PlaceInput, PlaceWithRelations } from './types';
 
 /**
  * Một ảnh trong dữ liệu quán gửi cho các hàm database (P3 PLAN-SELFHOST-2B.md), tên khoá theo
@@ -73,4 +74,64 @@ export function toPayloadPhoto(photo: PhotoRef): PlacePayloadPhoto {
     height: null,
     size_bytes: null,
   };
+}
+
+/**
+ * Nội dung phần chung HIỆN TẠI của một quán, cùng dạng dữ liệu quán (P3 PLAN-SELFHOST-2B.md), để
+ * so với đề xuất hoặc phiên bản (P4, P9 PLAN-SELFHOST-2C.md). Ảnh theo thứ tự hiện, qua
+ * `toPayloadPhoto`.
+ */
+export function placeToPayload(place: PlaceWithRelations): PlacePayload {
+  return {
+    name: place.name,
+    address: place.address,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    google_maps_url: place.googleMapsUrl,
+    google_place_ref: place.googlePlaceRef,
+    price_min_vnd: place.priceMinVnd,
+    price_max_vnd: place.priceMaxVnd,
+    opening_hours: place.openingHours,
+    story: place.story,
+    category_ids: [...place.categoryIds],
+    tag_ids: [...place.tagIds],
+    photos: place.photos.map(toPayloadPhoto),
+  };
+}
+
+/**
+ * Ảnh còn giữ lại của quán khi sửa hoặc đề xuất sửa: ảnh hiện có trừ các ảnh bị gỡ, giữ thứ tự.
+ *
+ * @param current Ảnh hiện có của quán (đọc lại từ server), theo thứ tự hiện.
+ * @param removed Ảnh người dùng đã gỡ trong form.
+ */
+export function keptPayloadPhotos(
+  current: readonly PhotoRef[],
+  removed: readonly PhotoRef[],
+): PlacePayloadPhoto[] {
+  const removedIds = new Set(removed.map((photo) => photo.id));
+  return current.filter((photo) => !removedIds.has(photo.id)).map(toPayloadPhoto);
+}
+
+/**
+ * Đọc dữ liệu quán từ cột JSON (ảnh chụp của phiên bản, payload của đề xuất). Chỉ kiểm nhẹ phần
+ * cần để hiện: database đã kiểm đầy đủ lúc ghi.
+ *
+ * @throws {ValidationError} Khi không phải object, thiếu `name` dạng chữ, hoặc `category_ids`,
+ *   `tag_ids`, `photos` không phải mảng.
+ */
+export function parsePlacePayload(value: unknown): PlacePayload {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new ValidationError('Dữ liệu quán không đọc được.');
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.name !== 'string' ||
+    !Array.isArray(record.category_ids) ||
+    !Array.isArray(record.tag_ids) ||
+    !Array.isArray(record.photos)
+  ) {
+    throw new ValidationError('Dữ liệu quán không đọc được.');
+  }
+  return value as PlacePayload;
 }

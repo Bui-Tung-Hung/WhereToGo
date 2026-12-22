@@ -1,5 +1,6 @@
 import { IonButton, useIonAlert, useIonToast } from '@ionic/react';
 import { toUserMessage } from '../../lib/errors';
+import { useNoteAlert } from '../../shared/hooks/useNoteAlert';
 import type { PlaceWithRelations } from '../places/types';
 import type { Role } from '../roles/roleRepository';
 import { getReviewPanelState } from './reviewPanelState';
@@ -7,8 +8,6 @@ import { useReviewAction } from './reviewQueries';
 import type { ReviewAction } from './reviewService';
 
 const SUCCESS_TOAST_MS = 1500;
-/** Lý do từ chối tối đa 1000 ký tự (khớp ràng buộc `review_note` trong database). */
-const MAX_NOTE_LENGTH = 1000;
 
 /** Câu báo thành công của từng việc duyệt. */
 const SUCCESS_MESSAGES: Record<ReviewAction['kind'], string> = {
@@ -35,6 +34,7 @@ export function PlaceReviewPanel(props: PlaceReviewPanelProps): React.JSX.Elemen
   const reviewAction = useReviewAction();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
+  const presentNoteAlert = useNoteAlert();
   const state = getReviewPanelState(place, role, currentUserId);
 
   if (state.kind === 'none') {
@@ -65,28 +65,12 @@ export function PlaceReviewPanel(props: PlaceReviewPanelProps): React.JSX.Elemen
   }
 
   function handleReject(): void {
-    void presentAlert({
+    presentNoteAlert({
       header: 'Từ chối quán',
       message: `Từ chối "${place.name}"?`,
-      inputs: [
-        {
-          name: 'note',
-          type: 'textarea',
-          placeholder: 'Lý do (không bắt buộc)',
-          attributes: { maxlength: MAX_NOTE_LENGTH },
-        },
-      ],
-      buttons: [
-        { text: 'Huỷ', role: 'cancel' },
-        {
-          text: 'Từ chối',
-          role: 'destructive',
-          handler: (data: { note?: string }) => {
-            const note = (data.note ?? '').trim();
-            runAction({ kind: 'reject', note: note === '' ? null : note });
-          },
-        },
-      ],
+      confirmText: 'Từ chối',
+      destructive: true,
+      onConfirm: (note) => runAction({ kind: 'reject', note }),
     });
   }
 

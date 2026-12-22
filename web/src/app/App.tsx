@@ -3,6 +3,7 @@ import { IonReactHashRouter } from '@ionic/react-router';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import type { ReactNode } from 'react';
 import { Navigate, Route } from 'react-router-dom';
+import { AuditLogPage } from '../features/audit/AuditLogPage';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
@@ -12,10 +13,17 @@ import { HomePage } from '../features/home/HomePage';
 import { PlaceDetailPage } from '../features/places/PlaceDetailPage';
 import { PlaceFormPage } from '../features/places/PlaceFormPage';
 import { PlaceListPage } from '../features/places/PlaceListPage';
+import { MyProposalsPage } from '../features/proposals/MyProposalsPage';
+import { ProposalDetailPage } from '../features/proposals/ProposalDetailPage';
+import { DeletedPlacesPage } from '../features/review/DeletedPlacesPage';
+import { ReviewQueuePage } from '../features/review/ReviewQueuePage';
 import { RequireRole } from '../features/roles/RequireRole';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { SwipePage } from '../features/swipe/SwipePage';
 import { ManageTagsPage } from '../features/tags/ManageTagsPage';
+import { UsersPage } from '../features/users/UsersPage';
+import { PlaceHistoryPage } from '../features/versions/PlaceHistoryPage';
+import { VersionDetailPage } from '../features/versions/VersionDetailPage';
 import { createPersister, createQueryClient, registerActiveQueryClient } from './queryClient';
 
 /** Thời gian giữ cache đã persist hợp lệ trước khi bị bỏ qua (7 ngày, mục 6.7 PLAN.md). */
@@ -41,7 +49,11 @@ function authed(element: ReactNode): React.JSX.Element {
  * `#/search`, `#/favorites`, `#/nearby`, `#/categories/:id` (danh sách tạm —
  * P9), `#/settings`, `#/settings/tags`, `#/settings/categories` (2 trang này chỉ admin vào
  * được, người khác bị chuyển về `#/settings` — P13 PLAN-SELFHOST-2A.md),
- * `#/places/new`, `#/places/:id`, `#/places/:id/edit`. Link cũ `#/tabs/*` và
+ * `#/settings/my-proposals`, `#/settings/review`, `#/settings/deleted` (2 trang này chỉ
+ * manager/admin), `#/settings/users`, `#/settings/audit` (chỉ admin — P2 PLAN-SELFHOST-2C.md),
+ * `#/places/new`, `#/places/:id`, `#/places/:id/edit`, `#/places/:id/propose`,
+ * `#/places/:id/history`, `#/places/:id/versions/:versionId` (2 trang này chỉ manager/admin),
+ * `#/proposals/:id`. Vai trò không đủ thì về `#/settings`. Link cũ `#/tabs/*` và
  * `/` chuyển về `#/home`; hash không khớp route nào chuyển về `/` (không bao
  * giờ ra màn hình trắng).
  */
@@ -96,9 +108,63 @@ export function App(): React.JSX.Element {
                   </RequireRole>,
                 )}
               />
-              <Route path="/places/new" element={authed(<PlaceFormPage />)} />
+              <Route path="/settings/my-proposals" element={authed(<MyProposalsPage />)} />
+              <Route
+                path="/settings/review"
+                element={authed(
+                  <RequireRole minRole="manager">
+                    <ReviewQueuePage />
+                  </RequireRole>,
+                )}
+              />
+              <Route
+                path="/settings/deleted"
+                element={authed(
+                  <RequireRole minRole="manager">
+                    <DeletedPlacesPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route
+                path="/settings/users"
+                element={authed(
+                  <RequireRole minRole="admin">
+                    <UsersPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route
+                path="/settings/audit"
+                element={authed(
+                  <RequireRole minRole="admin">
+                    <AuditLogPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route path="/places/new" element={authed(<PlaceFormPage mode="create" />)} />
               <Route path="/places/:id" element={authed(<PlaceDetailPage />)} />
-              <Route path="/places/:id/edit" element={authed(<PlaceFormPage />)} />
+              <Route path="/places/:id/edit" element={authed(<PlaceFormPage mode="edit" />)} />
+              <Route
+                path="/places/:id/propose"
+                element={authed(<PlaceFormPage mode="propose" />)}
+              />
+              <Route
+                path="/places/:id/history"
+                element={authed(
+                  <RequireRole minRole="manager">
+                    <PlaceHistoryPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route
+                path="/places/:id/versions/:versionId"
+                element={authed(
+                  <RequireRole minRole="manager">
+                    <VersionDetailPage />
+                  </RequireRole>,
+                )}
+              />
+              <Route path="/proposals/:id" element={authed(<ProposalDetailPage />)} />
               <Route path="/tabs/*" element={<Navigate to="/home" replace />} />
               <Route path="/" element={<Navigate to="/home" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
