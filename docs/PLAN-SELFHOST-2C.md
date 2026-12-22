@@ -528,4 +528,45 @@ IMPLEMENTATION CHECKLIST:
 
 ## Kết quả
 
-(Ghi sau khi xong GATE C.)
+**Kết quả kiểm (2026-12-21 → 2026-12-22).**
+
+- Bước 22 (21/12): prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (36 file, 245 test), build, check:size đều đạt. `PlaceFormPage.tsx` còn 751 dòng.
+- Bước 24: bản sao lưu `2026-12-22_231150`.
+- GATE A đạt (22/12):
+  - PHẦN TRƯỚC khớp cả 8 dòng. Migration chạy trong Studio. PHẦN SAU khớp cả 12 dòng.
+  - `list_user_labels`, `list_users` là security definer, `search_path = public`; `authenticated` gọi được, `anon` và public không gọi được.
+  - T1–T8 đạt, mỗi phép thử kết thúc bằng ROLLBACK. Chạy lại PHẦN SAU không đổi.
+- GATE B đạt đủ B1–B18 (22/12, dev server, tài khoản A và C):
+  - B1–B5 user bấm. B6–B18 Claude bấm trong Browser pane theo yêu cầu của user; user tự đăng nhập mỗi lần đổi tài khoản.
+  - B8 lần đầu lộ lỗi form đen. Dừng, về PLAN, user duyệt P23 và P24, sửa xong mới làm tiếp (mục 7.1). Sau khi sửa: "Đề xuất sửa" (B8, B13) và "Sửa" (B14, B18) đều hiện bình thường; `PlaceFormPage.tsx` 753 dòng.
+  - Đề xuất: sửa giá và ảnh → duyệt → P1 bản 5 `proposal`; xoá → rút; xoá lần 2 → từ chối có lý do; đổi tên → cảnh báo bản cũ (bản 5, quán đã có bản 6) → từ chối không lý do.
+  - Khôi phục bản 4 → bản 7 `restore`, `restored_from` trỏ đúng bản 4.
+  - C lên "Quản lý" rồi về "Người dùng". P1 xoá mềm lại.
+- Bước 26e và lần kiểm cuối trước commit: mọi mục của bước 22 đạt lại (245 test).
+- Bước 27–28: commit `a583cc8` (64 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.6.0.
+- GATE C đạt trên iPhone (22/12, user báo). Số dòng trong database không đổi sau GATE C.
+- Số dòng cuối: 9 quán (7 hiện, 2 đã xoá mềm là P1 và P2), 15 phiên bản (P1 có 7), 4 đề xuất (1 duyệt, 1 rút, 2 từ chối, 0 đang chờ), 29 dòng nhật ký, 3 dòng `photos`, 5 file ảnh, 2 dòng `user_roles`.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Bổ sung giữa chừng, user đã duyệt: P23 (sửa form đen) và P24 (lề 8 trang mới, mũi tên kép ở Cài đặt).
+- Web:
+  - `mapVersionDetailRow` cũng được export từ `versionRepository.ts` để viết test.
+  - Trang lịch sử có thêm câu "Quán này chưa có phiên bản nào." khi danh sách rỗng.
+  - `userRepository.ts` tự kiểm vai trò bằng hàm `toRole` riêng trong file; `roleRepository.ts` có sẵn đoạn kiểm giống vậy nhưng không export.
+  - `proposalRepository.ts` dùng `overrideTypes`, vì kiểu suy ra coi quán lồng trong đề xuất là mảng.
+  - Đề xuất của quán đã xoá: ẩn nút "Duyệt" thay vì làm mờ.
+  - `PlaceFormPage.tsx`: thêm component `FieldError` trong file và gộp các trang báo vào `renderBlockedMessage` để giữ giới hạn 759 dòng.
+  - `usePlaceFormPhotos.ts` có 1 dòng `eslint-disable-next-line` kèm lý do (đoạn mã chuyển nguyên từ `PlaceFormPage.tsx`).
+- GATE B:
+  - B được user đổi thành "Quản lý" lúc B3–B4 và giữ nguyên theo ý user. Vì vậy số dòng nhật ký và `user_roles` từ B4 trở đi đều nhiều hơn kế hoạch 1.
+  - Giá thật của P1 trong database là 20 và 60 đồng, không phải 20.000 và 60.000 như kế hoạch ghi; B9 và B15 hiện "20 ₫ – 60 ₫".
+  - B17: đổi địa chỉ thành `#/settings/audit` khi app đang mở thì app hiện trang chủ (Ionic coi là thao tác quay lại); tải lại trang tại địa chỉ đó thì về Cài đặt đúng kế hoạch. Cả hai lần không hiện nội dung Nhật ký.
+- GATE C: thêm bước mở form "Sửa" của một quán thật rồi "Huỷ", để kiểm P23 trên iPhone.
+
+**Ghi chú (không phải lệch).**
+
+- Mỗi route chỉ được giữ một `IonPage`: đổi sang component có `IonPage` khác theo trạng thái thì trang mới kẹt ở `ion-page-invisible` (P23).
+- Nút quay lại, không sửa: lưu form "Sửa" xong rồi quay lại từ quán thì về thẳng trang chủ (đoạn điều hướng có từ trước 2c); khôi phục bản cũ xong rồi quay lại từ quán thì qua trang lịch sử một lần nữa rồi mới thoát.
+- `ManageTagsPage`, `ManageCategoriesPage` và mục "Xoá ảnh đã lưu tạm" chưa sửa hiển thị (ngoài phạm vi P24).
+- `service_role` gọi được 2 hàm mới (mặc định của Supabase).
