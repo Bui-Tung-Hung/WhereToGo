@@ -444,3 +444,47 @@ IMPLEMENTATION CHECKLIST:
 23. [GATE D] [USER] Đăng nhập tài khoản D và làm các bước 6.4–6.8; Claude kiểm database và Storage. Sai thì đóng đăng ký lại, quay về PLAN.
 24. Claude ghi mục Kết quả của file này, dòng Nhật ký SELFHOST.md mục 13, cập nhật memory, git add 2 file; [USER] commit, push.
 ```
+
+---
+
+## Kết quả
+
+**Kết quả kiểm (2026-12-23).**
+
+- Bước 14, chạy lại trước khi commit: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (38 file, 262 test), build, check:size đều đạt.
+- Bước 16: bản sao lưu `2026-12-23_090036`, trước khi migration chạy (09:01:08).
+- GATE A đạt:
+  - PHẦN TRƯỚC và PHẦN SAU khớp cả 21 mục. 12 hàm trên database khớp nội dung với file migration.
+  - T1–T17 đạt, mỗi phép thử kết thúc bằng ROLLBACK. Chạy lại PHẦN SAU không đổi.
+  - Web 0.6.0 trên iPhone vẫn hiện danh sách quán (user báo).
+- GATE B đạt đủ B1–B10 (dev server; Claude bấm phần của A, user bấm phần của C). Sau B10 đúng số kế hoạch: 10 quán (3 đã xoá), 16 phiên bản, 5 đề xuất, 37 dòng nhật ký, 4 ảnh.
+- Bước 19–20: commit `61fb451` (35 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.7.0.
+- GATE C đạt trên iPhone (user báo).
+- GATE D đạt, **đăng ký mở từ 09:23 ngày 2026-12-23**:
+  - Từ ngoài: `disable_signup` là `false`, chỉ Google bật; đăng ký bằng email, đăng ký ẩn danh và link đăng nhập qua email đều bị từ chối; `anon` không đọc được bảng `places`.
+  - D (`3713f246`) đăng nhập lần đầu thành "Người dùng"; P4 vào hàng chờ duyệt đúng tên D.
+  - Chặn: D không thêm được quán, đăng nhập lại bị từ chối. Bỏ chặn: đăng nhập lại được.
+  - Xoá tài khoản: hết P4, ảnh, đánh giá, lượt vuốt, email, tên, phiên đăng nhập của D; nhật ký ghi "Người dùng đã xoá". D đăng nhập lại thành tài khoản mới (`52a0b222`), trống.
+- Số dòng cuối: 10 quán (7 hiện, 3 đã xoá mềm là P1, P2, P3), 16 phiên bản, 5 đề xuất (0 đang chờ), 41 dòng nhật ký, 4 dòng `photos`, 6 file ảnh, 2 dòng `user_roles`, 6 dòng `auth.users` (5 tài khoản và 1 dòng ẩn danh của D cũ).
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Phép thử:
+  - T1 và T7 đọc 14 bảng, không phải 13: database có 14 bảng.
+  - T11, phần kho đủ 5 GB: dùng C thay cho E, để không phải tắt khoá chống xoá file của Storage.
+  - Thêm hai bước chỉ đọc trước GATE A: biên dịch thử 12 hàm, và chạy trước PHẦN TRƯỚC qua SSH.
+- Web:
+  - `ProposalDetailPage.tsx`: trong lúc app tự thử lại thì vẫn ghi "Đang tải nội dung hiện tại…"; khung lỗi hiện sau khoảng 15–20 giây.
+  - `VersionDetailPage.tsx`: phiên bản không thuộc quán đang xem thì tiêu đề trang là "Phiên bản".
+- GATE A và C, phần xem ảnh: cả 3 ảnh lúc đó đều thuộc P1 đã xoá, nên GATE A chỉ kiểm danh sách; GATE C xem ảnh ở trang P1 trong "Quán đã xoá".
+- GATE B: B1 chạy trước khi user báo kết quả xem app trên iPhone của GATE A. B8: Claude xoá thêm P1 khỏi cache trong trang, vì A vừa xem P1.
+- GATE D:
+  - Kiểm thêm hai mục từ ngoài: link đăng nhập qua email, và `anon` đọc bảng.
+  - Claude điền sẵn mã của D vào bản sao của hai file xoá tài khoản; hai file trong repo giữ nguyên chỗ cần thay.
+
+**Ghi chú (không phải lệch).**
+
+- Người đang bị chặn bấm "Đăng xuất": máy chủ từ chối (403 `user_banned`), app vẫn đăng xuất trên máy họ, dòng phiên cũ còn trong database. Khi còn bị chặn thì phiên đó không gia hạn được.
+- Xoá file ảnh trong Studio thì Studio để lại một file rỗng `.emptyFolderPlaceholder` trong thư mục. Xoá cả thư mục thì sạch.
+- Dòng `auth.users` của người đã xoá được giữ lại, không còn thông tin cá nhân (P8).
+- P3 có 1 ảnh, quán đã xoá mềm: file còn trong kho, quản lý vẫn xem được.
