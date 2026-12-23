@@ -30,7 +30,8 @@ const SUCCESS_TOAST_MS = 2000;
 /**
  * Một phiên bản của quán (P9 PLAN-SELFHOST-2C.md), chỉ manager/admin: so nội dung hiện tại với
  * bản này ("Khôi phục bản này sẽ đổi:"), và nút "Khôi phục bản này" khi online, quán chưa xoá và
- * hai bên có khác biệt.
+ * hai bên có khác biệt. Phiên bản không thuộc quán trong địa chỉ thì báo không tìm thấy (P16
+ * PLAN-SELFHOST-2D.md).
  */
 export function VersionDetailPage(): React.JSX.Element {
   const { id = '', versionId = '' } = useParams<{ id: string; versionId: string }>();
@@ -46,7 +47,8 @@ export function VersionDetailPage(): React.JSX.Element {
 
   const version = versionQuery.data;
   const place = placeQuery.data;
-  const title = version ? `Bản ${version.versionNo}` : 'Phiên bản';
+  const isOtherPlace = version !== undefined && version.placeId !== id;
+  const title = version && !isOtherPlace ? `Bản ${version.versionNo}` : 'Phiên bản';
   const diff =
     version && place
       ? diffPlacePayloads(placeToPayload(place), version.snapshot, buildDiffNames(categories, tags))
@@ -89,6 +91,15 @@ export function VersionDetailPage(): React.JSX.Element {
   }
 
   function renderContent(): React.JSX.Element {
+    if (isOtherPlace) {
+      return (
+        <EmptyState
+          icon={alertCircleOutline}
+          title="Không tìm thấy phiên bản"
+          message="Phiên bản này không thuộc quán đang xem."
+        />
+      );
+    }
     const error = versionQuery.error ?? placeQuery.error;
     if (error && (!version || !place)) {
       return (

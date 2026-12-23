@@ -21,19 +21,36 @@ export function buildPhotoPath(userId: string, placeId: string, photoId: string)
   return `${userId}/${placeId}/${photoId}.jpg`;
 }
 
+/** Mã trong thân trả lời của Storage khi policy từ chối (HTTP vẫn là 400). */
+const STORAGE_DENIED_STATUS_CODE = '403';
+
+/**
+ * Phân loại lỗi tải ảnh lên: policy từ chối (đủ số ảnh, kho đầy, bị chặn — P3, P6
+ * PLAN-SELFHOST-2D.md) hay lỗi khác.
+ *
+ * @param error - Lỗi supabase-js trả về từ `upload`.
+ * @returns `PhotoStorageError` với lý do `upload_denied` hoặc `upload_failed`.
+ */
+export function toUploadError(error: { statusCode?: string }): PhotoStorageError {
+  const reason =
+    error.statusCode === STORAGE_DENIED_STATUS_CODE ? 'upload_denied' : 'upload_failed';
+  return new PhotoStorageError(reason, undefined, error);
+}
+
 /**
  * Tải một file JPEG đã nén lên bucket ảnh. Không ghi đè object đã có.
  *
  * @param path - Đường dẫn object (xem {@link buildPhotoPath}).
  * @param file - File JPEG từ `prepareImageForUpload`.
- * @throws {PhotoStorageError} `upload_failed` khi Storage trả lỗi.
+ * @throws {PhotoStorageError} `upload_denied` khi policy từ chối, `upload_failed` khi Storage trả
+ *   lỗi khác (xem {@link toUploadError}).
  */
 export async function uploadPhotoObject(path: string, file: File): Promise<void> {
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)
     .upload(path, file, { contentType: 'image/jpeg', upsert: false });
   if (error) {
-    throw new PhotoStorageError('upload_failed', undefined, error);
+    throw toUploadError(error);
   }
 }
 

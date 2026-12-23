@@ -89,6 +89,7 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 12. `supabase/migrations/20261215000100_review_versions_audit.sql` (duyệt, phiên bản, nhật ký, `docs/PLAN-SELFHOST-2B.md`).
 13. `supabase/migrations/20261215000200_place_writes_via_functions.sql` — **chỉ chạy khi bản web 0.5.0 trở lên đã lên** (web cũ còn ghi thẳng vào các bảng mà file này khoá).
 14. `supabase/migrations/20261221000100_management_reads.sql` (hàm đọc cho trang quản lý, `docs/PLAN-SELFHOST-2C.md`).
+15. `supabase/migrations/20261223000100_open_registration.sql` (giới hạn, kiểm dữ liệu, chặn và xoá tài khoản, siết quyền, `docs/PLAN-SELFHOST-2D.md`). File kiểm tra: `supabase/checks/20261223000100_verify.sql`.
 
 ## Bước 6 — Khoá mã hoá refresh token
 
@@ -170,9 +171,11 @@ Vào repo → **Settings → Secrets and variables → Actions**.
 
 ## Bước 10 — Khoá đăng ký (sau lần đăng nhập đầu tiên)
 
+> Bản Supabase tự host mở và đóng đăng ký bằng file `.env`: xem `docs/SELFHOST.md` mục 12.1. Các bước dưới đây là cho Supabase trên cloud.
+
 1. Đăng nhập app bằng tài khoản Google của bạn ít nhất một lần.
 2. Supabase → **Authentication → Settings** (hoặc Sign In / Providers → User Signups) → **TẮT** "Allow new users to sign up".
-3. **Kiểm tra:** mở app ở cửa sổ ẩn danh, đăng nhập bằng **một tài khoản Google khác**. Phải bị từ chối, trang Đăng nhập hiện thông báo "Tài khoản Google này không có quyền dùng WhereToGo…". Tài khoản của bạn vẫn đăng nhập bình thường.
+3. **Kiểm tra:** mở app ở cửa sổ ẩn danh, đăng nhập bằng **một tài khoản Google khác**. Phải bị từ chối, trang Đăng nhập hiện thông báo "WhereToGo đang tạm đóng đăng ký tài khoản mới.". Tài khoản của bạn vẫn đăng nhập bình thường.
 
 ---
 

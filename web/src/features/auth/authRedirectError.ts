@@ -11,6 +11,9 @@ export interface AuthRedirectError {
 /** Mã lỗi Supabase trả về khi đăng ký tài khoản mới đang bị tắt (D24 PLAN.md). */
 const SIGNUP_DISABLED_CODE = 'signup_disabled';
 
+/** Mã lỗi Supabase trả về khi tài khoản đang bị chặn (P6 PLAN-SELFHOST-2D.md). */
+const USER_BANNED_CODE = 'user_banned';
+
 /** Thông báo đã bắt được lúc khởi động app; chỉ đặt một lần trong mỗi lần tải trang. */
 let capturedMessage: string | null = null;
 
@@ -40,7 +43,10 @@ export function parseAuthRedirectError(search: string, hash: string): AuthRedire
 /** Câu thông báo tiếng Việt cho người dùng ứng với một lỗi đăng nhập. */
 export function authRedirectErrorMessage(redirectError: AuthRedirectError): string {
   if (redirectError.code === SIGNUP_DISABLED_CODE) {
-    return 'Tài khoản Google này không có quyền dùng WhereToGo. Hãy đăng nhập bằng tài khoản của chủ app.';
+    return 'WhereToGo đang tạm đóng đăng ký tài khoản mới.';
+  }
+  if (redirectError.code === USER_BANNED_CODE) {
+    return 'Tài khoản này đã bị chặn. Hãy liên hệ người quản lý WhereToGo.';
   }
   return 'Đăng nhập Google không thành công. Vui lòng thử lại.';
 }

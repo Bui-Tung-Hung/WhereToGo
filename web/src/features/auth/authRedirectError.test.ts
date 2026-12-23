@@ -38,10 +38,19 @@ describe('parseAuthRedirectError', () => {
 });
 
 describe('authRedirectErrorMessage', () => {
-  it('báo không có quyền khi đăng ký bị tắt, các lỗi khác báo chung', () => {
+  it('báo đang đóng đăng ký khi đăng ký bị tắt', () => {
     expect(authRedirectErrorMessage({ error: 'access_denied', code: 'signup_disabled' })).toBe(
-      'Tài khoản Google này không có quyền dùng WhereToGo. Hãy đăng nhập bằng tài khoản của chủ app.',
+      'WhereToGo đang tạm đóng đăng ký tài khoản mới.',
     );
+  });
+
+  it('báo bị chặn khi tài khoản đang bị chặn', () => {
+    expect(authRedirectErrorMessage({ error: 'access_denied', code: 'user_banned' })).toBe(
+      'Tài khoản này đã bị chặn. Hãy liên hệ người quản lý WhereToGo.',
+    );
+  });
+
+  it('các lỗi khác báo chung', () => {
     expect(authRedirectErrorMessage({ error: 'server_error', code: 'unexpected_failure' })).toBe(
       'Đăng nhập Google không thành công. Vui lòng thử lại.',
     );

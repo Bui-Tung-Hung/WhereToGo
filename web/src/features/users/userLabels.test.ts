@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getUserLabel, uniqueUserIds } from './userLabels';
+import { getUserLabel, shortUserId, uniqueUserIds } from './userLabels';
 
 describe('uniqueUserIds', () => {
   it('bỏ null, bỏ trùng và xếp thứ tự', () => {
@@ -8,6 +8,12 @@ describe('uniqueUserIds', () => {
 
   it('danh sách rỗng trả mảng rỗng', () => {
     expect(uniqueUserIds([])).toEqual([]);
+  });
+});
+
+describe('shortUserId', () => {
+  it('lấy 8 ký tự đầu của id', () => {
+    expect(shortUserId('e39a1e63-0000-4000-8000-000000000000')).toBe('e39a1e63');
   });
 });
 

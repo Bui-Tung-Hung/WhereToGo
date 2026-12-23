@@ -18,6 +18,7 @@ import {
 import { logOutOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
+import { PRIVACY_POLICY_URL } from '../../lib/privacyPolicy';
 import { signOut } from '../auth/authService';
 import { useAuth } from '../auth/useAuth';
 import { clearThumbnails } from '../photos/thumbnailCache';
@@ -25,15 +26,17 @@ import { usePendingProposals } from '../proposals/proposalQueries';
 import { usePendingPlaces } from '../review/reviewQueries';
 import { canManageTaxonomy, hasRole, ROLE_LABELS } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
+import { shortUserId } from '../users/userLabels';
 import { SettingsLinkItem } from './SettingsLinkItem';
 
 const TOAST_DURATION_MS = 2000;
 
 /**
- * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản và vai trò (P19 PLAN-SELFHOST-2A.md), "Đóng góp"
+ * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản, vai trò (P19 PLAN-SELFHOST-2A.md) và mã tài khoản
+ * để gửi khi yêu cầu xoá (P11 PLAN-SELFHOST-2D.md), "Đóng góp"
  * (Đề xuất của tôi) và "Quản lý" (manager/admin: hàng chờ duyệt kèm số chờ, quán đã xoá; admin
  * thêm người dùng, nhật ký — P2 PLAN-SELFHOST-2C.md), quản lý dữ liệu (nhóm và nhãn — chỉ admin,
- * P13; ảnh lưu tạm), thông tin ứng dụng, và đăng xuất. Mở từ avatar ở trang chủ và trang vuốt
+ * P13; ảnh lưu tạm), thông tin ứng dụng kèm chính sách quyền riêng tư, và đăng xuất. Mở từ avatar ở trang chủ và trang vuốt
  * thẻ (U2), có nút quay lại trang chủ. Chưa biết vai trò thì coi là `user`.
  */
 export function SettingsPage(): React.JSX.Element {
@@ -104,6 +107,12 @@ export function SettingsPage(): React.JSX.Element {
                 <IonLabel>Vai trò</IonLabel>
                 <IonNote slot="end">{ROLE_LABELS[role]}</IonNote>
               </IonItem>
+              {user && (
+                <IonItem lines="none">
+                  <IonLabel>Mã tài khoản</IonLabel>
+                  <IonNote slot="end">{shortUserId(user.id)}</IonNote>
+                </IonItem>
+              )}
             </IonList>
           </div>
 
@@ -152,6 +161,14 @@ export function SettingsPage(): React.JSX.Element {
               <IonItem lines="none">
                 <IonLabel>Phiên bản</IonLabel>
                 <IonNote slot="end">{__APP_VERSION__}</IonNote>
+              </IonItem>
+              <IonItem
+                lines="none"
+                href={PRIVACY_POLICY_URL}
+                detail={false}
+                className="wtg-tap-target"
+              >
+                <IonLabel>Chính sách quyền riêng tư</IonLabel>
               </IonItem>
               <IonItem lines="none">
                 <p className="wtg-caption">Dữ liệu offline: chỉ xem</p>

@@ -107,7 +107,7 @@ sudo systemctl restart NetworkManager
    | `API_EXTERNAL_URL` | `https://<host>/auth/v1` |
    | `SITE_URL` | `https://bui-tung-hung.github.io/WhereToGo/` |
    | `ADDITIONAL_REDIRECT_URLS` | `https://bui-tung-hung.github.io/WhereToGo/**,http://localhost:5173/**` |
-   | `DISABLE_SIGNUP` | `true` |
+   | `DISABLE_SIGNUP` | `true` khi cài. Đổi thành `false` khi mở đăng ký (mục 12.1) |
    | `ENABLE_EMAIL_SIGNUP`, `ENABLE_PHONE_SIGNUP`, `ENABLE_ANONYMOUS_USERS` | `false` |
    | `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD` | Bạn tự đặt, mật khẩu mạnh |
    | `GOOGLE_ENABLED` | `true` (bỏ dấu `#` đầu dòng) |
@@ -157,7 +157,7 @@ Lần đầu chạy `funnel`, Tailscale có thể in một đường link để 
 | Lệnh | Mong đợi |
 |---|---|
 | `curl.exe -s https://<host>/auth/v1/.well-known/jwks.json` | JSON có `"keys"` và `"kty":"EC"` |
-| `curl.exe -s https://<host>/auth/v1/settings -H "apikey: <publishable>"` | Có `"google":true` và `"disable_signup":true` |
+| `curl.exe -s https://<host>/auth/v1/settings -H "apikey: <publishable>"` | Có `"google":true`; `"disable_signup"` là `true` khi đang đóng đăng ký, `false` khi đang mở (mục 12.1) |
 | `curl.exe -s -o NUL -w "%{http_code}" https://<host>/rest/v1/places` | `401` |
 | `curl.exe -s -o NUL -w "%{http_code}" https://<host>/` | `404` (Studio không lộ ra Internet) |
 | `curl.exe -s -o NUL -w "%{http_code}" https://<host>:8443/` | `401` (Studio đòi mật khẩu, chỉ trong tailnet) |
@@ -346,7 +346,55 @@ Các lệnh chạy trong `~/wheretogo/supabase-project`:
 - Bản sao lưu nằm ở `~/wheretogo/backups` (chủ sở hữu là root, xem bằng `sudo ls -la ~/wheretogo/backups`). Giữ 14 bản mới nhất.
 - Xem lịch sao lưu: `systemctl list-timers wheretogo-backup.timer`. Xem kết quả lần chạy gần nhất: `journalctl -u wheretogo-backup.service -n 30 --no-pager`.
 - Mỗi lần mở app (đã đăng nhập), app tự xoá file ảnh mồ côi của chính bạn: file trên Storage không có dòng `photos`, tạo trước đó hơn 1 giờ. File kiểu này thường do iPhone không nhận được câu trả lời lúc tải ảnh lên (P33).
-- Duyệt quán và đề xuất, khôi phục quán đã xoá hoặc bản cũ, đổi vai trò, xem nhật ký: làm trong app (Cài đặt → nhóm "Quản lý"), không cần Studio. Studio chỉ còn cho việc xoá hẳn.
+- Duyệt quán và đề xuất, khôi phục quán đã xoá, đổi vai trò, chặn tài khoản, xem nhật ký: làm trong app (Cài đặt → nhóm "Quản lý"), không cần Studio. Khôi phục bản cũ của một quán: làm ở trang chi tiết quán đó. Studio chỉ còn cho việc xoá hẳn và xoá tài khoản (mục 12.3).
+
+### 12.1 Mở / đóng đăng ký
+
+Mở thì người lạ có tài khoản Google đăng nhập được ngay, vai trò "Người dùng". Đóng thì chỉ tài khoản đã có đăng nhập được; các tài khoản đó không bị ảnh hưởng.
+
+1. `nano .env`, sửa đúng một dòng: `DISABLE_SIGNUP=false` để mở, `DISABLE_SIGNUP=true` để đóng.
+2. Tạo lại dịch vụ đăng nhập (người đang dùng không bị đăng xuất):
+   ```bash
+   sh run.sh recreate auth
+   ```
+3. Kiểm bằng lệnh `settings` ở bảng kiểm mục 6: `"disable_signup"` là `false` khi mở, `true` khi đóng.
+
+`ENABLE_EMAIL_SIGNUP`, `ENABLE_PHONE_SIGNUP`, `ENABLE_ANONYMOUS_USERS` luôn để `false`.
+
+### 12.2 Khi có người dùng phá
+
+- **Chặn:** app → Cài đặt → Người dùng → bấm tên người đó → "Chặn tài khoản". Người đó mất quyền thêm quán, sửa, gửi đề xuất, tải ảnh ngay; bị đăng xuất trong tối đa 1 giờ. Quản lý và quản trị viên phải hạ vai trò trước rồi mới chặn được.
+- Quán và đề xuất đang chờ của người đó vẫn ở hàng chờ: từ chối từng mục trong "Hàng chờ duyệt".
+- Nhiều tài khoản cùng phá: đóng đăng ký (mục 12.1).
+
+Giới hạn có sẵn trong database (chỉ áp cho vai trò "Người dùng", trừ hai dòng cuối):
+
+| Giới hạn | Số | Nằm ở hàm |
+|---|---|---|
+| Quán mới mỗi 24 giờ | 20 | `enforce_contribution_limits` |
+| Đề xuất mỗi 24 giờ | 30 | `enforce_contribution_limits` |
+| Lần sửa quán của mình mỗi 24 giờ | 100 | `enforce_contribution_limits` |
+| File ảnh đang lưu mỗi người | 300 | `photo_quota_available` |
+| Cả kho ảnh (mọi người) | 5 GB | `photo_quota_available` |
+| Mỗi file ảnh (mọi người) | 10 MB | Cấu hình bucket `place-photos` |
+
+Đổi số nào thì viết migration mới định nghĩa lại hàm đó. Trước khi tăng kho ảnh, xem ổ đĩa còn trống (`df -h ~`): mỗi 1 GB ảnh chiếm khoảng 15 GB vì có 14 bản sao lưu.
+
+### 12.3 Yêu cầu xoá tài khoản
+
+**KHÔNG** dùng nút xoá người dùng của Studio: nút đó xoá luôn mọi quán đã duyệt của người ấy, và đánh giá của người khác về các quán đó.
+
+1. Người dùng gửi "Mã tài khoản" (8 ký tự, trong Cài đặt).
+2. Studio → SQL Editor: chạy `supabase/ops/erase_account/1_xem_truoc.sql` (sửa một chỗ: mã hoặc email). Phải ra đúng 1 dòng.
+3. Gửi email xác nhận tới địa chỉ trong kết quả đó, chờ người ấy trả lời từ chính địa chỉ này. Mã tài khoản không chứng minh được ai là chủ tài khoản.
+4. Chạy `supabase/ops/erase_account/2_xoa.sql` (sửa một chỗ: id đầy đủ từ bước 2). **Không hoàn tác được.**
+5. Studio → Storage → `place-photos`: xoá các file mà bước 4 liệt kê.
+
+Quán đã duyệt được giữ lại, người tạo ghi là "Người dùng đã xoá". Dữ liệu cũ còn trong các bản sao lưu tối đa 14 ngày. Người đó đăng nhập lại thì thành tài khoản mới, trống.
+
+### 12.4 Sau khi khôi phục từ bản sao lưu
+
+Khôi phục có thể tạo lại bảng với quyền mặc định của Supabase, rộng hơn mức app cần. Vì vậy chạy lại **PHẦN SAU** của `supabase/checks/20261223000100_verify.sql` và đối chiếu các mục về quyền, hàm, policy (số dòng dữ liệu thì có thể khác). Sai mục quyền thì chạy lại phần **H** của `supabase/migrations/20261223000100_open_registration.sql`, rồi chạy lại PHẦN SAU.
 
 ## 13. Nhật ký cài đặt
 

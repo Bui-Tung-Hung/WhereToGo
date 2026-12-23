@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPhotoPath } from './photoStorage';
+import { buildPhotoPath, toUploadError } from './photoStorage';
 
 const USER_ID = '0b6f2f4e-3c1a-4d5e-9f7a-1a2b3c4d5e6f';
 const PLACE_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -19,5 +19,16 @@ describe('buildPhotoPath', () => {
 
     expect(path).toBe(`${USER_ID}/${PLACE_ID}/${PHOTO_ID}.jpg`);
     expect(path).toMatch(DB_PATH_PATTERN);
+  });
+});
+
+describe('toUploadError', () => {
+  it('policy từ chối (statusCode 403 trong thân trả lời) là upload_denied', () => {
+    expect(toUploadError({ statusCode: '403' }).code).toBe('upload_denied');
+  });
+
+  it('lỗi khác, hoặc không có statusCode, là upload_failed', () => {
+    expect(toUploadError({ statusCode: '413' }).code).toBe('upload_failed');
+    expect(toUploadError({}).code).toBe('upload_failed');
   });
 });

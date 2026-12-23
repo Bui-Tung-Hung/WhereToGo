@@ -1,7 +1,15 @@
 import type { UserLabels } from './types';
 
-/** Số ký tự đầu của id hiện tạm khi chưa có tên. */
+/** Số ký tự đầu của id dùng làm mã ngắn. */
 const SHORT_ID_LENGTH = 8;
+
+/**
+ * Mã ngắn của một tài khoản: hiện tạm khi chưa có tên, và là "Mã tài khoản" ở Cài đặt (P11
+ * PLAN-SELFHOST-2D.md).
+ */
+export function shortUserId(userId: string): string {
+  return userId.slice(0, SHORT_ID_LENGTH);
+}
 
 /**
  * Bỏ `null`, bỏ trùng và xếp thứ tự một danh sách id người, để cùng một tập id dùng chung cache
@@ -22,5 +30,5 @@ export function getUserLabel(labels: UserLabels | undefined, userId: string | nu
   if (userId === null) {
     return 'Người dùng đã xoá';
   }
-  return labels?.[userId] ?? userId.slice(0, SHORT_ID_LENGTH);
+  return labels?.[userId] ?? shortUserId(userId);
 }

@@ -51,6 +51,7 @@ export type PhotoStorageErrorReason =
   | 'image_too_large'
   | 'decode_failed'
   | 'upload_failed'
+  | 'upload_denied'
   | 'download_failed'
   | 'delete_failed';
 
@@ -129,6 +130,8 @@ export function toUserMessage(error: unknown): string {
         return 'Trình duyệt này không đọc được ảnh này, hãy chọn ảnh JPEG.';
       case 'upload_failed':
         return 'Không tải được ảnh lên, vui lòng thử lại.';
+      case 'upload_denied':
+        return 'Không tải ảnh lên được: bạn đã đủ 300 ảnh, kho ảnh đã đầy, hoặc tài khoản bị chặn.';
       case 'download_failed':
         return 'Không tải được ảnh.';
       case 'delete_failed':
@@ -158,8 +161,9 @@ export function toUserMessage(error: unknown): string {
     return error.message || 'Dữ liệu không hợp lệ.';
   }
   if (error instanceof ApiError) {
-    // Mã lỗi Postgres: 23505 = unique_violation (vd. trùng tên nhãn); 4 mã còn lại do các hàm
-    // database của đợt 2b ném ra (P14 PLAN-SELFHOST-2B.md).
+    // Mã lỗi Postgres: 23505 = unique_violation (vd. trùng tên nhãn); 4 mã tiếp theo do các hàm
+    // database của đợt 2b ném ra (P14 PLAN-SELFHOST-2B.md); PT403, PT429 do giới hạn và chặn tài
+    // khoản (P2, P6 PLAN-SELFHOST-2D.md).
     switch (error.code) {
       case '23505':
         return 'Dữ liệu này đã tồn tại.';
@@ -171,6 +175,10 @@ export function toUserMessage(error: unknown): string {
         return 'Không tìm thấy dữ liệu, có thể đã bị xoá.';
       case '22023':
         return 'Dữ liệu không hợp lệ.';
+      case 'PT429':
+        return 'Bạn đã đạt giới hạn trong 24 giờ, hãy thử lại sau.';
+      case 'PT403':
+        return 'Tài khoản của bạn đã bị chặn, không làm được việc này.';
       default:
         return 'Đã có lỗi xảy ra, vui lòng thử lại.';
     }

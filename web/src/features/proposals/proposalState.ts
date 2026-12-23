@@ -1,7 +1,7 @@
 import type { Place } from '../places/types';
 import { hasRole } from '../roles/permissions';
 import type { Role } from '../roles/roleRepository';
-import type { ProposalSummary } from './types';
+import { PROPOSAL_KIND_LABELS, type ProposalSummary } from './types';
 
 /** Nhóm "Góp ý cho quán" ở trang chi tiết hiện gì. */
 export type PlaceProposalActions =
@@ -81,4 +81,31 @@ export function getProposalDetailState(input: ProposalDetailStateInput): Proposa
     isStale: isPendingEdit && latestVersionNo !== null && latestVersionNo > proposal.baseVersionNo,
     showDiff: isPendingEdit && proposal.placeName !== null,
   };
+}
+
+/**
+ * Lúc này hiện nút Duyệt được chưa (P16 PLAN-SELFHOST-2D.md): khi cần so sánh thì phải tải xong nội
+ * dung hiện tại của quán, để không ai duyệt mà chưa thấy khác biệt.
+ *
+ * @param state Kết quả `getProposalDetailState`.
+ * @param isPlaceLoaded Đã có dữ liệu quán để so sánh.
+ */
+export function canApproveNow(
+  state: Pick<ProposalDetailState, 'canApprove' | 'showDiff'>,
+  isPlaceLoaded: boolean,
+): boolean {
+  return state.canApprove && (!state.showDiff || isPlaceLoaded);
+}
+
+/**
+ * Cụm chỉ một đề xuất trong câu hỏi lại, ví dụ `đề xuất sửa quán "X"`. Người gửi không còn thấy tên
+ * quán đã xoá (`placeName` là `null`) thì ghi "của một quán đã bị xoá".
+ */
+export function describeProposalTarget(
+  proposal: Pick<ProposalSummary, 'kind' | 'placeName'>,
+): string {
+  const kind = PROPOSAL_KIND_LABELS[proposal.kind].toLowerCase();
+  return proposal.placeName === null
+    ? `đề xuất ${kind} của một quán đã bị xoá`
+    : `đề xuất ${kind} quán "${proposal.placeName}"`;
 }

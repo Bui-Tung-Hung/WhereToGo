@@ -11,6 +11,8 @@ export interface AppUser {
   isOwner: boolean;
   createdAt: string;
   lastSignInAt: string | null;
+  /** Đang bị chặn: không đăng nhập và không đóng góp được (P6 PLAN-SELFHOST-2D.md). */
+  isBlocked: boolean;
 }
 
 /**

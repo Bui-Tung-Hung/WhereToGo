@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getPlaceProposalActions, getProposalDetailState } from './proposalState';
+import {
+  canApproveNow,
+  describeProposalTarget,
+  getPlaceProposalActions,
+  getProposalDetailState,
+} from './proposalState';
 import type { ProposalSummary } from './types';
 
 const PLACE = { id: 'place-1', reviewStatus: 'approved' as const, deletedAt: null };
@@ -177,5 +182,33 @@ describe('getProposalDetailState', () => {
     });
     expect(state.showDiff).toBe(false);
     expect(state.isStale).toBe(false);
+  });
+});
+
+describe('canApproveNow', () => {
+  it('cần so sánh mà chưa tải được quán thì chưa duyệt được', () => {
+    expect(canApproveNow({ canApprove: true, showDiff: true }, false)).toBe(false);
+  });
+
+  it('đã tải quán, hoặc không cần so sánh, thì duyệt được', () => {
+    expect(canApproveNow({ canApprove: true, showDiff: true }, true)).toBe(true);
+    expect(canApproveNow({ canApprove: true, showDiff: false }, false)).toBe(true);
+  });
+
+  it('không có quyền duyệt thì luôn là không', () => {
+    expect(canApproveNow({ canApprove: false, showDiff: true }, true)).toBe(false);
+  });
+});
+
+describe('describeProposalTarget', () => {
+  it('có tên quán thì ghi tên', () => {
+    expect(describeProposalTarget({ kind: 'edit', placeName: 'X' })).toBe('đề xuất sửa quán "X"');
+    expect(describeProposalTarget({ kind: 'delete', placeName: 'X' })).toBe('đề xuất xoá quán "X"');
+  });
+
+  it('không còn thấy tên quán thì ghi quán đã bị xoá', () => {
+    expect(describeProposalTarget({ kind: 'edit', placeName: null })).toBe(
+      'đề xuất sửa của một quán đã bị xoá',
+    );
   });
 });

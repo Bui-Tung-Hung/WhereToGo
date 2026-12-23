@@ -11,8 +11,6 @@ import {
   IonPage,
   IonTitle,
   IonToolbar,
-  useIonAlert,
-  useIonToast,
 } from '@ionic/react';
 import { alertCircleOutline } from 'ionicons/icons';
 import { toUserMessage } from '../../lib/errors';
@@ -20,59 +18,19 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { formatDateTime } from '../../shared/time/dateTime';
 import { ROLE_LABELS } from '../roles/permissions';
-import { ROLE_ORDER, type Role } from '../roles/roleRepository';
-import type { AppUser } from './types';
-import { useSetUserRole, useUsers } from './userQueries';
-
-const SUCCESS_TOAST_MS = 2000;
+import { getUserActions } from './userActions';
+import { useUserActionSheet } from './useUserActionSheet';
+import { useUsers } from './userQueries';
 
 /**
- * Trang "Người dùng" (P11 PLAN-SELFHOST-2C.md), chỉ admin: mọi tài khoản kèm email, vai trò, lần
- * đăng nhập gần nhất. Bấm một dòng (trừ tài khoản chủ, và chỉ khi online) để chọn vai trò mới.
+ * Trang "Người dùng" (P11 PLAN-SELFHOST-2C.md, P6 PLAN-SELFHOST-2D.md), chỉ admin: mọi tài khoản
+ * kèm email, vai trò, lần đăng nhập gần nhất, nhãn "Đã chặn". Bấm một dòng (trừ tài khoản chủ, và
+ * chỉ khi online) để đổi vai trò, chặn hoặc bỏ chặn.
  */
 export function UsersPage(): React.JSX.Element {
   const usersQuery = useUsers();
-  const setUserRole = useSetUserRole();
+  const { openActions, isPending } = useUserActionSheet();
   const isOnline = useOnlineStatus();
-  const [presentAlert] = useIonAlert();
-  const [presentToast] = useIonToast();
-
-  function handleChooseRole(user: AppUser): void {
-    void presentAlert({
-      header: 'Đổi vai trò',
-      message: user.label,
-      inputs: ROLE_ORDER.map((role) => ({
-        type: 'radio' as const,
-        label: ROLE_LABELS[role],
-        value: role,
-        checked: role === user.role,
-      })),
-      buttons: [
-        { text: 'Huỷ', role: 'cancel' },
-        {
-          text: 'Lưu',
-          handler: (role: Role | undefined) => {
-            if (role === undefined || role === user.role) {
-              return;
-            }
-            setUserRole.mutate(
-              { userId: user.id, role },
-              {
-                onSuccess: () =>
-                  void presentToast({ message: 'Đã đổi vai trò.', duration: SUCCESS_TOAST_MS }),
-                onError: (error) =>
-                  void presentAlert({
-                    header: 'Lỗi',
-                    message: toUserMessage(error),
-                    buttons: ['Đóng'],
-                  }),
-              },
-            );
-          },
-        },
-      ],
-    });
-  }
 
   function renderContent(): React.JSX.Element {
     if (usersQuery.isError && !usersQuery.data) {
@@ -90,13 +48,13 @@ export function UsersPage(): React.JSX.Element {
     return (
       <IonList>
         {usersQuery.data.map((user) => {
-          const canChange = !user.isOwner && isOnline && !setUserRole.isPending;
+          const canOpen = isOnline && !isPending && getUserActions(user).length > 0;
           return (
             <IonItem
               key={user.id}
-              button={canChange}
+              button={canOpen}
               detail={false}
-              onClick={canChange ? () => handleChooseRole(user) : undefined}
+              onClick={canOpen ? () => openActions(user) : undefined}
             >
               <IonLabel>
                 <h2>{user.label}</h2>
@@ -108,6 +66,11 @@ export function UsersPage(): React.JSX.Element {
                 </p>
               </IonLabel>
               <IonNote slot="end">{ROLE_LABELS[user.role]}</IonNote>
+              {user.isBlocked && (
+                <IonBadge slot="end" color="danger">
+                  Đã chặn
+                </IonBadge>
+              )}
               {user.isOwner && (
                 <IonBadge slot="end" color="medium">
                   Chủ

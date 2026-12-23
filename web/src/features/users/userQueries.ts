@@ -5,7 +5,7 @@ import type { Role } from '../roles/roleRepository';
 import { ROLE_QUERY_KEY } from '../roles/roleQueries';
 import { uniqueUserIds } from './userLabels';
 import { listUserLabels, listUsers } from './userRepository';
-import { setUserRole } from './userService';
+import { setUserBlocked, setUserRole } from './userService';
 
 /** Mọi tài khoản (trang "Người dùng", chỉ admin). */
 export function useUsers() {
@@ -32,6 +32,27 @@ export function useSetUserRole() {
       if (userId === (await getCurrentUserId())) {
         void queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEY });
       }
+    },
+  });
+}
+
+/** Biến của `useSetUserBlocked`. */
+export interface SetUserBlockedVariables {
+  userId: string;
+  blocked: boolean;
+}
+
+/**
+ * Chặn / bỏ chặn một tài khoản (P6 PLAN-SELFHOST-2D.md); thành công thì làm mới danh sách tài
+ * khoản và nhật ký.
+ */
+export function useSetUserBlocked() {
+  const queryClient = useQueryClient();
+  return useMutation<void, unknown, SetUserBlockedVariables>({
+    mutationFn: ({ userId, blocked }) => setUserBlocked(userId, blocked),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.users });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.auditLog });
     },
   });
 }

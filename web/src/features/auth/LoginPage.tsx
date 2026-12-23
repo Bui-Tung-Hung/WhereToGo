@@ -2,6 +2,7 @@ import { IonButton, IonContent, IonPage } from '@ionic/react';
 import { useState } from 'react';
 import { toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
+import { PRIVACY_POLICY_URL } from '../../lib/privacyPolicy';
 import { getAuthRedirectErrorMessage } from './authRedirectError';
 import { signInWithGoogle } from './authService';
 
@@ -40,7 +41,7 @@ export function LoginPage(): React.JSX.Element {
         >
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={96} height={96} />
           <h1 className="wtg-display">WhereToGo</h1>
-          <p className="wtg-caption">Kho địa điểm của riêng bạn</p>
+          <p className="wtg-caption">Kho địa điểm chung để chọn chỗ ăn, chỗ chơi</p>
 
           <IonButton
             expand="block"
@@ -51,6 +52,10 @@ export function LoginPage(): React.JSX.Element {
           >
             Tiếp tục với Google
           </IonButton>
+
+          <p className="wtg-caption">
+            Khi tiếp tục, bạn đồng ý với <a href={PRIVACY_POLICY_URL}>Chính sách quyền riêng tư</a>.
+          </p>
 
           {errorMessage && (
             <p className="wtg-caption" role="alert" style={{ color: 'var(--ion-color-danger)' }}>

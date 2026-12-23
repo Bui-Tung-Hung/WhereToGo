@@ -13,6 +13,7 @@ interface UserRow {
   is_owner: boolean;
   created_at: string;
   last_sign_in_at: string | null;
+  is_blocked: boolean;
 }
 
 /** Một dòng của hàm `list_user_labels`. */
@@ -45,6 +46,7 @@ export async function listUsers(): Promise<AppUser[]> {
     isOwner: row.is_owner,
     createdAt: row.created_at,
     lastSignInAt: row.last_sign_in_at,
+    isBlocked: row.is_blocked,
   }));
 }
 
@@ -56,6 +58,17 @@ export async function listUsers(): Promise<AppUser[]> {
  */
 export async function setUserRoleRecord(userId: string, role: Role): Promise<void> {
   await assertNoError(supabase.rpc('set_user_role', { p_user_id: userId, p_role: role }));
+}
+
+/**
+ * Chặn hoặc bỏ chặn một tài khoản (RPC `set_user_blocked`, P6 PLAN-SELFHOST-2D.md). Chỉ admin; chỉ
+ * chặn được tài khoản có vai trò "Người dùng".
+ *
+ * @throws {ApiError} Khi hàm database báo lỗi (42501 khi không đủ quyền hoặc không chặn được người
+ *   này, P0002 khi không có tài khoản).
+ */
+export async function setUserBlockedRecord(userId: string, blocked: boolean): Promise<void> {
+  await assertNoError(supabase.rpc('set_user_blocked', { p_user_id: userId, p_blocked: blocked }));
 }
 
 /**

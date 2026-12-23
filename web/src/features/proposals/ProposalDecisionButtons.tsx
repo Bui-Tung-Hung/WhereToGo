@@ -3,8 +3,8 @@ import { toUserMessage } from '../../lib/errors';
 import { useNoteAlert } from '../../shared/hooks/useNoteAlert';
 import { useProposalDecision } from './proposalQueries';
 import type { ProposalDecision } from './proposalService';
-import type { ProposalDetailState } from './proposalState';
-import { PROPOSAL_KIND_LABELS, type ProposalSummary } from './types';
+import { describeProposalTarget, type ProposalDetailState } from './proposalState';
+import type { ProposalSummary } from './types';
 
 const SUCCESS_TOAST_MS = 2000;
 
@@ -38,9 +38,7 @@ export function ProposalDecisionButtons(
     return null;
   }
 
-  const target = `đề xuất ${PROPOSAL_KIND_LABELS[proposal.kind].toLowerCase()} quán "${
-    proposal.placeName ?? ''
-  }"`;
+  const target = describeProposalTarget(proposal);
 
   function run(decision: ProposalDecision): void {
     decide.mutate(

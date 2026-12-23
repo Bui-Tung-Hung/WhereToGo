@@ -33,7 +33,7 @@ import { useUserLabels } from '../users/userQueries';
 import { usePlaceVersions } from '../versions/versionQueries';
 import { ProposalDecisionButtons } from './ProposalDecisionButtons';
 import { useProposal } from './proposalQueries';
-import { getProposalDetailState } from './proposalState';
+import { canApproveNow, getProposalDetailState } from './proposalState';
 import { ProposalStatusBadge } from './ProposalStatusBadge';
 import type { ProposalDetail } from './types';
 
@@ -51,7 +51,8 @@ function InfoRow({ label, value }: { label: string; value: string }): React.JSX.
 /**
  * Trang một đề xuất (P4 PLAN-SELFHOST-2C.md): thông tin, cảnh báo "đề xuất dựa trên bản cũ"
  * (manager/admin), so sánh nội dung hiện tại với đề xuất (đề xuất sửa đang chờ), và nút Duyệt /
- * Từ chối / Rút. Người gửi và manager/admin mở được (RLS).
+ * Từ chối / Rút. Không tải được nội dung hiện tại thì có nút "Thử lại" và chưa duyệt được (P16
+ * PLAN-SELFHOST-2D.md). Người gửi và manager/admin mở được (RLS).
  */
 export function ProposalDetailPage(): React.JSX.Element {
   const { id = '' } = useParams<{ id: string }>();
@@ -121,6 +122,16 @@ export function ProposalDetailPage(): React.JSX.Element {
     if (!state?.showDiff || !detail.payload) {
       return null;
     }
+    if (placeQuery.isError && !placeQuery.data && !placeQuery.isFetching) {
+      return (
+        <EmptyState
+          icon={alertCircleOutline}
+          title="Không tải được nội dung hiện tại"
+          message={toUserMessage(placeQuery.error)}
+          action={{ label: 'Thử lại', onClick: () => void placeQuery.refetch() }}
+        />
+      );
+    }
     if (!placeQuery.data) {
       return <p className="wtg-caption">Đang tải nội dung hiện tại…</p>;
     }
@@ -170,7 +181,11 @@ export function ProposalDetailPage(): React.JSX.Element {
         )}
         {proposal.kind === 'delete' && <p>Đề xuất xoá quán này.</p>}
         {renderDiff(proposal)}
-        <ProposalDecisionButtons proposal={proposal} state={state} isOnline={isOnline} />
+        <ProposalDecisionButtons
+          proposal={proposal}
+          state={{ ...state, canApprove: canApproveNow(state, placeQuery.data !== undefined) }}
+          isOnline={isOnline}
+        />
       </>
     );
   }

@@ -30,7 +30,12 @@
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-family:
+          'Be Vietnam Pro',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
         font-size: 16px;
         line-height: 1.6;
       }
@@ -68,6 +73,13 @@
       a {
         color: var(--accent);
       }
+      .back {
+        margin: 0 0 16px;
+      }
+      .back a {
+        display: inline-block;
+        padding: 10px 0;
+      }
       ul {
         padding-left: 20px;
       }
@@ -78,55 +90,88 @@
   </head>
   <body>
     <main>
+      <p class="back"><a href="./">← Về WhereToGo</a></p>
       <h1>Chính sách quyền riêng tư</h1>
-      <p class="meta">WhereToGo · Có hiệu lực từ 08/12/2026</p>
+      <p class="meta">WhereToGo · Có hiệu lực từ 23/12/2026</p>
 
       <p>
-        WhereToGo là ứng dụng cá nhân để lưu và gợi ý các địa điểm ăn uống, vui chơi, du lịch, hẹn hò.
-        Trang này giải thích ứng dụng thu thập dữ liệu gì, lưu ở đâu và bạn có thể xoá chúng như thế nào.
+        WhereToGo là kho địa điểm ăn uống, vui chơi dùng chung, do một cá nhân vận hành. Trang này
+        nói ứng dụng lưu gì, ai xem được, và cách xoá.
       </p>
 
-      <h2>1. Dữ liệu ứng dụng thu thập</h2>
+      <h2>1. Dữ liệu được lưu</h2>
       <ul>
         <li>
-          <strong>Thông tin tài khoản Google</strong> (email và tên) — chỉ dùng để đăng nhập.
+          <strong>Tài khoản Google</strong>: email, tên, ảnh đại diện. Dùng để đăng nhập và để người
+          quản lý biết ai gửi nội dung.
         </li>
+        <li><strong>Nội dung bạn đóng góp</strong>: quán, ảnh, đề xuất sửa hoặc xoá.</li>
         <li>
-          <strong>Dữ liệu địa điểm do bạn tự nhập</strong>: tên, địa chỉ, toạ độ, đánh giá, ghi chú, khoảng giá,
-          giờ mở cửa, nhãn, trạng thái và các lần đi. Dữ liệu này được lưu trong cơ sở dữ liệu Supabase và chỉ
-          tài khoản của bạn đọc được.
+          <strong>Dữ liệu riêng</strong>: số sao, ghi chú, trạng thái, yêu thích, lượt vuốt, các lần
+          đi.
+        </li>
+        <li><strong>Nhật ký thao tác</strong>: ai thêm, sửa, xoá, duyệt gì và lúc nào.</li>
+        <li>
+          <strong>Vị trí hiện tại</strong>: chỉ dùng ngay trên máy bạn để tính khoảng cách. Vị trí
+          chỉ được lưu khi bạn bấm lấy vị trí hiện tại cho một quán rồi lưu quán đó.
         </li>
       </ul>
 
-      <h2>2. Ảnh</h2>
+      <h2>2. Ai xem được</h2>
       <ul>
         <li>
-          Ảnh được nén trên máy của bạn (JPEG, cạnh dài tối đa 2560 px) rồi lưu trên máy chủ của ứng dụng
-          (Supabase do chủ ứng dụng tự vận hành).
+          <strong>Quán đã duyệt và ảnh của quán</strong>: mọi người đã đăng nhập. Ứng dụng không
+          hiện tên người thêm cho người dùng thường.
         </li>
-        <li>Ở phiên bản này <strong>chỉ tài khoản của bạn</strong> xem được ảnh của bạn.</li>
+        <li>
+          <strong>Quán chờ duyệt và đề xuất</strong>: bạn và người quản lý. Người quản lý thấy tên
+          của bạn; quản trị viên thấy cả email và nhật ký.
+        </li>
+        <li>
+          <strong>Dữ liệu riêng</strong>: trong ứng dụng chỉ bạn xem được. Người vận hành máy chủ có
+          thể truy cập cơ sở dữ liệu khi bảo trì.
+        </li>
       </ul>
 
-      <h2>3. Chia sẻ dữ liệu</h2>
+      <h2>3. Ảnh</h2>
       <p>
-        Ứng dụng <strong>không bán, không cho thuê và không chia sẻ</strong> dữ liệu của bạn với bên thứ ba. Không có
-        quảng cáo, không có công cụ theo dõi hay phân tích hành vi. Dữ liệu chỉ đi qua các dịch vụ cần thiết để
-        ứng dụng hoạt động: Supabase do chủ ứng dụng tự vận hành (cơ sở dữ liệu, đăng nhập, ảnh), Tailscale (đường
-        kết nối HTTPS tới máy chủ đó), Vercel (máy chủ API), GitHub Pages (trang web) và Google (đăng nhập).
+        Ảnh được nén trên máy bạn (JPEG, cạnh dài tối đa 2560 px) và vẽ lại, nên thông tin chụp kèm
+        trong file gốc (ví dụ vị trí chụp) không được gửi đi. Đừng tải ảnh có mặt người khác khi
+        chưa được họ đồng ý.
       </p>
 
-      <h2>4. Xoá dữ liệu</h2>
+      <h2>4. Nơi lưu và chia sẻ</h2>
+      <p>
+        Ứng dụng <strong>không bán, không cho thuê và không chia sẻ</strong> dữ liệu của bạn với bên
+        thứ ba. Không có quảng cáo, không có công cụ theo dõi hay phân tích hành vi. Dữ liệu chỉ đi
+        qua các dịch vụ cần thiết để ứng dụng hoạt động: Supabase do chủ ứng dụng tự vận hành (cơ sở
+        dữ liệu, đăng nhập, ảnh), Tailscale (đường kết nối HTTPS tới máy chủ đó), Vercel (máy chủ
+        API), GitHub Pages (trang web) và Google (đăng nhập). Tailscale, Vercel, GitHub Pages và
+        Google là dịch vụ nước ngoài.
+      </p>
+      <p>Dữ liệu được sao lưu hằng ngày, giữ 14 bản gần nhất.</p>
+
+      <h2>5. Xoá tài khoản</h2>
       <ul>
         <li>
-          Thu hồi quyền truy cập của ứng dụng tại
-          <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.
+          Tạo yêu cầu theo mục 6, ghi <strong>Mã tài khoản</strong> trong Cài đặt của ứng dụng. Đừng
+          ghi email ở nơi công khai. Người vận hành sẽ gửi email xác nhận tới địa chỉ của tài khoản
+          trước khi xoá.
         </li>
+        <li><strong>Bị xoá</strong>: email, tên, dữ liệu riêng, đề xuất, quán chưa duyệt.</li>
         <li>
-          Để xoá dữ liệu địa điểm và ảnh lưu trên Supabase, hãy liên hệ theo mục 5; dữ liệu sẽ được xoá hoàn toàn.
+          <strong>Được giữ, không còn gắn tên</strong>: quán đã duyệt cùng ảnh, và các dòng nhật ký.
+        </li>
+        <li>Bản sao lưu cũ tự hết sau khoảng 14 ngày.</li>
+        <li>
+          Thu hồi quyền truy cập của ứng dụng vào tài khoản Google tại
+          <a href="https://myaccount.google.com/permissions" rel="noopener"
+            >myaccount.google.com/permissions</a
+          >.
         </li>
       </ul>
 
-      <h2>5. Liên hệ</h2>
+      <h2>6. Liên hệ</h2>
       <p>
         Mọi câu hỏi về quyền riêng tư, vui lòng tạo một issue tại
         <a href="https://github.com/Bui-Tung-Hung/WhereToGo/issues" rel="noopener"
@@ -137,19 +182,32 @@
       <section class="card" lang="en">
         <h2>Summary (English)</h2>
         <p>
-          WhereToGo is a personal app for saving places to go. It uses your Google account (email and name) only to
-          sign you in. Place data you enter is stored in Supabase and is readable only by your account. Photos are
-          compressed on your device (JPEG, longest edge at most 2560 px) and stored on the app's own server (Supabase
-          self-hosted by the app owner); in this version only your account can view your photos. Data passes only
-          through the services the app needs: the self-hosted Supabase (database, sign-in, photos), Tailscale (HTTPS
-          connection to that server), Vercel (API server), GitHub Pages (website) and Google (sign-in). No data is sold
-          or shared with third parties; there are no ads or trackers. To delete your data, revoke access at
-          <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>
-          and open an issue at
+          WhereToGo is a shared catalogue of places to eat and hang out, run by an individual. It
+          stores your Google account details (email, name, profile picture), the places, photos and
+          suggestions you submit, your private data (ratings, notes, status, favourites, swipes,
+          visits) and an activity log. Approved places and their photos are visible to every
+          signed-in user, without showing regular users who added them. Pending places and
+          suggestions are visible to you and the managers, who see your name; administrators also
+          see your email and the log. Your private data is shown only to you in the app; the server
+          operator can access the database for maintenance. Your current location is used on your
+          device only, unless you save it as a place's location. Photos are re-encoded on your
+          device (JPEG, longest edge at most 2560 px), so embedded metadata is not sent; do not
+          upload photos of other people without their consent. Data passes only through the services
+          the app needs: the self-hosted Supabase (database, sign-in, photos), Tailscale (HTTPS
+          connection to that server), Vercel (API server), GitHub Pages (website) and Google
+          (sign-in); the last four are foreign services. No data is sold or shared with third
+          parties; there are no ads or trackers. Backups are made daily and the latest 14 are kept.
+          To delete your account, open an issue at
           <a href="https://github.com/Bui-Tung-Hung/WhereToGo/issues" rel="noopener"
             >github.com/Bui-Tung-Hung/WhereToGo/issues</a
           >
-          to have your stored place data and photos removed.
+          with the account code shown in Settings (do not post your email); the operator will
+          confirm by email first. Your email, name, private data, suggestions and unapproved places
+          are deleted; approved places with their photos and log entries are kept without your name.
+          You can revoke the app's access at
+          <a href="https://myaccount.google.com/permissions" rel="noopener"
+            >myaccount.google.com/permissions</a
+          >.
         </p>
       </section>
     </main>

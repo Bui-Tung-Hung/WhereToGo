@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'WhereToGo',
           short_name: 'WhereToGo',
-          description: 'Kho địa điểm của riêng bạn',
+          description: 'Kho địa điểm chung để chọn chỗ ăn, chỗ chơi',
           lang: 'vi',
           display: 'standalone',
           start_url: base,
