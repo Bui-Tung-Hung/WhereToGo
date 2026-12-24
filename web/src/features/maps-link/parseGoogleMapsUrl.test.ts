@@ -1,6 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidMapsLinkError } from '../../lib/errors';
-import { isShortMapsLink, parseGoogleMapsUrl } from './parseGoogleMapsUrl';
+import { isShortMapsLink, isSupportedMapsUrl, parseGoogleMapsUrl } from './parseGoogleMapsUrl';
+
+/** Cùng danh sách với phép thử T1 của database (PLAN-SELFHOST-2E.md mục 2.3). */
+const SUPPORTED_URLS = [
+  'https://maps.app.goo.gl/AbCd123',
+  'https://goo.gl/maps/XyZ',
+  'https://www.google.com/maps/place/Ph%E1%BB%9F+Th%C3%ACn/@21.0169,105.8497,17z',
+  'https://www.google.com/maps/place/Quán+Phở/@21.0169,105.8497,17z',
+  'https://www.google.com/maps/place/Qu%C3%A1n+.../@21.0169,105.8497,17z',
+  'https://maps.google.com?q=10.7769,106.7009',
+  'https://maps.google.com/?daddr=Ch%E1%BB%A3+B%E1%BA%BFn+Th%C3%A0nh',
+  'https://www.google.com.vn/maps/place/x',
+  'https://google.com/maps',
+  'https://WWW.Google.com/maps',
+];
+
+/** Cùng danh sách với phép thử T2 của database (PLAN-SELFHOST-2E.md mục 2.3). */
+const UNSUPPORTED_URLS = [
+  'https://google.abc.xyz/maps',
+  'https://www.google.abc.xyz/maps',
+  'https://google.co.nl/maps',
+  'https://google.de/maps',
+  'https://google.com.evil.com/maps',
+  'https://google.com@evil.com/maps',
+  'https://www.google.com/url?q=https://example.com',
+  'https://www.google.com/maps/../url?q=https://example.com',
+  'https://www.google.com/maps/%2e%2e/url?q=https://example.com',
+  'https://www.google.com/maps\\..\\url?q=https://example.com',
+  'https://www.google.com/maps/.\n./url?q=https://example.com',
+  'https://www.google.com/mapsfoo',
+  'https://goo.gl/mapsfoo',
+  'https://goo.gl/abc',
+  'https://goo.gl/maps/../abc',
+  'http://www.google.com/maps',
+  'javascript:alert(1)',
+  '',
+];
+
+describe('isSupportedMapsUrl', () => {
+  it.each(SUPPORTED_URLS)('nhận %j', (url) => {
+    expect(isSupportedMapsUrl(url)).toBe(true);
+  });
+
+  it.each(UNSUPPORTED_URLS)('từ chối %j', (url) => {
+    expect(isSupportedMapsUrl(url)).toBe(false);
+  });
+});
 
 describe('parseGoogleMapsUrl', () => {
   it('1. link /place/ đầy đủ với !3d/!4d và ftid', () => {

@@ -90,6 +90,7 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 13. `supabase/migrations/20261215000200_place_writes_via_functions.sql` — **chỉ chạy khi bản web 0.5.0 trở lên đã lên** (web cũ còn ghi thẳng vào các bảng mà file này khoá).
 14. `supabase/migrations/20261221000100_management_reads.sql` (hàm đọc cho trang quản lý, `docs/PLAN-SELFHOST-2C.md`).
 15. `supabase/migrations/20261223000100_open_registration.sql` (giới hạn, kiểm dữ liệu, chặn và xoá tài khoản, siết quyền, `docs/PLAN-SELFHOST-2D.md`). File kiểm tra: `supabase/checks/20261223000100_verify.sql`.
+16. `supabase/migrations/20261223000200_tighten_place_checks.sql` (siết phép kiểm link, tên, giá, toạ độ; lưu tên người được nhắc trong nhật ký, `docs/PLAN-SELFHOST-2E.md`). File kiểm tra: `supabase/checks/20261223000200_verify.sql`.
 
 ## Bước 6 — Khoá mã hoá refresh token
 

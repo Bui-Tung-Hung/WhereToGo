@@ -27,9 +27,10 @@ export const placeFormSchema = z
     longitude: z.number().min(-180).max(180).nullable(),
     googleMapsUrl: z
       .string()
+      .trim()
       .max(2000)
       .nullable()
-      .refine((value) => !value || isSupportedMapsUrl(value), {
+      .refine((value) => value === null || isSupportedMapsUrl(value), {
         message: 'Link Google Maps không hợp lệ',
       }),
     googlePlaceRef: z.string().max(300).nullable(),

@@ -11,8 +11,21 @@ export interface ParsedMapsLink {
   url: string;
 }
 
-/** `google.<tld>`, `www.google.<tld>`, `maps.google.<tld>` (tld có thể 2 phần, ví dụ `com.vn`). */
-const GOOGLE_MAPS_HOST_PATTERN = /^(?:www\.|maps\.)?google\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/i;
+/**
+ * Host Google được nhận (P1 PLAN-SELFHOST-2E.md). Là danh sách cố định, không dùng mẫu: mẫu kiểu
+ * `google.<đuôi bất kỳ>` nhận cả tên miền của người khác, ví dụ `google.abc.xyz`.
+ */
+const GOOGLE_MAPS_HOSTS = new Set([
+  'google.com',
+  'www.google.com',
+  'maps.google.com',
+  'google.com.vn',
+  'www.google.com.vn',
+  'maps.google.com.vn',
+]);
+
+/** Ký tự link thật không có, còn trình duyệt tự bỏ hoặc đổi: khoảng trắng và dấu `\`. */
+const FORBIDDEN_URL_CHARS_PATTERN = /[\s\\]/;
 
 /** `lat,lng` (khoảng trắng tuỳ ý sau dấu phẩy). */
 const LAT_LNG_PATTERN = /^(-?\d{1,3}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/;
@@ -21,7 +34,7 @@ const LAT_LNG_PATTERN = /^(-?\d{1,3}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/;
 const PATH_LAT_LNG_PATTERN =
   /\/maps\/(?:search|place)\/(-?\d{1,3}(?:\.\d+)?),[+\s]*(-?\d{1,3}(?:\.\d+)?)(?:[/?#]|$)/;
 
-/** Query cho biết một URL `google.<tld>` (không có path `/maps`) là link bản đồ. */
+/** Query cho biết trang gốc của host Google (không có path `/maps`) là link bản đồ. */
 const MAPS_QUERY_KEYS = ['q', 'query', 'cid', 'll', 'ftid', 'daddr'];
 
 /** Tag protobuf trong tham số `geocode`: 0x15 = vĩ độ, 0x1d = kinh độ (int32 LE, ×1e6). */
@@ -59,7 +72,12 @@ function parseLatLngPair(value: string): { latitude: number; longitude: number }
   return isValidLatLng(latitude, longitude) ? { latitude, longitude } : null;
 }
 
-/** `true` nếu là link rút gọn (`maps.app.goo.gl`, hoặc `goo.gl` với path `/maps…`). */
+/** `true` nếu path là `/maps` hoặc nằm trong `/maps/` (không tính `/mapsfoo`). */
+function isMapsPath(pathname: string): boolean {
+  return pathname === '/maps' || pathname.startsWith('/maps/');
+}
+
+/** `true` nếu là link rút gọn (`maps.app.goo.gl`, hoặc `goo.gl` với path `/maps`). */
 export function isShortMapsLink(url: string): boolean {
   const parsed = tryParseUrl(url);
   if (!parsed || parsed.protocol !== 'https:') {
@@ -70,13 +88,23 @@ export function isShortMapsLink(url: string): boolean {
     return true;
   }
   if (host === 'goo.gl') {
-    return parsed.pathname.startsWith('/maps');
+    return isMapsPath(parsed.pathname);
   }
   return false;
 }
 
-/** `true` nếu là link Google Maps đầy đủ hoặc link rút gọn phân tích được. */
+/**
+ * `true` nếu là link Google Maps đầy đủ hoặc link rút gọn phân tích được (P1–P3
+ * PLAN-SELFHOST-2E.md). Link đầy đủ phải có path `/maps`, hoặc là trang gốc kèm một khoá trong
+ * `MAPS_QUERY_KEYS`; nhờ vậy `www.google.com/url?q=<trang khác>` bị loại.
+ *
+ * Luật này phải khớp hàm `is_google_maps_url` của database (migration `20261223000200`): sửa một
+ * bên thì sửa cả bên kia.
+ */
 export function isSupportedMapsUrl(url: string): boolean {
+  if (FORBIDDEN_URL_CHARS_PATTERN.test(url)) {
+    return false;
+  }
   const parsed = tryParseUrl(url);
   if (!parsed || parsed.protocol !== 'https:') {
     return false;
@@ -84,13 +112,13 @@ export function isSupportedMapsUrl(url: string): boolean {
   if (isShortMapsLink(url)) {
     return true;
   }
-  if (!GOOGLE_MAPS_HOST_PATTERN.test(parsed.hostname.toLowerCase())) {
+  if (!GOOGLE_MAPS_HOSTS.has(parsed.hostname.toLowerCase())) {
     return false;
   }
-  if (parsed.pathname.startsWith('/maps')) {
+  if (isMapsPath(parsed.pathname)) {
     return true;
   }
-  return MAPS_QUERY_KEYS.some((key) => parsed.searchParams.has(key));
+  return parsed.pathname === '/' && MAPS_QUERY_KEYS.some((key) => parsed.searchParams.has(key));
 }
 
 /** Đoạn path ngay sau `/place/`, đổi `+` thành khoảng trắng rồi decode. */

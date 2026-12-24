@@ -34,6 +34,22 @@ describe('placeFormSchema', () => {
     expect(result.error?.issues[0]?.message).toBe('Chọn ít nhất một nhóm');
   });
 
+  it('link Google Maps: cắt khoảng trắng hai đầu, và được để trống', () => {
+    const trimmed = placeFormSchema.safeParse(
+      makeValues({ googleMapsUrl: '  https://maps.app.goo.gl/AbCd123 ' }),
+    );
+    expect(trimmed.data?.googleMapsUrl).toBe('https://maps.app.goo.gl/AbCd123');
+    expect(placeFormSchema.safeParse(makeValues({ googleMapsUrl: null })).success).toBe(true);
+  });
+
+  it('từ chối link không phải Google Maps', () => {
+    const result = placeFormSchema.safeParse(
+      makeValues({ googleMapsUrl: 'https://google.abc.xyz/maps' }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Link Google Maps không hợp lệ');
+  });
+
   it('câu chuyện tối đa 5000 ký tự', () => {
     const result = placeFormSchema.safeParse(makeValues({ story: 'a'.repeat(5001) }));
     expect(result.success).toBe(false);
