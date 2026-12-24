@@ -201,3 +201,32 @@ IMPLEMENTATION CHECKLIST:
 14. [GATE B] [USER] Kiểm trên iPhone (mục 5, bước 6).
 15. Claude ghi mục Kết quả của file này, dòng Nhật ký SELFHOST.md mục 13, cập nhật memory, git add 2 file; [USER] commit, push.
 ```
+
+---
+
+## Kết quả
+
+**Kết quả kiểm (2026-12-24).**
+
+- Bước 8: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (38 file, 292 test, thêm 30 test), build, check:size đều đạt.
+- Bước 9: PHẦN TRƯỚC qua SSH đúng cả 8 mục; không có quán hay đề xuất đang chờ nào có link ngoài P1, P2.
+- Bước 10: bản sao lưu `2026-12-24_082551`.
+- GATE A đạt:
+  - PHẦN TRƯỚC 8/8 mục, PHẦN SAU 10/10 mục đúng số mong đợi (user chạy trong Studio).
+  - T1–T10 đạt, mỗi phép thử ghi dữ liệu kết thúc bằng ROLLBACK. 4 hàm trên database khớp nội dung với file migration. Chạy lại PHẦN SAU không đổi.
+  - Cả 14 dòng nhật ký cũ có nhắc tên người đều đã có `target_name`.
+- Bước 12–13: commit `ae6bb1c` (10 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.7.1.
+- GATE B đạt trên iPhone (user báo).
+- Số dòng cuối: 11 quán (8 hiện, 3 đã xoá mềm), 17 phiên bản, 5 đề xuất (0 đang chờ), 42 dòng nhật ký, 4 dòng `photos`, 5 tài khoản.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Phép thử:
+  - T6, T7, T8 chạy lần lượt thay vì song song, vì T7 và T8 khoá bảng `audit_log`. Các nhóm còn lại vẫn chạy song song.
+  - Kiểm thêm ngoài kế hoạch: T6 có đề xuất với tên vô hình; T7 và T8 thử sửa một dòng nhật ký sau khi xoá tài khoản (bị chặn, đúng như mong đợi).
+- GATE B: kế hoạch ghi dán link rồi huỷ, không lưu. Tài khoản chủ đã thêm một quán lúc 08:38, có link Google Maps thật; quán lưu được với luật mới.
+
+**Ghi chú (không phải lệch).**
+
+- Phép kiểm khoảng trắng trong link hơi khác nhau giữa hai bên: web từ chối mọi loại khoảng trắng, database chỉ từ chối dấu cách và ký tự điều khiển. Không ảnh hưởng an toàn: trình duyệt mã hoá các khoảng trắng khác, không bỏ chúng đi.
+- Số `id` trong `audit_log` nhảy cóc vì các phép thử ROLLBACK vẫn dùng số của sequence.
