@@ -415,4 +415,36 @@ CHẶNG B (web 0.10.0)
 
 ## Kết quả
 
-_(Ghi sau khi EXECUTE.)_
+**Kết quả kiểm (2026-12-25).**
+
+Chặng A (web 0.9.0):
+
+- Mục 2: script tạo đủ 63 tỉnh/thành, file 345 KB; chạy hai lần ra kết quả giống hệt.
+- Mục 14: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (446 test), build, check:size đều đạt.
+- Mục 15: K1–K13 đạt trong trình duyệt, với vị trí giả và không ghi dữ liệu. Không yêu cầu mạng nào chứa toạ độ người dùng.
+- Mục 16–17: commit `4a07116` (49 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.9.0.
+- Mục 18, GATE A trên iPhone: user báo đạt.
+
+Chặng B (web 0.10.0):
+
+- Mục 26: các bước như mục 14 đều đạt, vitest 479 test.
+- Mục 27: K14–K21 đạt trong trình duyệt, không ghi dữ liệu. Photon chỉ nhận chữ đã gõ, `limit`, khung bao Việt Nam và `lang`; chưa bấm tìm thì không có yêu cầu nào. K3, K8, K12 chạy lại vẫn đạt.
+- Mục 28–29: commit `fc3ec85` (26 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.10.0.
+- Mục 30, GATE B trên iPhone: user báo đạt.
+
+**Chưa đo được.**
+
+- GATE B bước 2: user không xem được vị trí tìm theo địa chỉ lệch bao nhiêu mét so với Google Maps. Câu "Có thể lệch vài trăm mét" của P35 vẫn là ước lượng.
+- GATE A bước 4: user không nói iPhone có hỏi lại quyền vị trí khi mở lại app hay không.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- P27: đang xem một tỉnh/thành đã chọn thì bảng không có dòng "Chỉ hiện các quán gần đó", vì cả tỉnh/thành không có tâm (P8).
+- P12: thiết bị từ chối quyền thì app cũng nhớ là "để sau", nên lần mở sau không tự xin lại.
+- P14: app tự đếm 10 giây song song với hạn 10 giây của trình duyệt, phòng khi trình duyệt không trả lời; vị trí về trễ hơn vẫn được dùng.
+- P30: trong form, câu lỗi đổi đuôi thành "hoặc lấy vị trí bằng cách khác", vì form không chọn được tỉnh/thành.
+- Form: tiêu đề ghi "Vị trí *" khi bắt buộc; bảng tìm địa chỉ có thêm câu nhắc dán được toạ độ.
+- File ngoài bảng. Chặng A sửa thêm `HomeHeader.tsx`, `home.css`, `global.css`, `PlaceCard.tsx`. Chặng B thêm `useAddressSearch.ts`, `addressSearch.css`, `shared/keyboard/submitOnEnter.ts`, `FieldError.tsx`.
+- Hàm và thuộc tính ngoài bảng: `queryLocationPermission`, `LOCATION_PERMISSION_STEPS`, `chooseCenter`, `chooseRange`, `chooseNearMe`, `scopeOrigin`, `locationOf`, `emptyScopeTitle`; `SwipeDeckView` nhận `emptyReason` thay `hasAnyPlace`. Có thêm vài test ngoài bảng.
+- K11: trình duyệt trong app không cài được service worker nên kiểm làm hai phần. Khu vực và tỉnh/thành thử với mạng bị chặn trong trang; file tỉnh/thành đọc offline thử bằng Playwright, chưa đăng nhập.
+- P39: trang quyền riêng tư giữ ngày hiệu lực 25/12/2026 ở chặng B, vì hai chặng lên cùng ngày.
