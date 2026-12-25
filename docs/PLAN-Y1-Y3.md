@@ -299,4 +299,27 @@ IMPLEMENTATION CHECKLIST:
 
 ## Kết quả
 
-_(Ghi sau khi EXECUTE.)_
+**Kết quả kiểm (2026-12-25).**
+
+- Mục 10, 12d, 16c: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (42 file, 363 test), build, check:size đều đạt.
+- Mục 11: laptop trả lời qua địa chỉ công khai và SSH.
+- Mục 12: K1–K13 đạt trong trình duyệt. Form của cả 8 quán đang hiện khớp trang chi tiết, bấm Huỷ không hỏi gì. Không lưu dữ liệu.
+- Mục 13: database từ chối cả 3 link có ký tự ẩn và nhận link thường, giống web.
+- Mục 14–15: commit `bc68d50` (23 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.8.0.
+- Mục 16, GATE iPhone lần 1: đạt, trừ bước 3 (kéo nút từ 0h rất dễ bị quay lại trang trước). Đã quay về PLAN, thêm P31.
+- Mục 16d: K14–K16 đạt trong trình duyệt.
+  - Kéo từ 0h không còn bị quay lại, cử chỉ giành được là `range`; thanh giá cũng vậy.
+  - Vuốt từ mép trái ở chỗ không có thanh vẫn quay lại; chạm một điểm trên thanh thì nút vẫn nhảy tới.
+- Mục 16e: commit `a4cbc33` (4 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.8.1.
+- Mục 16f, GATE iPhone lần 2: user báo kéo từ 0h hết bị quay lại.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+- Hai lần quay về PLAN, user duyệt cả hai: P30 (nhãn "24h", "hôm sau", "6h" đè lên nhau) và P31 (kéo từ 0h bị quay lại). P27 (chừa lề 16 điểm) không đủ để tránh vùng quay lại 50 điểm của Ionic.
+- K1–K13 không thử kéo từ 0h theo đúng đường trang chi tiết → Sửa, nên lỗi của P31 chỉ lộ ra trên iPhone.
+- 16f: user không nêu số lần kéo và không nhắc lại việc cuộn trang trên thanh ở bản 0.8.1. Việc cuộn đã đạt ở lần 1 (bản 0.8.0).
+
+**Ghi chú (không phải lệch).**
+
+- Nhật ký tăng từ 42 lên 44 dòng trong lúc user thử trên iPhone; quán `b94a4e71` đang lưu giờ 07:15–22:00 (trước là 09:00–22:00).
+- Lỗi có từ trước, chưa sửa: vuốt quay lại khi đang sửa quán thì mất hết thay đổi mà không hỏi; chỉ nút Huỷ mới hỏi.
