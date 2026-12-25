@@ -85,6 +85,7 @@ Ngày: 2026-12-25. Chế độ: **PLAN**. Chưa thực hiện cho tới khi user
 | P29 | Phiên bản | `0.7.1` → `0.8.0` |
 | P30 | Nhãn "hôm sau" (sửa trong EXECUTE, 2026-12-25) | Kiểm K6 cho thấy "24h", "hôm sau", "6h" dính sát nhau ở khổ 428 (cách 0,1 điểm) và đè lên nhau ở khổ 375: "hôm sau" rộng 45 điểm, chỗ trống giữa "24h" và "6h" chỉ có 38. Cách sửa: chữ "hôm sau" xuống hàng thứ hai, ngay dưới đoạn 24h–6h. Giữ nguyên chữ, vị trí ngang, cỡ chữ và 6 nhãn còn lại. Hàng nhãn của thanh giờ cao thêm 14 điểm; thanh giá không đổi |
 | P31 | Kéo nút từ đầu thanh bị quay lại trang trước (sửa sau GATE iPhone, 2026-12-25) | Nguyên nhân đã tái hiện trong trình duyệt: Ionic coi mọi cú kéo bắt đầu trong 50 điểm sát mép trái là "quay lại", ưu tiên 101, cao hơn thanh kéo (100). Nút ở đầu thanh nằm tại điểm 32 nên luôn bị giành; P27 không đủ. Cách sửa: chạm bắt đầu trên `RangeBar` thì không truyền ra ngoài, nên Ionic không nhận được để quay lại. Áp dụng cho cả thanh giá và thanh giờ. Vuốt từ mép trái ở chỗ khác trên trang vẫn quay lại như cũ. Phiên bản `0.8.0` → `0.8.1` |
+| P32 | Đầu không kéo phải giữ nguyên trong mọi trường hợp (sửa sau REVIEW, 2026-12-25) | REVIEW thấy 3 chỗ trái P10, P15: giờ mở 23:50, 23:55 bị kéo về 23:45; khung dưới 15 phút bị nới ra khi chỉ chạm nút; kéo nút này vượt qua nút kia thì số lẻ của nút kia bị làm tròn. Cách sửa: giới hạn của P16 (15 phút, 24 giờ, 23:45) chỉ áp cho nút **đang kéo**; hai nút đổi vai thì đầu không kéo mang theo đúng số đang có. Khi không thể vừa giữ đầu kia vừa đủ 15 phút trong ngày thì ưu tiên giữ đầu kia. Giờ đóng từ 24:00 trở đi không thể thành giờ mở, nên kéo giờ mở vượt qua nó thì dừng ở 23:45, giờ đóng giữ nguyên. Phiên bản `0.8.1` → `0.8.2` |
 
 Độ rộng một bước trên iPhone 13 Pro Max (thanh rộng khoảng 364 điểm): Sinh viên 12 điểm, Sinh viên RMIT 7, Đắt 3,6, Giàu 1,2, thanh đầy đủ 0,7, thanh giờ 3. Ở "Giàu" và thanh đầy đủ, muốn trúng từng 1.000 ₫ thì gõ số.
 
@@ -168,6 +169,11 @@ Ngày: 2026-12-25. Chế độ: **PLAN**. Chưa thực hiện cho tới khi user
 | B6 | Đang `null`–`null`, thanh trả 0–80.000 | `null`–80.000 |
 | B7 | Đang 20.000–50.000, kéo nút trái qua nút phải tới 60.000 | 50.000–60.000 |
 | B8 | Thanh 20.000–50.000: vẽ 10.000 | 20.000 |
+| B9 | (P32) Đang 25.000–80.500, thanh trả 81.000–90.000 (nút trái vượt qua nút phải) | 80.500–90.000 |
+| B10 | (P32) Đang 25.500–80.000, thanh trả 10.000–26.000 (nút phải vượt qua nút trái) | 10.000–25.500 |
+| B11 | (P32) Đang 25.000–80.500, thanh trả 81.000–81.000 (nút trái chạm nút phải) | 80.500–80.500, không bị ngược |
+| B12 | (P32) Đang 300.000–800.000 và 300.000–`null`, thanh trả 500.000–500.000 | 500.000–800.000 và 500.000–`null` |
+| B13 | (P32) Đang 25.400–80.000, thanh trả 25.000–25.000 (nút phải chạm nút trái) | 25.400–25.400, không bị ngược |
 
 **S. `priceSegments`**
 
@@ -200,6 +206,13 @@ Ngày: 2026-12-25. Chế độ: **PLAN**. Chưa thực hiện cho tới khi user
 | H10 | 08:00–22:00, kéo giờ mở vượt qua giờ đóng tới 23:00 | 22:00–23:00 |
 | H11 | Chữ giờ đóng của 18:00–02:00; 08:00–22:00; 00:00–24:00 | "02:00 hôm sau"; "22:00"; "24:00" |
 | H12 | Mọi kết quả từ H2 tới H10 đưa qua `validateWeek` | Hợp lệ |
+| H13 | (P32) 23:50–02:00, chỉ kéo giờ đóng tới 3:00 sáng hôm sau | 23:50–03:00 |
+| H14 | (P32) 23:50–02:00 và 08:00–08:10, chạm nút rồi thả tại chỗ | Giữ nguyên |
+| H15 | (P32) 08:05–22:00, kéo giờ đóng vượt qua giờ mở tới 06:00 | 06:00–08:05 |
+| H16 | (P32) 18:00–02:00, kéo giờ mở tới 3:00 sáng hôm sau; 18:00–24:00, kéo giờ mở tới 1:00 sáng hôm sau | 23:45–02:00; 23:45–24:00 |
+| H17 | (P32) 08:10–22:00, kéo giờ đóng vượt qua giờ mở tới 08:00 | 07:55–08:10 (đủ 15 phút) |
+| H18 | (P32) 00:10–22:00, kéo giờ đóng về 0h | 00:00–00:10 |
+| H19 | (P32) Mọi kết quả từ H13 tới H18 đưa qua `validateWeek` | Hợp lệ |
 
 **W. `weekSchedule`**
 
@@ -293,6 +306,12 @@ IMPLEMENTATION CHECKLIST:
 16e. Claude git add RangeBar.tsx, package.json, package-lock.json và file này; [USER] commit, push. Claude kiểm ci, deploy-web, Pages 0.8.1.
 16f. [GATE] [USER] Trên iPhone: kéo nút giờ mở từ 0h ra 10 lần, không lần nào bị quay lại; vuốt trang khi ngón tay đặt trên thanh vẫn cuộn. Vẫn bị quay lại thì nguyên nhân còn lại là cử chỉ của chính iPhone: dừng, quay về PLAN.
 17. Claude ghi mục Kết quả của file này, ghi "đã hoàn thành" vào Y1 và Y3 trong docs/DESIGN-IDEAS-2026-12.md, cập nhật ghi nhớ, git add file này; [USER] commit, push.
+18. (P32) shared/range/barEnds.ts, hàm keepUntouchedEnds, giữ nguyên tham số và kiểu trả về. Xét từng đầu theo thứ tự: (a) đầu nào bằng đúng chỗ đang vẽ thì giữ giá trị đang có, như hiện nay; (b) hai nút đổi vai, tức đầu dưới mới bằng chỗ đang vẽ của đầu trên cũ còn đầu trên mới thì khác (hoặc ngược lại), thì đầu đó lấy giá trị đang có của đầu kia; (c) còn lại lấy giá trị mới, nhưng không vượt qua giá trị đang có của đầu kia (đầu kia trống thì bỏ qua). Cập nhật chú thích. barEnds.test.ts: thêm B9–B13, test cũ giữ nguyên.
+19. (P32) features/opening-hours/hoursBar.ts, hàm endsToRange, giữ nguyên tham số và kiểu trả về. Tìm đầu không kéo bằng cách so với khung cũ: (a) đầu dưới mới bằng giờ mở cũ: giờ mở giữ nguyên, giờ đóng nằm trong 15 phút tới 24 giờ sau giờ mở; hai đầu đều như cũ thì trả lại khung cũ; (b) đầu trên mới bằng giờ đóng cũ hoặc giờ mở cũ (đổi vai): giờ đóng lấy đúng số đó, giờ mở nằm trong 24 giờ tới 15 phút trước giờ đóng, không quá 23:45, không dưới 00:00; (c) đầu dưới mới bằng giờ đóng cũ (đổi vai): giờ đóng cũ trước 24:00 thì thành giờ mở, giờ đóng mới giới hạn như (a); từ 24:00 trở đi thì giữ giờ đóng cũ, giờ mở dừng ở giới hạn như (b). Cập nhật chú thích. hoursBar.test.ts: thêm H13–H19, test cũ giữ nguyên.
+20. (P32) Đổi phiên bản web 0.8.2 (package.json dòng 3, package-lock.json dòng 3 và 9).
+21. (P32) Chạy lại mục 10.
+22. (P32) Kiểm trong trình duyệt ở form sửa, không lưu: K17 đặt giờ mở 23:50 bằng bánh xe rồi kéo giờ đóng, giờ mở vẫn 23:50; K18 đặt khung 08:00–08:10 rồi chạm đúng giữa nút và thả, giờ không đổi; K19 đặt giờ mở 08:05 rồi kéo giờ đóng vượt qua, giờ đóng thành 08:05; K20 gõ Đến 80.500 rồi kéo nút trái vượt qua, ô Từ thành 80.500; K21 kéo nút từ 0h ra, app không bị quay lại trang trước.
+23. (P32) Claude ghi thêm kết quả 18–22 và kết quả REVIEW vào mục Kết quả; git add barEnds.ts, barEnds.test.ts, hoursBar.ts, hoursBar.test.ts, package.json, package-lock.json và file này; [USER] commit, push một lần. Claude kiểm ci, deploy-web, Pages 0.8.2, báo trong chat và cập nhật ghi nhớ.
 ```
 
 ---
@@ -323,3 +342,16 @@ IMPLEMENTATION CHECKLIST:
 
 - Nhật ký tăng từ 42 lên 44 dòng trong lúc user thử trên iPhone; quán `b94a4e71` đang lưu giờ 07:15–22:00 (trước là 09:00–22:00).
 - Lỗi có từ trước, chưa sửa: vuốt quay lại khi đang sửa quán thì mất hết thay đổi mà không hỏi; chỉ nút Huỷ mới hỏi.
+
+**REVIEW (2026-12-25): `IMPLEMENTATION DEVIATES FROM PLAN`, 8 chỗ lệch nhỏ.**
+
+- Lệch 1–3 trái P10, P15: giờ mở 23:50, 23:55 bị đổi thành 23:45; khung dưới 15 phút bị nới ra khi chỉ chạm nút; kéo nút này vượt qua nút kia thì số lẻ bị làm tròn. User chọn sửa, thành P32. Không quán nào đang lưu rơi vào các trường hợp này.
+- Lệch 4–8 để nguyên, không ảnh hưởng người dùng:
+  - 16f: user chưa nói đủ số lần kéo và việc cuộn trang ở bản 0.8.1.
+  - Thêm hàm `getPriceBounds`, `getMarkClassName`; thêm 2 test ngoài bảng.
+  - Chọn "Khác giờ" khi giờ chung đang trống thì điền 08:00–22:00.
+
+**Kết quả P32 (mục 18–22, 2026-12-25, web 0.8.2).**
+
+- Mục 21: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn), vitest (42 file, 385 test, thêm 22 test), build, check:size đều đạt.
+- Mục 22: K17–K21 đạt trong trình duyệt ở khổ 428 × 926, không có lỗi JavaScript, không lưu dữ liệu. Giờ trên bánh xe được đặt bằng lệnh rồi bấm "Xong", không xoay bằng tay.

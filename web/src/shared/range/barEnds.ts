@@ -41,6 +41,10 @@ export function toBarValue(ends: BarEnds<number | null>, bounds: BarBounds): Bar
  * Khoảng mới sau khi người dùng kéo. Thanh luôn trả về cả hai đầu, nên đầu nào còn đúng chỗ đang vẽ
  * là đầu không được kéo: giữ nguyên giá trị thật của nó (số lẻ, số ngoài thanh, hoặc trống).
  *
+ * Kéo nút này vượt qua nút kia thì hai nút đổi vai: đầu không kéo sang phía bên kia và vẫn mang theo
+ * giá trị thật. Kéo tới chạm nhau thì đầu đang kéo không vượt qua giá trị thật của đầu kia, để khoảng
+ * không bị ngược do làm tròn (P32).
+ *
  * @param current - Khoảng thật trước khi kéo.
  * @param next - Giá trị thanh trả về.
  * @param bounds - Giới hạn của thanh lúc kéo.
@@ -51,8 +55,22 @@ export function keepUntouchedEnds<T extends number | null>(
   bounds: BarBounds,
 ): BarEnds<T | number> {
   const drawn = toBarValue(current, bounds);
-  return {
-    lower: next.lower === drawn.lower ? current.lower : next.lower,
-    upper: next.upper === drawn.upper ? current.upper : next.upper,
-  };
+  const isLowerKept = next.lower === drawn.lower;
+  const isUpperKept = next.upper === drawn.upper;
+
+  let lower: T | number = Math.min(next.lower, current.upper ?? Infinity);
+  if (isLowerKept) {
+    lower = current.lower;
+  } else if (!isUpperKept && next.lower === drawn.upper) {
+    lower = current.upper;
+  }
+
+  let upper: T | number = Math.max(next.upper, current.lower ?? -Infinity);
+  if (isUpperKept) {
+    upper = current.upper;
+  } else if (!isLowerKept && next.upper === drawn.lower) {
+    upper = current.lower;
+  }
+
+  return { lower, upper };
 }

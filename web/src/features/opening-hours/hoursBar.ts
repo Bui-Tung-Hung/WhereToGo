@@ -44,20 +44,48 @@ export function rangeToEnds(range: TimeRange): BarEnds {
   return { lower: start, upper: end };
 }
 
+/** Giờ đóng vừa kéo, giới hạn quanh giờ mở: sau giờ mở từ 15 phút tới 24 giờ. */
+function limitClose(close: number, open: number): number {
+  return clamp(close, open + MIN_RANGE_MINUTES, open + MINUTES_PER_DAY);
+}
+
 /**
- * Khung giờ mới sau khi kéo. Nút vừa kéo dừng ở giới hạn: khung dài từ 15 phút tới 24 giờ, giờ mở
- * trễ nhất 23:45 (P16). Dài hơn 24 giờ thì định dạng `open`/`close` không ghi được.
+ * Giờ mở vừa kéo, giới hạn quanh giờ đóng: trước giờ đóng từ 15 phút tới 24 giờ, trễ nhất 23:45.
+ * Giờ đóng quá sát 0h thì dừng ở 00:00, khung ngắn hơn 15 phút.
+ */
+function limitOpen(open: number, close: number): number {
+  const earliest = Math.max(close - MINUTES_PER_DAY, 0);
+  const latest = Math.max(Math.min(close - MIN_RANGE_MINUTES, MAX_OPEN_MINUTES), 0);
+  return clamp(open, earliest, latest);
+}
+
+/**
+ * Khung giờ mới sau khi kéo. Giới hạn chỉ áp cho nút vừa kéo, giờ ở nút kia giữ nguyên (P16, P32):
+ * khung dài từ 15 phút tới 24 giờ, giờ mở trễ nhất 23:45. Dài hơn 24 giờ thì định dạng
+ * `open`/`close` không ghi được.
  *
  * @param current - Khung trước khi kéo, để biết nút nào vừa được kéo.
- * @param next - Hai đầu mới (phút); đầu không kéo bằng đúng giá trị cũ.
+ * @param next - Hai đầu mới (phút); đầu không kéo bằng đúng giá trị cũ, kể cả khi hai nút đổi vai.
  */
 export function endsToRange(current: TimeRange, next: BarEnds): TimeRange {
-  let open = Math.min(next.lower, MAX_OPEN_MINUTES);
+  const { lower: oldOpen, upper: oldClose } = rangeToEnds(current);
+  let open = next.lower;
   let close = next.upper;
-  if (close !== rangeToEnds(current).upper) {
-    close = clamp(close, open + MIN_RANGE_MINUTES, open + MINUTES_PER_DAY);
+  if (open === oldOpen) {
+    if (close === oldClose) {
+      return current;
+    }
+    close = limitClose(close, open);
+  } else if (close === oldClose || close === oldOpen) {
+    open = limitOpen(open, close);
+  } else if (oldClose < MINUTES_PER_DAY) {
+    // Giờ mở vượt qua giờ đóng: giờ đóng cũ thành giờ mở.
+    open = oldClose;
+    close = limitClose(close, open);
   } else {
-    open = clamp(open, close - MINUTES_PER_DAY, close - MIN_RANGE_MINUTES);
+    // Giờ đóng từ nửa đêm trở đi không thể thành giờ mở, nên giờ mở dừng ở giới hạn.
+    close = oldClose;
+    open = limitOpen(open, close);
   }
   return { open: minutesToTime(open), close: formatBarMinutes(close) };
 }

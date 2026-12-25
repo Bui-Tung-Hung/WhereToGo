@@ -58,4 +58,49 @@ describe('keepUntouchedEnds', () => {
     );
     expect(next).toEqual({ lower: 50_000, upper: 60_000 });
   });
+
+  it('B9. nút trái vượt qua nút phải: số lẻ ở nút phải giữ nguyên', () => {
+    const next = keepUntouchedEnds(
+      { lower: 25_000, upper: 80_500 },
+      { lower: 81_000, upper: 90_000 },
+      FULL,
+    );
+    expect(next).toEqual({ lower: 80_500, upper: 90_000 });
+  });
+
+  it('B10. nút phải vượt qua nút trái: số lẻ ở nút trái giữ nguyên', () => {
+    const next = keepUntouchedEnds(
+      { lower: 25_500, upper: 80_000 },
+      { lower: 10_000, upper: 26_000 },
+      FULL,
+    );
+    expect(next).toEqual({ lower: 10_000, upper: 25_500 });
+  });
+
+  it('B11. nút trái chạm nút phải lẻ nấc: khoảng không bị ngược', () => {
+    const next = keepUntouchedEnds(
+      { lower: 25_000, upper: 80_500 },
+      { lower: 81_000, upper: 81_000 },
+      FULL,
+    );
+    expect(next).toEqual({ lower: 80_500, upper: 80_500 });
+  });
+
+  it.each([800_000, null])('B12. nút trái chạm nút phải ở mép, đầu phải là %s', (upper) => {
+    const next = keepUntouchedEnds(
+      { lower: 300_000, upper },
+      { lower: 500_000, upper: 500_000 },
+      FULL,
+    );
+    expect(next).toEqual({ lower: 500_000, upper });
+  });
+
+  it('B13. nút phải chạm nút trái lẻ nấc: khoảng không bị ngược', () => {
+    const next = keepUntouchedEnds(
+      { lower: 25_400, upper: 80_000 },
+      { lower: 25_000, upper: 25_000 },
+      FULL,
+    );
+    expect(next).toEqual({ lower: 25_400, upper: 25_400 });
+  });
 });

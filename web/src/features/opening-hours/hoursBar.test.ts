@@ -47,12 +47,33 @@ const DRAG_CASES: [string, string, Partial<BarEnds>, string][] = [
   ['H10. hai nút đổi vai', '08:00–22:00', { lower: 1320, upper: 1380 }, '22:00–23:00'],
 ];
 
+/** Như trên, cho các khung mà nút không kéo dễ bị đổi theo (P32). */
+const KEEP_CASES: [string, string, Partial<BarEnds>, string][] = [
+  ['H13. giờ mở trễ hơn 23:45 giữ nguyên', '23:50–02:00', { upper: 1620 }, '23:50–03:00'],
+  ['H14. chạm nút, giờ mở trễ hơn 23:45', '23:50–02:00', {}, '23:50–02:00'],
+  ['H14. chạm nút, khung dưới 15 phút', '08:00–08:10', {}, '08:00–08:10'],
+  ['H15. giờ đóng vượt giờ mở lẻ bước', '08:05–22:00', { lower: 360, upper: 480 }, '06:00–08:05'],
+  ['H16. giờ mở vượt 02:00', '18:00–02:00', { lower: 1560, upper: 1620 }, '23:45–02:00'],
+  ['H16. giờ mở vượt 24:00', '18:00–24:00', { lower: 1440, upper: 1500 }, '23:45–24:00'],
+  ['H17. đổi vai vẫn đủ 15 phút', '08:10–22:00', { lower: 480, upper: 495 }, '07:55–08:10'],
+  ['H18. giờ mở dừng ở 0h', '00:10–22:00', { lower: 0, upper: 15 }, '00:00–00:10'],
+];
+
 describe('endsToRange', () => {
   it.each(DRAG_CASES)('%s: %s', (_name, before, moved, after) => {
     expect(drag(parseRange(before), moved)).toEqual(parseRange(after));
   });
 
   it.each(DRAG_CASES)('H12. %s: kết quả hợp lệ để lưu', (_name, before, moved) => {
+    const week = { ...createDefaultWeek(), mon: [drag(parseRange(before), moved)] };
+    expect(validateWeek(week)).toBe(true);
+  });
+
+  it.each(KEEP_CASES)('%s: %s', (_name, before, moved, after) => {
+    expect(drag(parseRange(before), moved)).toEqual(parseRange(after));
+  });
+
+  it.each(KEEP_CASES)('H19. %s: kết quả hợp lệ để lưu', (_name, before, moved) => {
     const week = { ...createDefaultWeek(), mon: [drag(parseRange(before), moved)] };
     expect(validateWeek(week)).toBe(true);
   });
