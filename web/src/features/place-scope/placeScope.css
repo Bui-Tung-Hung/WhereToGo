@@ -1,0 +1,121 @@
+/*
+ * Khu vực đang xem (PLAN-Y2.md). Trang chủ và trang vuốt có biến màu --wtg-* riêng
+ * (theme/themes.css); các trang khác không có nên lấy màu chung của Ionic.
+ */
+
+/* Thanh khu vực, trong IonHeader */
+ion-toolbar.wtg-location-toolbar {
+  --min-height: 44px;
+  --padding-top: 0;
+  --padding-bottom: 0;
+}
+
+.wtg-location-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0 16px;
+}
+
+.wtg-location-bar__button,
+.wtg-location-bar__hint {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wtg-location-bar__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--wtg-text, var(--ion-text-color));
+}
+
+.wtg-location-bar__button ion-icon {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.wtg-location-bar__button ion-icon:last-child {
+  font-size: 14px;
+}
+
+.wtg-location-bar__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wtg-location-bar__hint {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--wtg-accent-text, var(--ion-color-tertiary));
+}
+
+/* Câu và nút "Tìm xa thêm" */
+.wtg-farther {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 16px;
+  text-align: center;
+}
+
+.wtg-farther p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--wtg-text-muted, var(--ion-color-medium));
+}
+
+/* Màu nhấn của trang vuốt quá nhạt cho chữ trên nền, nên dùng màu chữ nhấn của trang */
+.wtg-farther ion-button {
+  --color: var(--wtg-accent-text, var(--ion-color-primary));
+  --border-color: var(--wtg-accent-text, var(--ion-color-primary));
+}
+
+/* Màn giải thích vị trí */
+.wtg-location-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.wtg-location-intro > ion-icon {
+  align-self: center;
+  font-size: 56px;
+}
+
+.wtg-location-intro p {
+  margin: 0;
+}
+
+.wtg-location-intro__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.wtg-location-spinner {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+/* Dòng phụ trong bảng chọn nơi: màu mặc định của Ionic quá nhạt */
+ion-label p.wtg-scope-note {
+  color: var(--ion-color-medium);
+}

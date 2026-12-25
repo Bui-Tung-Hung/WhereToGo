@@ -28,9 +28,14 @@ import {
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { usePlaces } from '../places/placeQueries';
 import { QUERY_KEYS } from '../places/queryKeys';
+import type { PlaceWithRelations } from '../places/types';
+import { emptyScopeTitle } from '../place-scope/placeScope';
+import { usePlaceScope } from '../place-scope/usePlaceScope';
+import { useScopedPlaces } from '../place-scope/useScopedPlaces';
 import { CategoryCard } from './CategoryCard';
 import { getSessionDailyPick } from './dailyPick';
 import { DailyPickCard } from './DailyPickCard';
+import { EmptyAreaCard } from './EmptyAreaCard';
 import { HomeCardLayout } from './HomeCardLayout';
 import { HomeDock } from './HomeDock';
 import { HomeHeader } from './HomeHeader';
@@ -38,9 +43,13 @@ import { CLUSTER_PHOTO_LIMIT } from './PhotoCluster';
 import { NearbyCard } from './NearbyCard';
 import './home.css';
 
+/** Dùng khi chưa tải xong, giữ một tham chiếu để không tính lại khu vực mỗi lần vẽ. */
+const NO_PLACES: readonly PlaceWithRelations[] = [];
+
 /**
  * Trang chủ (U1–U5, mục 6.3 PLAN-UI-1.md): thẻ "Hôm nay thử quán này", một thẻ cho mỗi nhóm
- * (nhiều địa điểm nhất trước — M2), thẻ Gần tôi; thanh dưới có Tìm kiếm, ＋, Vuốt chọn quán.
+ * (nhiều địa điểm nhất trước — M2), thẻ Gần tôi; thanh dưới có Tìm kiếm, ＋, Vuốt chọn quán. Mọi thẻ
+ * chỉ tính quán trong khu vực đang xem (P18 PLAN-Y2.md).
  */
 export function HomePage(): React.JSX.Element {
   const navigate = useNavigate();
@@ -54,18 +63,27 @@ export function HomePage(): React.JSX.Element {
   const [sheetPlaceId, setSheetPlaceId] = useState<string | null>(null);
   const sheetPlace = places?.find((place) => place.id === sheetPlaceId) ?? null;
 
-  const dailyPick = useMemo(() => (places ? getSessionDailyPick(places) : null), [places]);
+  const { scope, expandTo, openPicker, refreshPosition } = usePlaceScope();
+  const { inside, nextLayer } = useScopedPlaces(places ?? NO_PLACES);
+  const isLocating = scope.kind === 'locating';
+
+  // Đang chờ vị trí thì chưa bốc: bốc trên danh sách rỗng sẽ quên mất quán đã bốc trong phiên.
+  const dailyPick = useMemo(
+    () => (isLocating ? null : getSessionDailyPick(inside)),
+    [isLocating, inside],
+  );
 
   const homeCategories = useMemo(() => {
-    const counts = countPlacesByCategory(places ?? []);
+    const counts = countPlacesByCategory(inside);
     return sortCategoriesForHome(categories, counts).map((category) => ({
       category,
       count: counts.get(category.id) ?? 0,
-      photos: recentPhotosForCategory(places ?? [], category.id, CLUSTER_PHOTO_LIMIT),
+      photos: recentPhotosForCategory(inside, category.id, CLUSTER_PHOTO_LIMIT),
     }));
-  }, [places, categories]);
+  }, [inside, categories]);
 
   async function handleRefresh(event: RefresherCustomEvent): Promise<void> {
+    refreshPosition();
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places }),
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.categories }),
@@ -117,13 +135,28 @@ export function HomePage(): React.JSX.Element {
       );
     }
 
+    if (isLocating) {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+          <IonSpinner aria-label="Đang xác định vị trí" />
+        </div>
+      );
+    }
+
     return (
       <div className="wtg-home-list">
-        {dailyPick && (
+        {dailyPick ? (
           <DailyPickCard
             place={dailyPick}
             categories={resolvePlaceCategories(dailyPick, categories)}
             onOpen={() => setSheetPlaceId(dailyPick.id)}
+          />
+        ) : (
+          <EmptyAreaCard
+            title={emptyScopeTitle(scope)}
+            nextLayer={nextLayer}
+            onExpand={expandTo}
+            onChangeArea={openPicker}
           />
         )}
         {homeCategories.length === 0 ? (

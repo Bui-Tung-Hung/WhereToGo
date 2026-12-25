@@ -5,7 +5,7 @@ export interface LatLng {
 }
 
 /** Bán kính trung bình Trái Đất (mét), dùng cho công thức Haversine. */
-const EARTH_RADIUS_METERS = 6_371_008.8;
+export const EARTH_RADIUS_METERS = 6_371_008.8;
 
 /** Đổi độ sang radian. */
 function toRadians(degrees: number): number {

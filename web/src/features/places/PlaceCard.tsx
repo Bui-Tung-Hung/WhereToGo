@@ -16,7 +16,7 @@ export interface PlaceCardProps {
   place: PlaceWithRelations;
   /** Tra tên nhãn theo id, để hiển thị tên thay vì id thô. */
   tagNameById: ReadonlyMap<string, string>;
-  /** Khoảng cách tới vị trí hiện tại (mét) — chỉ có ở tab "Gần tôi" khi đã có toạ độ. */
+  /** Khoảng cách tới tâm khu vực đang xem (mét); không truyền khi khu vực hoặc quán chưa có vị trí. */
   distanceMeters?: number;
 }
 

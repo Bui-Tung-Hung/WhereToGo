@@ -114,13 +114,13 @@ Trang chủ (kiểu Clubhouse)
 
 | # | Quyết định |
 |---|---|
-| U10 | Lọc được theo nhóm, khoảng giá, khoảng cách |
+| U10 | Lọc được theo nhóm, khoảng giá, khoảng cách. **Phần khoảng cách đã thay bằng khu vực đang xem** (P1–P9 `PLAN-Y2.md`, 2026-12-25) |
 
 **Gần tôi** (chưa có thiết kế)
 
 | # | Quyết định |
 |---|---|
-| U11 | Trang hỏi: nhóm (bắt buộc), tầm giá (không bắt buộc), bán kính km (không nhập thì lấy 3 km) |
+| U11 | Trang hỏi: nhóm (bắt buộc), tầm giá (không bắt buộc), bán kính km (không nhập thì lấy 3 km). **Ô bán kính đã thay bằng khu vực đang xem**, bắt đầu 3 km (P1–P9 `PLAN-Y2.md`, 2026-12-25) |
 | U12 | Trang bản đồ giống Google Maps, các quán khớp được đánh dấu bằng ghim |
 | U13 | Bấm ghim thì bảng thông tin trượt lên (giống ở trang vuốt thẻ): ảnh, khoảng giá, địa chỉ, nút chỉ đường. Bấm nút chỉ đường thì mở Google Maps **tại quán** (thấy ghim và thông tin quán; muốn đi thì tự bấm "Đường đi"), giống nút "Mở Google Maps" hiện nay |
 
@@ -138,7 +138,7 @@ Trang chủ (kiểu Clubhouse)
 
 | # | Quyết định |
 |---|---|
-| U19 | Chỉ lọc theo nhóm (nhóm nào cũng được), không lọc giá hay khoảng cách. **Chọn nhóm là bắt buộc** (đổi lại ngày 2026-10-16) |
+| U19 | Chỉ lọc theo nhóm (nhóm nào cũng được), không lọc giá hay khoảng cách. **Chọn nhóm là bắt buộc** (đổi lại ngày 2026-10-16). **Phần "không lọc khoảng cách" đã thay**: chỉ bốc trong khu vực đang xem (`PLAN-Y2.md`, 2026-12-25) |
 | U20 | Trả về tối đa 3 nơi cùng nhóm. Khớp ít hơn 3 thì trả về số còn lại. Không có nơi nào thì hiện dòng chữ "Chưa thêm gì vào thì đào đâu ra mà random" (user sẽ tự thiết kế) |
 | U21 | Có nút quay lại số. Mỗi lần quay bốc lại hoàn toàn ngẫu nhiên (có thể ra lại quán cũ). Không loại quán "Đã đi" |
 

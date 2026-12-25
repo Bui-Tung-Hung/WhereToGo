@@ -3,8 +3,12 @@ import { heartOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { OfflineIndicator } from '../../shared/components/OfflineIndicator';
 import { AvatarButton } from '../auth/AvatarButton';
+import { LocationBar } from '../place-scope/LocationBar';
 
-/** Header trang chủ (U2): chữ "WhereToGo" căn trái; bên phải là báo offline, nút Yêu thích, avatar. */
+/**
+ * Header trang chủ (U2): chữ "WhereToGo" căn trái; bên phải là báo offline, nút Yêu thích, avatar;
+ * dưới là thanh khu vực (P3 PLAN-Y2.md).
+ */
 export function HomeHeader(): React.JSX.Element {
   const navigate = useNavigate();
   return (
@@ -23,6 +27,7 @@ export function HomeHeader(): React.JSX.Element {
           <AvatarButton />
         </IonButtons>
       </IonToolbar>
+      <LocationBar />
     </IonHeader>
   );
 }

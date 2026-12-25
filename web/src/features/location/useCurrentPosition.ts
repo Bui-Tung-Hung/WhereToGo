@@ -1,93 +1,89 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LocationError } from '../../lib/errors';
-import {
-  getCurrentPosition,
-  isLocationPermissionGranted,
-  type CurrentPosition,
-} from './geolocation';
+import { getCurrentPosition, type CurrentPosition } from './geolocation';
 
-export interface UseCurrentPositionOptions {
-  /** Chỉ tự gọi Geolocation API khi `true`. Mặc định `true`. */
-  enabled?: boolean;
-  /**
-   * Khi `true`, lần tự gọi chỉ chạy nếu quyền vị trí ĐÃ được cấp từ trước,
-   * để không bật hộp xin quyền ở những màn hình chỉ dùng vị trí cho thông tin
-   * phụ (vd. khoảng cách ở trang chi tiết). `refresh()` vẫn gọi thẳng.
-   */
-  onlyIfPermissionGranted?: boolean;
-}
+/** Vị trí cũ hơn mức này thì lấy lại khi người dùng quay lại app (P15 PLAN-Y2.md). */
+const STALE_AFTER_MS = 5 * 60_000;
+
+/**
+ * Quá mức này mà thiết bị chưa trả lời thì chuyển sang lỗi hết giờ để app không đứng chờ (P14).
+ * Cần đếm riêng vì trình duyệt không tính giờ khi hộp hỏi quyền còn mở. Câu trả lời tới muộn vẫn
+ * được dùng.
+ */
+const MAX_WAIT_MS = 10_000;
 
 export type CurrentPositionStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export interface UseCurrentPositionResult {
+  /** Vị trí lấy được gần nhất; giữ nguyên trong lúc lấy lại và khi lần lấy lại bị lỗi. */
   position: CurrentPosition | null;
   error: LocationError | null;
   status: CurrentPositionStatus;
-  /** Gọi lại `getCurrentPosition()` thủ công, bất kể `enabled`. */
-  refresh: () => void;
+  /** Lấy lại ngay. Trả lỗi của lần lấy này, `null` khi lấy được hoặc đã có lần gọi mới hơn. */
+  refresh: () => Promise<LocationError | null>;
+  /** Lấy lại nếu chưa lấy lần nào hoặc lần gần nhất đã quá 5 phút. */
+  refreshIfStale: () => void;
 }
 
 /**
- * Hook lấy vị trí hiện tại của thiết bị, dùng cho tab "Gần tôi" (sắp theo
- * khoảng cách) và nút "Dùng vị trí hiện tại" trong form địa điểm.
+ * Vị trí của thiết bị cho cả app, loại nhanh (`coarse`). Chỉ `PlaceScopeProvider` dùng; các trang
+ * đọc qua `usePlaceScope()` để cả app chung một vị trí.
  *
- * Tự gọi `getCurrentPosition()` khi `enabled` là `true` (hoặc khi nó chuyển
- * từ `false` sang `true`); `refresh()` cho phép gọi lại thủ công, ví dụ khi
- * người dùng bấm "Thử lại" sau khi bị từ chối quyền.
+ * @param enabled - `true` thì tự lấy vị trí; `false` thì chỉ lấy khi gọi `refresh()`.
  */
-export function useCurrentPosition(
-  options: UseCurrentPositionOptions = {},
-): UseCurrentPositionResult {
-  const { enabled = true, onlyIfPermissionGranted = false } = options;
+export function useCurrentPosition(enabled: boolean): UseCurrentPositionResult {
   const [position, setPosition] = useState<CurrentPosition | null>(null);
   const [error, setError] = useState<LocationError | null>(null);
   const [status, setStatus] = useState<CurrentPositionStatus>('idle');
-  // Tăng lên mỗi khi cần gọi lại thủ công (kể cả khi `enabled` không đổi).
-  const [manualRefreshCount, setManualRefreshCount] = useState(0);
   // Đánh dấu lần gọi mới nhất để bỏ qua kết quả của lần gọi cũ hơn.
   const latestRequestId = useRef(0);
+  const lastRequestedAt = useRef<number | null>(null);
 
-  const refresh = useCallback(() => {
-    setManualRefreshCount((count) => count + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
+  const refresh = useCallback(async (): Promise<LocationError | null> => {
     const requestId = ++latestRequestId.current;
-    const isManualRefresh = manualRefreshCount > 0;
-
-    async function run(): Promise<void> {
-      if (onlyIfPermissionGranted && !isManualRefresh && !(await isLocationPermissionGranted())) {
-        return;
-      }
-      if (latestRequestId.current !== requestId) {
-        return;
-      }
-      setStatus('loading');
-      setError(null);
-      try {
-        const result = await getCurrentPosition();
-        if (latestRequestId.current !== requestId) {
-          return;
-        }
-        setPosition(result);
-        setStatus('success');
-      } catch (rejected) {
-        if (latestRequestId.current !== requestId) {
-          return;
-        }
-        setError(
-          rejected instanceof LocationError ? rejected : new LocationError('unavailable', rejected),
-        );
+    lastRequestedAt.current = Date.now();
+    setStatus('loading');
+    setError(null);
+    const watchdog = window.setTimeout(() => {
+      if (latestRequestId.current === requestId) {
+        setError(new LocationError('timeout'));
         setStatus('error');
       }
+    }, MAX_WAIT_MS);
+    try {
+      const result = await getCurrentPosition('coarse');
+      if (latestRequestId.current === requestId) {
+        setPosition(result);
+        setError(null);
+        setStatus('success');
+      }
+      return null;
+    } catch (rejected) {
+      if (latestRequestId.current !== requestId) {
+        return null;
+      }
+      const locationError =
+        rejected instanceof LocationError ? rejected : new LocationError('unavailable', rejected);
+      setError(locationError);
+      setStatus('error');
+      return locationError;
+    } finally {
+      window.clearTimeout(watchdog);
     }
+  }, []);
 
-    void run();
-    // `manualRefreshCount` chỉ dùng để buộc effect chạy lại khi gọi `refresh()`.
-  }, [enabled, manualRefreshCount, onlyIfPermissionGranted]);
+  const refreshIfStale = useCallback((): void => {
+    const requestedAt = lastRequestedAt.current;
+    if (requestedAt === null || Date.now() - requestedAt > STALE_AFTER_MS) {
+      void refresh();
+    }
+  }, [refresh]);
 
-  return { position, error, status, refresh };
+  useEffect(() => {
+    if (enabled) {
+      refreshIfStale();
+    }
+  }, [enabled, refreshIfStale]);
+
+  return { position, error, status, refresh, refreshIfStale };
 }

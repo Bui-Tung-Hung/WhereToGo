@@ -1,6 +1,7 @@
 import { IonIcon } from '@ionic/react';
 import { locationOutline, navigateOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
+import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { HomeCardLayout } from './HomeCardLayout';
 
 export interface NearbyCardProps {
@@ -8,9 +9,13 @@ export interface NearbyCardProps {
   cascadeIndex: number;
 }
 
-/** Thẻ "Gần tôi" dưới các thẻ nhóm (U4); tạm mở danh sách Gần tôi cũ (P9). */
+/**
+ * Thẻ "Gần tôi" dưới các thẻ nhóm (U4): chuyển khu vực về gần vị trí của tôi (P20 PLAN-Y2.md) rồi mở
+ * danh sách Gần tôi.
+ */
 export function NearbyCard({ cascadeIndex }: NearbyCardProps): React.JSX.Element {
   const navigate = useNavigate();
+  const { chooseNearMe } = usePlaceScope();
   return (
     <HomeCardLayout
       icon={locationOutline}
@@ -22,7 +27,10 @@ export function NearbyCard({ cascadeIndex }: NearbyCardProps): React.JSX.Element
         </div>
       }
       ariaLabel="Gần tôi"
-      onOpen={() => navigate('/nearby')}
+      onOpen={() => {
+        chooseNearMe();
+        navigate('/nearby');
+      }}
       cascadeIndex={cascadeIndex}
     />
   );

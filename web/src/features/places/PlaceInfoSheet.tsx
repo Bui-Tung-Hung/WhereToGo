@@ -37,7 +37,7 @@ export function PlaceInfoSheet({
   const { data: categories = [] } = useCategories();
   const { data: tags = [] } = useTags();
   const isOpen = place !== null;
-  const distanceText = usePlaceDistance(place, isOpen);
+  const distanceText = usePlaceDistance(place);
 
   const placeCategories = useMemo(
     () => (place ? resolvePlaceCategories(place, categories) : []),

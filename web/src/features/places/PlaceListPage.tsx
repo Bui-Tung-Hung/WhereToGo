@@ -15,7 +15,6 @@ import {
   IonSegmentButton,
   IonSelect,
   IonSelectOption,
-  IonSpinner,
   IonTitle,
   IonToolbar,
   type RefresherCustomEvent,
@@ -23,23 +22,21 @@ import {
   type SegmentCustomEvent,
   type SelectCustomEvent,
 } from '@ionic/react';
-import { addOutline, locationOutline, mapOutline, searchOutline } from 'ionicons/icons';
+import { addOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toUserMessage } from '../../lib/errors';
-import { EmptyState } from '../../shared/components/EmptyState';
 import { OfflineBanner } from '../../shared/components/OfflineBanner';
-import { haversineMeters } from '../../shared/geo/distance';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
-import { useCurrentPosition } from '../location/useCurrentPosition';
+import { LocationBar } from '../place-scope/LocationBar';
+import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { TagFilterBar } from '../tags/TagFilterBar';
 import { useTags } from '../tags/tagQueries';
-import { PlaceCard } from './PlaceCard';
-import { filterPlaces, sortPlaces, type StatusFilter } from './placeFilters';
+import { PlaceListBody } from './PlaceListBody';
+import { filterPlaces, type StatusFilter } from './placeFilters';
 import { usePlaces } from './placeQueries';
 
 export interface PlaceListPageProps {
-  /** `explore` sắp theo mới cập nhật/đánh giá; `nearby` sắp theo khoảng cách tới vị trí hiện tại. */
+  /** `explore` sắp theo mới cập nhật/đánh giá; `nearby` sắp theo khoảng cách tới tâm khu vực. */
   mode: 'explore' | 'nearby';
   /** Tiêu đề trang (ví dụ "Tìm kiếm", "Yêu thích", tên nhóm). */
   title: string;
@@ -66,7 +63,8 @@ const SEARCH_DEBOUNCE_MS = 200;
  * Danh sách địa điểm (mục 6.6 PLAN.md). Từ giao diện mới phần 1 đây là trang được mở từ trang
  * chủ (có nút quay lại), dùng tạm cho Tìm kiếm, Yêu thích, thẻ nhóm (`mode="explore"`, sắp theo
  * mới cập nhật/đánh giá) và Gần tôi (`mode="nearby"`, sắp theo khoảng cách) — mục 5 PLAN-UI-1.md.
- * Bộ lọc đặt sẵn (`presetCategoryId`, `favoritesOnly`) đọc thẳng từ props mỗi lần render.
+ * Bộ lọc đặt sẵn (`presetCategoryId`, `favoritesOnly`) đọc thẳng từ props mỗi lần render. Mọi chế
+ * độ chỉ hiện quán trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md).
  */
 export function PlaceListPage({
   mode,
@@ -87,14 +85,7 @@ export function PlaceListPage({
   const [status, setStatus] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<'recent' | 'rating'>('recent');
 
-  const {
-    position,
-    status: locationStatus,
-    error: locationError,
-    refresh: refreshLocation,
-  } = useCurrentPosition({
-    enabled: mode === 'nearby',
-  });
+  const { refreshPosition } = usePlaceScope();
 
   const tagNameById = useMemo(
     () => new Map((tagsQuery.data ?? []).map((tag) => [tag.id, tag.name])),
@@ -117,112 +108,10 @@ export function PlaceListPage({
     [places, query, selectedTagIds, status, presetCategoryId, favoritesOnly, tagNameById],
   );
 
-  const { sorted, withoutCoordsCount } = useMemo(() => {
-    if (mode === 'nearby') {
-      return position
-        ? sortPlaces(filtered, 'distance', position)
-        : { sorted: [], withoutCoordsCount: 0 };
-    }
-    return sortPlaces(filtered, sortMode);
-  }, [mode, filtered, position, sortMode]);
-
   async function handleRefresh(event: RefresherCustomEvent): Promise<void> {
+    refreshPosition();
     await Promise.all([placesQuery.refetch(), tagsQuery.refetch()]);
-    if (mode === 'nearby') {
-      refreshLocation();
-    }
     event.detail.complete();
-  }
-
-  function renderList(): React.JSX.Element {
-    if (mode === 'nearby' && locationStatus === 'loading') {
-      return (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-          <IonSpinner aria-label="Đang xác định vị trí" />
-        </div>
-      );
-    }
-
-    if (mode === 'nearby' && locationStatus === 'error') {
-      // Chỉ hướng dẫn cấp quyền khi lỗi thật sự là bị từ chối quyền.
-      const isPermissionDenied = locationError?.code === 'denied';
-      return (
-        <EmptyState
-          icon={locationOutline}
-          title={isPermissionDenied ? 'Chưa có quyền vị trí' : 'Không lấy được vị trí'}
-          message={
-            isPermissionDenied
-              ? 'Vào Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → Trang web Safari → Khi dùng để cấp quyền vị trí.'
-              : `${toUserMessage(locationError)} Hãy thử lại ở nơi thoáng hơn.`
-          }
-          action={{ label: 'Thử lại', onClick: refreshLocation }}
-        />
-      );
-    }
-
-    if (places.length === 0) {
-      return (
-        <EmptyState
-          icon={mapOutline}
-          title="Chưa có địa điểm nào"
-          message="Bắt đầu lưu lại những nơi bạn muốn nhớ."
-          action={
-            isOnline
-              ? { label: 'Thêm địa điểm đầu tiên', onClick: () => navigate('/places/new') }
-              : undefined
-          }
-        />
-      );
-    }
-
-    if (mode === 'nearby' && sorted.length === 0 && withoutCoordsCount > 0) {
-      return (
-        <EmptyState
-          icon={locationOutline}
-          title="Chưa có địa điểm nào có vị trí"
-          message={`${withoutCoordsCount} địa điểm chưa có vị trí. Mở địa điểm → Sửa → bấm "Dùng vị trí hiện tại" khi đang ở đó, hoặc dán link chia sẻ từ màn hình Chỉ đường của Google Maps.`}
-        />
-      );
-    }
-
-    if (sorted.length === 0) {
-      const hasNoExtraFilter = query === '' && selectedTagIds.length === 0 && status === 'all';
-      if (hasNoExtraFilter && emptyTitle) {
-        return <EmptyState icon={searchOutline} title={emptyTitle} message={emptyMessage ?? ''} />;
-      }
-      return (
-        <EmptyState
-          icon={searchOutline}
-          title="Không tìm thấy địa điểm"
-          message="Thử đổi từ khoá tìm kiếm hoặc bộ lọc."
-        />
-      );
-    }
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {mode === 'nearby' && withoutCoordsCount > 0 && (
-          <p className="wtg-caption" style={{ color: 'var(--ion-color-medium)' }}>
-            {withoutCoordsCount} địa điểm chưa có vị trí
-          </p>
-        )}
-        {sorted.map((place) => (
-          <PlaceCard
-            key={place.id}
-            place={place}
-            tagNameById={tagNameById}
-            distanceMeters={
-              mode === 'nearby' && position && place.latitude !== null && place.longitude !== null
-                ? haversineMeters(position, {
-                    latitude: place.latitude,
-                    longitude: place.longitude,
-                  })
-                : undefined
-            }
-          />
-        ))}
-      </div>
-    );
   }
 
   return (
@@ -234,6 +123,7 @@ export function PlaceListPage({
           </IonButtons>
           <IonTitle>{title}</IonTitle>
         </IonToolbar>
+        <LocationBar />
       </IonHeader>
       <IonContent>
         <IonHeader collapse="condense">
@@ -288,7 +178,19 @@ export function PlaceListPage({
             </div>
           )}
 
-          <div style={{ marginTop: 16 }}>{renderList()}</div>
+          <div style={{ marginTop: 16 }}>
+            <PlaceListBody
+              mode={mode}
+              sortMode={sortMode}
+              filtered={filtered}
+              isSearching={query.trim() !== ''}
+              hasExtraFilter={query !== '' || selectedTagIds.length > 0 || status !== 'all'}
+              hasAnyPlace={places.length > 0}
+              tagNameById={tagNameById}
+              emptyTitle={emptyTitle}
+              emptyMessage={emptyMessage}
+            />
+          </div>
         </div>
 
         {isOnline && (

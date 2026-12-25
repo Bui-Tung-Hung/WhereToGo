@@ -101,3 +101,20 @@ ion-modal ion-datetime {
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Danh sách quán (PlaceListBody) */
+.wtg-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wtg-place-list__heading {
+  margin: 12px 0 0;
+}
+
+.wtg-place-list__note {
+  margin: 0 0 16px;
+  text-align: center;
+  color: var(--ion-color-medium);
+}

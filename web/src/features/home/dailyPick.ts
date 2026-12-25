@@ -30,8 +30,9 @@ export function createDailyPickStore(): DailyPickStore {
 const sessionStore = createDailyPickStore();
 
 /**
- * Quán cho thẻ "Hôm nay thử quán này" (U33, M4): bốc ngẫu nhiên trong tất cả quán, giữ nguyên
- * trong cùng một phiên chạy của app; mở lại app sau khi tắt hẳn thì bốc quán khác.
+ * Quán cho thẻ "Hôm nay thử quán này" (U33, M4): bốc ngẫu nhiên trong các quán được truyền vào (trang
+ * chủ truyền quán trong khu vực đang xem — P18 PLAN-Y2.md), giữ nguyên trong cùng một phiên chạy của
+ * app chừng nào quán đó còn trong danh sách; mở lại app sau khi tắt hẳn thì bốc quán khác.
  */
 export function getSessionDailyPick(
   places: readonly PlaceWithRelations[],

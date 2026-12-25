@@ -79,7 +79,7 @@ export function PlaceDetailPage(): React.JSX.Element {
   const tagNameById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
   const place = placeQuery.data;
   // Khoảng cách chỉ là thông tin phụ: không bật hộp xin quyền vị trí ở trang này.
-  const distanceText = usePlaceDistance(place ?? null, true);
+  const distanceText = usePlaceDistance(place ?? null);
 
   function handleToggleFavorite(current: PlaceWithRelations): void {
     const favorited = current.favoritedAt === null;

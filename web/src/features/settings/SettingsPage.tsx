@@ -173,6 +173,11 @@ export function SettingsPage(): React.JSX.Element {
               <IonItem lines="none">
                 <p className="wtg-caption">Dữ liệu offline: chỉ xem</p>
               </IonItem>
+              <IonItem lines="none">
+                <p className="wtg-caption">
+                  Ranh giới tỉnh: OCHA, geoBoundaries (CC BY 3.0 IGO), đã gộp và rút gọn
+                </p>
+              </IonItem>
             </IonList>
           </div>
 

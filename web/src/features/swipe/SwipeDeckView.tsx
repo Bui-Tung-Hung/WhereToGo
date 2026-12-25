@@ -1,9 +1,14 @@
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import type { PlaceWithRelations } from '../places/types';
+import type { NextLayer } from '../place-scope/placeScope';
 import { SwipeActions } from './SwipeActions';
 import { SwipeCard, type SwipeCardRole } from './SwipeCard';
-import { SwipeEmptyState } from './SwipeEmptyState';
+import {
+  SwipeEmptyState,
+  type EmptyDeckReason,
+  type SwipeEmptyStateProps,
+} from './SwipeEmptyState';
 import { SwipeTeaser } from './SwipeTeaser';
 import { useSwipeDeckController } from './useSwipeDeckController';
 
@@ -11,13 +16,19 @@ import { useSwipeDeckController } from './useSwipeDeckController';
 const STACK_ROLES: readonly SwipeCardRole[] = ['top', 'second', 'third'];
 
 export interface SwipeDeckViewProps {
-  /** Id các quán khớp bộ lọc lúc mở bộ thẻ (nơi gọi đổi `key` để tạo bộ thẻ mới). */
+  /**
+   * Id các quán khớp bộ lọc và nằm trong khu vực lúc mở bộ thẻ (nơi gọi đổi `key` để tạo bộ thẻ
+   * mới).
+   */
   initialPlaceIds: readonly string[];
   seed: number;
   placesById: ReadonlyMap<string, PlaceWithRelations>;
-  /** User có quán nào không (phân biệt "chưa có quán" với "không khớp bộ lọc"). */
-  hasAnyPlace: boolean;
+  /** Vì sao không có thẻ nào; `null` khi có thẻ. */
+  emptyReason: EmptyDeckReason | null;
   isOnline: boolean;
+  /** Lớp gần nhất có thêm quán khớp bộ lọc (P25 PLAN-Y2.md). */
+  nextLayer: NextLayer | null;
+  onExpand: (layer: number) => void;
   /** Xáo lại bộ thẻ bằng seed mới. */
   onRestart: () => void;
   /** Mở bảng trượt lên của một quán. */
@@ -32,19 +43,30 @@ export function SwipeDeckView({
   initialPlaceIds,
   seed,
   placesById,
-  hasAnyPlace,
+  emptyReason,
   isOnline,
+  nextLayer,
+  onExpand,
   onRestart,
   onOpenInfo,
 }: SwipeDeckViewProps): React.JSX.Element {
   const controller = useSwipeDeckController({ initialPlaceIds, seed, placesById, isOnline });
   const { data: categories = [] } = useCategories();
 
-  if (!hasAnyPlace) {
-    return <SwipeEmptyState kind="no-places" isOnline={isOnline} onRestart={onRestart} />;
+  function renderEmptyState(kind: SwipeEmptyStateProps['kind']): React.JSX.Element {
+    return (
+      <SwipeEmptyState
+        kind={kind}
+        isOnline={isOnline}
+        nextLayer={nextLayer}
+        onExpand={onExpand}
+        onRestart={onRestart}
+      />
+    );
   }
-  if (initialPlaceIds.length === 0) {
-    return <SwipeEmptyState kind="no-match" isOnline={isOnline} onRestart={onRestart} />;
+
+  if (emptyReason !== null) {
+    return renderEmptyState(emptyReason);
   }
 
   const { upcoming, flying, remaining, canUndo, busy } = controller;
@@ -65,7 +87,7 @@ export function SwipeDeckView({
         Còn {remaining} địa điểm
       </p>
       {isFinished ? (
-        <SwipeEmptyState kind="finished" isOnline={isOnline} onRestart={onRestart} />
+        renderEmptyState('finished')
       ) : (
         <div className="wtg-swipe-stack">
           {stack.map(({ place, role }) => (

@@ -329,6 +329,28 @@ ion-button.wtg-daily-button {
   font-weight: 600;
 }
 
+/* Thẻ khi khu vực không có quán nào: không bấm được cả thẻ, chỉ bấm nút bên trong */
+.wtg-empty-area-card {
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.wtg-empty-area-card:active {
+  transform: none;
+}
+
+.wtg-empty-area-card .wtg-farther {
+  padding: 0;
+}
+
+.wtg-empty-area-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
 /* Thanh dưới (dock) */
 .wtg-home-dock {
   display: flex;
