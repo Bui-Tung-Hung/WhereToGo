@@ -1,0 +1,14 @@
+/* Tìm địa chỉ (PLAN-Y2.md, chặng B). */
+
+.wtg-address-search__spinner {
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+}
+
+.wtg-address-search__note {
+  margin: 0;
+  padding: 4px 16px;
+  font-size: 13px;
+  color: var(--ion-color-medium);
+}

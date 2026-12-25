@@ -147,8 +147,12 @@
         thứ ba. Không có quảng cáo, không có công cụ theo dõi hay phân tích hành vi. Dữ liệu chỉ đi
         qua các dịch vụ cần thiết để ứng dụng hoạt động: Supabase do chủ ứng dụng tự vận hành (cơ sở
         dữ liệu, đăng nhập, ảnh), Tailscale (đường kết nối HTTPS tới máy chủ đó), Vercel (máy chủ
-        API), GitHub Pages (trang web) và Google (đăng nhập). Tailscale, Vercel, GitHub Pages và
-        Google là dịch vụ nước ngoài.
+        API), GitHub Pages (trang web), Google (đăng nhập) và Photon (tìm địa chỉ). Tailscale,
+        Vercel, GitHub Pages, Google và Photon là dịch vụ nước ngoài.
+      </p>
+      <p>
+        Photon chỉ được gọi khi bạn bấm tìm địa chỉ. Nó nhận chữ bạn đã gõ trong ô tìm và địa chỉ IP
+        của bạn, <strong>không nhận vị trí hiện tại của bạn</strong>.
       </p>
       <p>Dữ liệu được sao lưu hằng ngày, giữ 14 bản gần nhất.</p>
 
@@ -196,10 +200,12 @@
           re-encoded on your device (JPEG, longest edge at most 2560 px), so embedded metadata is
           not sent; do not upload photos of other people without their consent. Data passes only
           through the services the app needs: the self-hosted Supabase (database, sign-in, photos),
-          Tailscale (HTTPS connection to that server), Vercel (API server), GitHub Pages (website)
-          and Google (sign-in); the last four are foreign services. No data is sold or shared with
-          third parties; there are no ads or trackers. Backups are made daily and the latest 14 are
-          kept. To delete your account, open an issue at
+          Tailscale (HTTPS connection to that server), Vercel (API server), GitHub Pages (website),
+          Google (sign-in) and Photon (address search); the last five are foreign services. Photon
+          is called only when you tap to search for an address; it receives the text you typed and
+          your IP address, not your current location. No data is sold or shared with third parties;
+          there are no ads or trackers. Backups are made daily and the latest 14 are kept. To delete
+          your account, open an issue at
           <a href="https://github.com/Bui-Tung-Hung/WhereToGo/issues" rel="noopener"
             >github.com/Bui-Tung-Hung/WhereToGo/issues</a
           >

@@ -6,6 +6,8 @@ import { validateWeek, type OpeningHours } from '../opening-hours/openingHours';
  * import `types.ts` → `placeSchema.ts` → `types.ts` (`types.ts` tái xuất `PlaceInput` từ đây). */
 const PLACE_STATUSES = ['interested', 'not_visited', 'visited'] as const;
 
+const latitudeSchema = z.number().min(-90).max(90).nullable();
+
 /** Giá VNĐ: số nguyên không âm, hoặc `null` khi chưa nhập (D20 PLAN.md). */
 const vndAmountSchema = z.number().int().min(0).nullable();
 
@@ -23,7 +25,7 @@ export const placeFormSchema = z
   .object({
     name: z.string().trim().min(1, 'Tên không được để trống').max(200, 'Tên tối đa 200 ký tự'),
     address: z.string().max(500, 'Địa chỉ tối đa 500 ký tự').nullable(),
-    latitude: z.number().min(-90).max(90).nullable(),
+    latitude: latitudeSchema,
     longitude: z.number().min(-180).max(180).nullable(),
     googleMapsUrl: z
       .string()
@@ -60,6 +62,17 @@ export const placeFormSchema = z
       data.priceMinVnd <= data.priceMaxVnd,
     { message: 'Giá thấp nhất phải nhỏ hơn hoặc bằng giá cao nhất', path: ['priceMinVnd'] },
   );
+
+/**
+ * Schema cho quán mới và cho quán đang có vị trí (P31, P32 PLAN-Y2.md): như `placeFormSchema`,
+ * thêm điều kiện phải có vị trí. Điều kiện nằm ở chính trường `latitude` để lỗi hiện cùng lúc với
+ * lỗi của các ô khác.
+ */
+export const placeFormSchemaWithLocation = placeFormSchema.safeExtend({
+  latitude: latitudeSchema.refine((value) => value !== null, {
+    message: 'Cần có vị trí của quán',
+  }),
+});
 
 /** Giá trị đã qua kiểm định của form địa điểm — nguồn chuẩn cho `PlaceInput` (`./types.ts`). */
 export type PlaceFormValues = z.infer<typeof placeFormSchema>;

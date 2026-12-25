@@ -21,26 +21,20 @@ import {
   type TextareaCustomEvent,
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  alertCircleOutline,
-  closeOutline,
-  locateOutline,
-  lockClosedOutline,
-  trashOutline,
-} from 'ionicons/icons';
-import { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { alertCircleOutline, lockClosedOutline, trashOutline } from 'ionicons/icons';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { PriceRangeInput, type PriceRangeValue } from '../../shared/components/PriceRangeInput';
 import { StarRatingInput } from '../../shared/components/StarRatingInput';
+import type { LatLng } from '../../shared/geo/distance';
 import { NOTE_MAX_LENGTH } from '../../shared/hooks/useNoteAlert';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
-import { getCurrentPosition } from '../location/geolocation';
 import { extractFromMapsLink } from '../maps-link/mapsLinkService';
 import type { ParsedMapsLink } from '../maps-link/parseGoogleMapsUrl';
 import { PasteMapsLinkButton } from '../maps-link/PasteMapsLinkButton';
@@ -51,12 +45,14 @@ import { getPlaceProposalActions } from '../proposals/proposalState';
 import { canEditPlace } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
 import { TagPicker } from '../tags/TagPicker';
+import { FieldError } from './FieldError';
+import { PlaceFormLocation } from './PlaceFormLocation';
 import { PlaceFormMessagePage } from './PlaceFormMessagePage';
 import { PlaceFormPhotos } from './PlaceFormPhotos';
 import { useCreatePlace, useDeletePlace, useUpdatePlace } from './placeQueries';
 import { QUERY_KEYS } from './queryKeys';
 import { getPlace } from './placeRepository';
-import { placeFormSchema, type PlaceFormValues } from './placeSchema';
+import { placeFormSchema, placeFormSchemaWithLocation, type PlaceFormValues } from './placeSchema';
 import type { PhotoUploadProgress, SavePlaceResult } from './placeService';
 import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
 import type { PlaceStatus, PlaceWithRelations } from './types';
@@ -118,18 +114,6 @@ function buildEditDefaults(place: PlaceWithRelations): PlaceFormValues {
   };
 }
 
-/** Dòng báo lỗi dưới một ô của form; không có lỗi thì không vẽ gì. */
-function FieldError({ message }: { message?: string }): React.JSX.Element | null {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-      {message}
-    </p>
-  );
-}
-
 export interface PlaceFormPageProps {
   /** `create` = `/places/new`, `edit` = `/places/:id/edit`, `propose` = `/places/:id/propose`. */
   mode: PlaceFormMode;
@@ -142,6 +126,8 @@ export interface PlaceFormPageProps {
  * - Đề xuất sửa: không có phần riêng và nút xoá, có "Ghi chú cho quản lý", nút "Gửi"; sửa thẳng
  *   được thì chuyển sang trang sửa; quán chưa duyệt, đã xoá, hoặc đã có đề xuất sửa đang chờ của
  *   mình thì thấy thông báo.
+ * - Vị trí: quán mới và quán đang có vị trí thì bắt buộc; quán cũ chưa có thì không (P31, P32
+ *   PLAN-Y2.md).
  */
 export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
@@ -171,15 +157,18 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { setInitialPhotos, newPhotoFiles, removedPhotos } = photos;
   const [proposalNote, setProposalNote] = useState('');
   const [noCoordsHint, setNoCoordsHint] = useState(false);
-  const [isLocating, setIsLocating] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number } | null>(
     null,
   );
   const [hasInitializedEdit, setHasInitializedEdit] = useState(false);
 
+  const locationRef = useRef<HTMLDivElement>(null);
+  const isLocationRequired =
+    !needsExistingPlace || (existingPlaceQuery.data?.latitude ?? null) !== null;
+
   const { control, handleSubmit, formState, getValues, setValue, watch, reset } =
     useForm<PlaceFormValues>({
-      resolver: zodResolver(placeFormSchema),
+      resolver: zodResolver(isLocationRequired ? placeFormSchemaWithLocation : placeFormSchema),
       defaultValues: buildCreateDefaults(),
     });
 
@@ -197,6 +186,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const priceMinVnd = watch('priceMinVnd');
   const priceMaxVnd = watch('priceMaxVnd');
 
+  const { isSubmitted } = formState;
   const hasUnsavedChanges = formState.isDirty || photos.hasPhotoChanges;
   const isSaving = createPlace.isPending || updatePlace.isPending || submitProposal.isPending;
   const showPersonalFields = mode !== 'propose';
@@ -222,6 +212,18 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   }
 
   /**
+   * Ghi vị trí vào form; `null` là xoá. Lỗi nằm ở `latitude` nên ghi nó sau cùng, và sau lần bấm
+   * Lưu đầu tiên thì kiểm lại ngay để câu báo lỗi hiện hoặc mất theo.
+   */
+  function setLocation(location: LatLng | null): void {
+    setValue('longitude', location?.longitude ?? null, { shouldDirty: true });
+    setValue('latitude', location?.latitude ?? null, {
+      shouldDirty: true,
+      shouldValidate: isSubmitted,
+    });
+  }
+
+  /**
    * Áp dụng D21: chỉ điền tên/địa chỉ nếu ô đang trống; luôn điền toạ độ,
    * link, mã địa điểm khi link phân tích được có các giá trị đó.
    */
@@ -234,8 +236,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     }
     const hasCoords = parsed.latitude !== undefined && parsed.longitude !== undefined;
     if (parsed.latitude !== undefined && parsed.longitude !== undefined) {
-      setValue('latitude', parsed.latitude, { shouldDirty: true });
-      setValue('longitude', parsed.longitude, { shouldDirty: true });
+      setLocation({ latitude: parsed.latitude, longitude: parsed.longitude });
     }
     setValue('googleMapsUrl', parsed.url, { shouldDirty: true });
     if (parsed.placeRef !== undefined) {
@@ -261,24 +262,11 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     }
   }
 
-  async function handleUseCurrentLocation(): Promise<void> {
-    setIsLocating(true);
-    try {
-      // D25: luôn ghi đè toạ độ đang có, không hỏi lại.
-      const position = await getCurrentPosition();
-      setValue('latitude', position.latitude, { shouldDirty: true });
-      setValue('longitude', position.longitude, { shouldDirty: true });
+  function handleLocationChange(location: LatLng | null): void {
+    setLocation(location);
+    if (location) {
       setNoCoordsHint(false);
-    } catch (error) {
-      void presentAlert({ header: 'Lỗi', message: toUserMessage(error), buttons: ['Đóng'] });
-    } finally {
-      setIsLocating(false);
     }
-  }
-
-  function handleClearLocation(): void {
-    setValue('latitude', null, { shouldDirty: true });
-    setValue('longitude', null, { shouldDirty: true });
   }
 
   /** Gọi đúng hàm lưu theo chế độ; trả id quán và các ảnh không thêm được. */
@@ -337,6 +325,13 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
       });
     } finally {
       setUploadProgress(null);
+    }
+  }
+
+  /** Thiếu vị trí thì đưa mục Vị trí vào giữa màn hình (P31 PLAN-Y2.md). */
+  function handleInvalid(errors: FieldErrors<PlaceFormValues>): void {
+    if (errors.latitude) {
+      locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -457,7 +452,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
               className="wtg-tap-target"
               strong
               disabled={!isOnline || isSaving}
-              onClick={() => void handleSubmit(onSubmit)()}
+              onClick={() => void handleSubmit(onSubmit, handleInvalid)()}
             >
               {mode === 'propose' ? 'Gửi' : 'Lưu'}
             </IonButton>
@@ -530,45 +525,16 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
             <FieldError message={formState.errors.address?.message} />
           </div>
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Vị trí</p>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <IonButton
-                className="wtg-tap-target"
-                fill="outline"
-                type="button"
-                disabled={isLocating}
-                onClick={() => void handleUseCurrentLocation()}
-              >
-                <IonIcon icon={locateOutline} slot="start" aria-hidden="true" />
-                Dùng vị trí hiện tại
-              </IonButton>
-              {latitude !== null && longitude !== null && (
-                <IonButton
-                  className="wtg-tap-target"
-                  fill="clear"
-                  color="danger"
-                  type="button"
-                  onClick={handleClearLocation}
-                >
-                  <IonIcon icon={closeOutline} slot="start" aria-hidden="true" />
-                  Xoá vị trí
-                </IonButton>
-              )}
-            </div>
-            {latitude !== null && longitude !== null && (
-              <p className="wtg-caption" style={{ marginTop: 8 }}>
-                {latitude.toFixed(5)}, {longitude.toFixed(5)}
-              </p>
-            )}
-            {noCoordsHint && latitude === null && (
-              <p className="wtg-caption" style={{ marginTop: 8, color: 'var(--ion-color-medium)' }}>
-                Link này không có toạ độ — bấm "Dùng vị trí hiện tại" khi đang ở đó, hoặc dán link
-                chia sẻ từ màn hình Chỉ đường.
-              </p>
-            )}
-            <FieldError message={formState.errors.latitude?.message} />
-          </div>
+          <PlaceFormLocation
+            ref={locationRef}
+            isRequired={isLocationRequired}
+            getAddress={() => getValues('address')}
+            latitude={latitude}
+            longitude={longitude}
+            showNoCoordsHint={noCoordsHint}
+            errorMessage={formState.errors.latitude?.message}
+            onChange={handleLocationChange}
+          />
 
           <PlaceFormPhotos
             existingPhotos={photos.existingPhotos}

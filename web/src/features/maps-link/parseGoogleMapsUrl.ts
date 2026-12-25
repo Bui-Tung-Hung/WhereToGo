@@ -65,7 +65,8 @@ function isValidLatLng(latitude: number, longitude: number): boolean {
   );
 }
 
-function parseLatLngPair(value: string): { latitude: number; longitude: number } | null {
+/** Đọc chuỗi "vĩ độ, kinh độ", ví dụ "10.77253, 106.69804"; không đúng dạng thì trả `null`. */
+export function parseLatLngPair(value: string): { latitude: number; longitude: number } | null {
   const match = value.trim().match(LAT_LNG_PATTERN);
   if (!match) {
     return null;

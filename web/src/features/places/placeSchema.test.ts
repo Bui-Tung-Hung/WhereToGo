@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeFormSchema, type PlaceFormValues } from './placeSchema';
+import { placeFormSchema, placeFormSchemaWithLocation, type PlaceFormValues } from './placeSchema';
 
 /** Một bộ giá trị form hợp lệ tối thiểu; `overrides` ghi đè từng trường. */
 function makeValues(overrides: Partial<PlaceFormValues> = {}): PlaceFormValues {
@@ -66,5 +66,33 @@ describe('placeFormSchema', () => {
 
   it('câu chuyện đúng 5000 ký tự vẫn hợp lệ', () => {
     expect(placeFormSchema.safeParse(makeValues({ story: 'a'.repeat(5000) })).success).toBe(true);
+  });
+});
+
+describe('placeFormSchemaWithLocation', () => {
+  it('báo lỗi ở latitude khi thiếu vị trí, đạt khi đủ (L1)', () => {
+    const missing = placeFormSchemaWithLocation.safeParse(makeValues());
+    expect(missing.error?.issues).toEqual([
+      expect.objectContaining({ path: ['latitude'], message: 'Cần có vị trí của quán' }),
+    ]);
+    const complete = makeValues({ latitude: 10.77253, longitude: 106.69804 });
+    expect(placeFormSchemaWithLocation.safeParse(complete).success).toBe(true);
+  });
+
+  it('thiếu cả tên lẫn vị trí thì báo cả hai lỗi một lần', () => {
+    const result = placeFormSchemaWithLocation.safeParse(makeValues({ name: '' }));
+    expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['name', 'latitude']);
+  });
+
+  it('vẫn giữ các điều kiện của schema gốc', () => {
+    const location = { latitude: 10.77253, longitude: 106.69804 };
+    const halfLocation = makeValues({ ...location, longitude: null });
+    const reversedPrice = makeValues({ ...location, priceMinVnd: 50_000, priceMaxVnd: 20_000 });
+    expect(placeFormSchemaWithLocation.safeParse(halfLocation).success).toBe(false);
+    expect(placeFormSchemaWithLocation.safeParse(reversedPrice).success).toBe(false);
+  });
+
+  it('schema gốc vẫn nhận quán cũ chưa có vị trí (L2)', () => {
+    expect(placeFormSchema.safeParse(makeValues()).success).toBe(true);
   });
 });

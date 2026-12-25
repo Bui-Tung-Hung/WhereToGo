@@ -27,11 +27,18 @@ export interface SortResult {
   withoutCoordsCount: number;
 }
 
+/** Tách từ khoá thành các từ đã chuẩn hoá; chuỗi trắng thì trả mảng rỗng. */
+export function tokenizeQuery(query: string): string[] {
+  return normalizeVi(query)
+    .split(' ')
+    .filter((token) => token.length > 0);
+}
+
 /**
  * Chuỗi để so khớp tìm kiếm của một địa điểm: tên + địa chỉ + ghi chú + câu chuyện + tên các
  * nhãn, đã chuẩn hoá.
  */
-function buildSearchableText(
+export function buildSearchableText(
   place: PlaceWithRelations,
   tagNameById: ReadonlyMap<string, string>,
 ): string {
@@ -61,9 +68,7 @@ export function filterPlaces(
   criteria: PlaceFilterCriteria,
   tagNameById: ReadonlyMap<string, string>,
 ): PlaceWithRelations[] {
-  const tokens = normalizeVi(criteria.query)
-    .split(' ')
-    .filter((token) => token.length > 0);
+  const tokens = tokenizeQuery(criteria.query);
 
   return places.filter((place) => {
     if (criteria.status !== 'all' && place.status !== criteria.status) {
