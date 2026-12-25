@@ -1,5 +1,5 @@
 import { IonRange, type RangeCustomEvent } from '@ionic/react';
-import { useReducer } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { keepUntouchedEnds, toBarValue, type BarBounds, type BarEnds } from '../range/barEnds';
 import './rangeBar.css';
 
@@ -57,6 +57,25 @@ export function RangeBar<T extends number | null>({
   // Nơi gọi có thể sửa kết quả về đúng giá trị cũ; khi đó không có gì đổi để React vẽ lại, còn nút
   // kéo thì đang nằm sai chỗ. Tự vẽ lại sau mỗi lần thả tay để đưa nút về đúng chỗ.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Ionic coi cú kéo bắt đầu gần mép trái là "quay lại trang trước" và ưu tiên nó hơn thanh kéo, nên
+  // nút ở đầu thanh không kéo được (P31). Giữ cú chạm lại trong thanh để Ionic không nhận được.
+  // Phải dùng listener gốc: `onTouchStart` của React nghe ở gốc trang, chạy sau Ionic.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
+    const keepInside = (event: Event): void => event.stopPropagation();
+    container.addEventListener('touchstart', keepInside, { passive: true });
+    container.addEventListener('mousedown', keepInside);
+    return () => {
+      container.removeEventListener('touchstart', keepInside);
+      container.removeEventListener('mousedown', keepInside);
+    };
+  }, []);
+
   const marksClassName = marks.some((mark) => mark.isBelow)
     ? 'wtg-range-bar__marks wtg-range-bar__marks--two-rows'
     : 'wtg-range-bar__marks';
@@ -71,7 +90,7 @@ export function RangeBar<T extends number | null>({
   }
 
   return (
-    <div className="wtg-range-bar">
+    <div className="wtg-range-bar" ref={containerRef}>
       <IonRange
         aria-label={label}
         dualKnobs

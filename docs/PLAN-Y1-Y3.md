@@ -84,6 +84,7 @@ Ngày: 2026-12-25. Chế độ: **PLAN**. Chưa thực hiện cho tới khi user
 | P28 | Ký tự ẩn trong link (Y3) | Từ chối U+0000–U+001F và U+007F, cộng khoảng trắng và dấu `\` như hiện nay. Khớp database; U+0000 thì database vốn không chứa được |
 | P29 | Phiên bản | `0.7.1` → `0.8.0` |
 | P30 | Nhãn "hôm sau" (sửa trong EXECUTE, 2026-12-25) | Kiểm K6 cho thấy "24h", "hôm sau", "6h" dính sát nhau ở khổ 428 (cách 0,1 điểm) và đè lên nhau ở khổ 375: "hôm sau" rộng 45 điểm, chỗ trống giữa "24h" và "6h" chỉ có 38. Cách sửa: chữ "hôm sau" xuống hàng thứ hai, ngay dưới đoạn 24h–6h. Giữ nguyên chữ, vị trí ngang, cỡ chữ và 6 nhãn còn lại. Hàng nhãn của thanh giờ cao thêm 14 điểm; thanh giá không đổi |
+| P31 | Kéo nút từ đầu thanh bị quay lại trang trước (sửa sau GATE iPhone, 2026-12-25) | Nguyên nhân đã tái hiện trong trình duyệt: Ionic coi mọi cú kéo bắt đầu trong 50 điểm sát mép trái là "quay lại", ưu tiên 101, cao hơn thanh kéo (100). Nút ở đầu thanh nằm tại điểm 32 nên luôn bị giành; P27 không đủ. Cách sửa: chạm bắt đầu trên `RangeBar` thì không truyền ra ngoài, nên Ionic không nhận được để quay lại. Áp dụng cho cả thanh giá và thanh giờ. Vuốt từ mép trái ở chỗ khác trên trang vẫn quay lại như cũ. Phiên bản `0.8.0` → `0.8.1` |
 
 Độ rộng một bước trên iPhone 13 Pro Max (thanh rộng khoảng 364 điểm): Sinh viên 12 điểm, Sinh viên RMIT 7, Đắt 3,6, Giàu 1,2, thanh đầy đủ 0,7, thanh giờ 3. Ở "Giàu" và thanh đầy đủ, muốn trúng từng 1.000 ₫ thì gõ số.
 
@@ -285,6 +286,12 @@ IMPLEMENTATION CHECKLIST:
 14. Claude git add các file của đợt này và docs/PLAN-Y1-Y3.md (không add docs/DESIGN-IDEAS-2026-12.md); [USER] commit (không git add .) và push.
 15. Claude kiểm ci, deploy-web và phiên bản 0.8.0 trên Pages; đỏ thì dừng.
 16. [GATE] [USER] Kiểm trên iPhone (mục 5, bước 6).
+16a. (P31) RangeBar.tsx: gắn ref vào div wtg-range-bar; một useEffect chạy một lần, thêm listener gốc của trình duyệt cho touchstart (passive) và mousedown, chỉ gọi stopPropagation; gỡ khi đóng. Không dùng onTouchStart của React vì React nghe ở gốc trang, chạy sau Ionic. Ghi lý do trong chú thích.
+16b. (P31) Đổi phiên bản web 0.8.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+16c. (P31) Chạy lại mục 10.
+16d. (P31) Kiểm trong trình duyệt, đi đúng đường trang chi tiết → Sửa, không lưu: K14 kéo nút giờ và nút giá từ đầu thanh ra, nút phải chạy theo, form không đóng, cử chỉ giành được là range; K15 kéo từ mép trái ở chỗ không có thanh thì vẫn quay lại; K16 chạm một điểm trên thanh thì nút vẫn nhảy tới.
+16e. Claude git add RangeBar.tsx, package.json, package-lock.json và file này; [USER] commit, push. Claude kiểm ci, deploy-web, Pages 0.8.1.
+16f. [GATE] [USER] Trên iPhone: kéo nút giờ mở từ 0h ra 10 lần, không lần nào bị quay lại; vuốt trang khi ngón tay đặt trên thanh vẫn cuộn. Vẫn bị quay lại thì nguyên nhân còn lại là cử chỉ của chính iPhone: dừng, quay về PLAN.
 17. Claude ghi mục Kết quả của file này, ghi "đã hoàn thành" vào Y1 và Y3 trong docs/DESIGN-IDEAS-2026-12.md, cập nhật ghi nhớ, git add file này; [USER] commit, push.
 ```
 
