@@ -16,7 +16,10 @@ const SUPPORTED_URLS = [
   'https://WWW.Google.com/maps',
 ];
 
-/** Cùng danh sách với phép thử T2 của database (PLAN-SELFHOST-2E.md mục 2.3). */
+/**
+ * Cùng danh sách với phép thử T2 của database (PLAN-SELFHOST-2E.md mục 2.3), thêm ba link có ký tự
+ * ẩn (Y3, mục 3.4 PLAN-Y1-Y3.md).
+ */
 const UNSUPPORTED_URLS = [
   'https://google.abc.xyz/maps',
   'https://www.google.abc.xyz/maps',
@@ -29,6 +32,9 @@ const UNSUPPORTED_URLS = [
   'https://www.google.com/maps/%2e%2e/url?q=https://example.com',
   'https://www.google.com/maps\\..\\url?q=https://example.com',
   'https://www.google.com/maps/.\n./url?q=https://example.com',
+  'https://www.google.com/maps/a\u0001b',
+  'https://www.google.com/maps/a\u001fb',
+  'https://www.google.com/maps/a\u007fb',
   'https://www.google.com/mapsfoo',
   'https://goo.gl/mapsfoo',
   'https://goo.gl/abc',

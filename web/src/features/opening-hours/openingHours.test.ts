@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_DAY_RANGE,
   createDefaultWeek,
+  DEFAULT_RANGE,
   formatRanges,
+  isAllDay,
   isOpenAt,
+  suggestNextRange,
   validateWeek,
   type OpeningHours,
   type TimeRange,
@@ -103,5 +106,35 @@ describe('formatRanges', () => {
       { open: '17:00', close: '22:00' },
     ];
     expect(formatRanges(ranges)).toBe('08:00–12:00, 17:00–22:00');
+  });
+});
+
+describe('isAllDay', () => {
+  it('đúng một khung 00:00–24:00 → true', () => {
+    expect(isAllDay([{ ...ALL_DAY_RANGE }])).toBe(true);
+  });
+
+  it('nghỉ, khung thường, hoặc nhiều khung → false', () => {
+    expect(isAllDay([])).toBe(false);
+    expect(isAllDay([{ open: '00:00', close: '22:00' }])).toBe(false);
+    expect(isAllDay([{ ...ALL_DAY_RANGE }, { open: '08:00', close: '12:00' }])).toBe(false);
+  });
+});
+
+describe('suggestNextRange', () => {
+  it('nối tiếp khung cuối, dài 1 giờ', () => {
+    const ranges: TimeRange[] = [{ open: '08:00', close: '14:00' }];
+    expect(suggestNextRange(ranges)).toEqual({ open: '14:00', close: '15:00' });
+  });
+
+  it('khung cuối đóng lúc 22:55 → vẫn trong ngày', () => {
+    const ranges: TimeRange[] = [{ open: '08:00', close: '22:55' }];
+    expect(suggestNextRange(ranges)).toEqual({ open: '22:55', close: '23:55' });
+  });
+
+  it('chưa có khung, khung cuối qua đêm hoặc đóng từ 23:00 → khung mặc định', () => {
+    expect(suggestNextRange([])).toEqual(DEFAULT_RANGE);
+    expect(suggestNextRange([{ open: '18:00', close: '02:00' }])).toEqual(DEFAULT_RANGE);
+    expect(suggestNextRange([{ open: '08:00', close: '23:00' }])).toEqual(DEFAULT_RANGE);
   });
 });

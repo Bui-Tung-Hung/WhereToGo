@@ -42,12 +42,14 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
 export const MAX_RANGES_PER_DAY = 3;
 
 /** Giờ mặc định khi tạo một khung/ngày mới. */
-const DEFAULT_RANGE: TimeRange = { open: '08:00', close: '22:00' };
+export const DEFAULT_RANGE: TimeRange = { open: '08:00', close: '22:00' };
 
-/** Khung "mở 24h", dùng bởi nút "Mở 24h" / "Mở 24h cả tuần". */
+/** Khung "mở 24h", dùng bởi nút "Mở 24h". */
 export const ALL_DAY_RANGE: TimeRange = { open: '00:00', close: '24:00' };
 
 const END_OF_DAY = '24:00';
+/** Độ dài khung giờ được gợi ý khi thêm khung (phút). */
+const NEW_RANGE_MINUTES = 60;
 /** `HH:MM` với giờ 00–23, phút 00–59 (kiểm chia hết cho 5 riêng, xem {@link isValidTimeFormat}). */
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -126,7 +128,7 @@ function isValidTimeFormat(time: string, allowEndOfDay: boolean): boolean {
  * Khoảng phút [bắt đầu, kết thúc) của một khung trong ngày; khung qua đêm
  * (`close <= open`) được kéo dài qua mốc 1440 để so sánh chồng lấn cho đúng.
  */
-function toMinuteInterval(range: TimeRange): { start: number; end: number } {
+export function toMinuteInterval(range: TimeRange): { start: number; end: number } {
   const start = timeToMinutes(range.open);
   const closeMinutes = timeToMinutes(range.close);
   const end = closeMinutes > start ? closeMinutes : closeMinutes + 24 * 60;
@@ -217,6 +219,14 @@ export function isOpenAt(hours: OpeningHours | null, date: Date): OpenStatus {
   return 'closed';
 }
 
+/** `true` khi ngày có đúng một khung `00:00–24:00`. */
+export function isAllDay(ranges: readonly TimeRange[]): boolean {
+  const [only] = ranges;
+  return (
+    ranges.length === 1 && only?.open === ALL_DAY_RANGE.open && only.close === ALL_DAY_RANGE.close
+  );
+}
+
 /**
  * Hiển thị các khung giờ của một ngày: `"08:00–22:00, 17:00–23:00"`;
  * rỗng → `"Nghỉ"`; đúng một khung `00:00–24:00` → `"Mở 24h"`.
@@ -225,21 +235,26 @@ export function formatRanges(ranges: readonly TimeRange[]): string {
   if (ranges.length === 0) {
     return 'Nghỉ';
   }
-  if (ranges.length === 1) {
-    const only = ranges[0];
-    if (only && only.open === ALL_DAY_RANGE.open && only.close === ALL_DAY_RANGE.close) {
-      return 'Mở 24h';
-    }
+  if (isAllDay(ranges)) {
+    return 'Mở 24h';
   }
   return ranges.map((range) => `${range.open}–${range.close}`).join(', ');
 }
 
-/** Sao chép các khung giờ của `day` sang mọi ngày còn lại trong tuần. */
-export function copyDayToAll(week: OpeningHours, day: Weekday): OpeningHours {
-  const source = week[day];
-  const next = {} as OpeningHours;
-  for (const weekday of WEEKDAYS) {
-    next[weekday] = source.map((range) => ({ ...range }));
+/**
+ * Khung gợi ý khi thêm khung giờ: bắt đầu ngay khi khung cuối cùng của ngày
+ * đóng cửa, dài 1 giờ, để không trùng khung sẵn có. Khung cuối qua đêm, đóng
+ * lúc 24:00 hoặc sau 23:00 → dùng khung mặc định (người dùng tự chỉnh).
+ */
+export function suggestNextRange(ranges: readonly TimeRange[]): TimeRange {
+  const last = ranges[ranges.length - 1];
+  if (!last) {
+    return { ...DEFAULT_RANGE };
   }
-  return next;
+  const start = timeToMinutes(last.close);
+  const lastEndsSameDay = start > timeToMinutes(last.open);
+  if (!lastEndsSameDay || start >= 23 * 60) {
+    return { ...DEFAULT_RANGE };
+  }
+  return { open: last.close, close: minutesToTime(Math.min(start + NEW_RANGE_MINUTES, 24 * 60)) };
 }

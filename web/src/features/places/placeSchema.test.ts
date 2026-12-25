@@ -50,6 +50,14 @@ describe('placeFormSchema', () => {
     expect(result.error?.issues[0]?.message).toBe('Link Google Maps không hợp lệ');
   });
 
+  it('từ chối link Google Maps có ký tự ẩn ở giữa', () => {
+    const result = placeFormSchema.safeParse(
+      makeValues({ googleMapsUrl: 'https://www.google.com/maps/a\u0001b' }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Link Google Maps không hợp lệ');
+  });
+
   it('câu chuyện tối đa 5000 ký tự', () => {
     const result = placeFormSchema.safeParse(makeValues({ story: 'a'.repeat(5001) }));
     expect(result.success).toBe(false);

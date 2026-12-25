@@ -24,8 +24,11 @@ const GOOGLE_MAPS_HOSTS = new Set([
   'maps.google.com.vn',
 ]);
 
-/** Ký tự link thật không có, còn trình duyệt tự bỏ hoặc đổi: khoảng trắng và dấu `\`. */
-const FORBIDDEN_URL_CHARS_PATTERN = /[\s\\]/;
+/**
+ * Ký tự link thật không có, còn trình duyệt tự bỏ hoặc đổi: khoảng trắng, dấu `\` và ký tự điều
+ * khiển (ký tự ẩn U+0000–U+001F, U+007F; Y3, P28 PLAN-Y1-Y3.md).
+ */
+const FORBIDDEN_URL_CHARS_PATTERN = /[\u0000-\u001f\u007f\s\\]/;
 
 /** `lat,lng` (khoảng trắng tuỳ ý sau dấu phẩy). */
 const LAT_LNG_PATTERN = /^(-?\d{1,3}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)$/;

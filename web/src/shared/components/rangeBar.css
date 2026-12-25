@@ -1,0 +1,58 @@
+/**
+ * Thanh kéo hai nút (RangeBar, mục 3.1 PLAN-Y1-Y3.md). Lề hai bên để nút ở đầu thanh cách xa mép
+ * màn hình, tránh bị iPhone hiểu thành vuốt quay lại (P27).
+ */
+
+.wtg-range-bar {
+  margin: 0 16px;
+}
+
+/* Màu mặc định của Ionic cho phần không chọn (#e6e6e6) ở chế độ tối gần trùng màu phần đang chọn. */
+.wtg-range-bar ion-range {
+  --bar-background: var(--ion-border-color);
+}
+
+.wtg-range-bar__marks {
+  position: relative;
+  height: 18px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--ion-color-medium);
+}
+
+/* Có nhãn nằm ở hàng thứ hai (P30). */
+.wtg-range-bar__marks--two-rows {
+  height: 32px;
+}
+
+.wtg-range-bar__marks > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.wtg-range-bar__marks > .wtg-range-bar__mark--below {
+  top: 14px;
+}
+
+/* Nhãn đầu và nhãn cuối canh theo mép thanh để không tràn ra ngoài. */
+.wtg-range-bar__marks > span:first-child {
+  transform: none;
+}
+
+.wtg-range-bar__marks > span:last-child {
+  transform: translateX(-100%);
+}
+
+/* Vạch đứng cắt ngang thanh kéo (thanh cao 42px, nằm ngay trên hàng nhãn). */
+.wtg-range-bar__mark--line::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 32px;
+  background: var(--ion-color-medium);
+  pointer-events: none;
+}
