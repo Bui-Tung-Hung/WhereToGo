@@ -8,6 +8,7 @@ import {
   chooseRange,
   DEFAULT_SCOPE_CHOICE,
   findNextLayer,
+  holdScope,
   resolveScope,
   scopeKey,
   scopeLabel,
@@ -81,6 +82,28 @@ describe('resolveScope', () => {
       name: 'Nghệ An',
       origin: null,
     });
+  });
+});
+
+describe('holdScope', () => {
+  const locating: ResolvedScope = { kind: 'locating' };
+  const everywhere: ResolvedScope = { kind: 'everywhere', origin: null };
+
+  it('S1: đang hiện cả nước mà app tìm lại vị trí thì giữ nguyên', () => {
+    expect(holdScope(everywhere, locating)).toBe(everywhere);
+  });
+
+  it('S2: đang hiện cả nước mà đã có khu vực mới thì đổi', () => {
+    const near = resolveAt(DEFAULT_SCOPE_CHOICE, VINH);
+    const province = resolveAt(NGHE_AN, null);
+    expect(holdScope(everywhere, near)).toBe(near);
+    expect(holdScope(everywhere, province)).toBe(province);
+  });
+
+  it('S3: đang hiện gần tôi, một tỉnh/thành hoặc đang chờ thì vẫn chờ', () => {
+    expect(holdScope(resolveAt(DEFAULT_SCOPE_CHOICE, VINH), locating)).toBe(locating);
+    expect(holdScope(resolveAt(NGHE_AN, null), locating)).toBe(locating);
+    expect(holdScope(locating, locating)).toBe(locating);
   });
 });
 

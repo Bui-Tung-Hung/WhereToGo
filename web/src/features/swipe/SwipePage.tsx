@@ -22,7 +22,7 @@ import { filterPlaces } from '../places/placeFilters';
 import { usePlaces } from '../places/placeQueries';
 import type { PlaceWithRelations } from '../places/types';
 import { LocationBar } from '../place-scope/LocationBar';
-import { scopeKey } from '../place-scope/placeScope';
+import { holdScope, scopeKey } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { useScopedPlaces } from '../place-scope/useScopedPlaces';
 import { TagFilterBar } from '../tags/TagFilterBar';
@@ -43,7 +43,8 @@ interface SeenPlaces {
  * Trang vuốt thẻ (U14–U17, mục 6.5 PLAN-UI-1.md): lọc theo nhóm và nhãn, vuốt phải +1 / trái −1
  * điểm hứng thú, sao = Yêu thích. Không có thanh dưới; một lần xem kéo dài tới khi về trang chủ
  * (P35). Không loại quán "Đã đi" (U15). Bộ thẻ chỉ gồm quán trong khu vực đang xem; vuốt hết rồi bấm
- * "Tìm xa thêm" thì bộ thẻ mới chỉ gồm quán mới mở thêm (P24, P25 PLAN-Y2.md).
+ * "Tìm xa thêm" thì bộ thẻ mới chỉ gồm quán mới mở thêm (P24, P25 PLAN-Y2.md). Đang xem quán cả nước
+ * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42).
  */
 export function SwipePage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
@@ -71,8 +72,13 @@ export function SwipePage(): React.JSX.Element {
     [places, tagIds, categoryId],
   );
 
-  const { scope, expandTo } = usePlaceScope();
-  const { inside, nextLayer } = useScopedPlaces(matchingPlaces);
+  const { scope: sharedScope, expandTo } = usePlaceScope();
+  const [shownScope, setShownScope] = useState(sharedScope);
+  const scope = holdScope(shownScope, sharedScope);
+  if (scope !== shownScope) {
+    setShownScope(scope);
+  }
+  const { inside, nextLayer } = useScopedPlaces(matchingPlaces, scope);
   const currentScopeKey = scopeKey(scope);
   const seenIds = seenPlaces?.scopeKey === currentScopeKey ? seenPlaces.ids : null;
   const initialPlaceIds = useMemo(

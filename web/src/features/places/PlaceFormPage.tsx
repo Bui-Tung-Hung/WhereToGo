@@ -212,14 +212,15 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   }
 
   /**
-   * Ghi vị trí vào form; `null` là xoá. Lỗi nằm ở `latitude` nên ghi nó sau cùng, và sau lần bấm
-   * Lưu đầu tiên thì kiểm lại ngay để câu báo lỗi hiện hoặc mất theo.
+   * Ghi vị trí vào form; `null` là xoá. Lỗi nằm ở `latitude` nên ghi nó sau cùng rồi kiểm lại: có vị
+   * trí mới thì luôn kiểm, để câu báo lỗi mất đi cả khi vị trí về sau lúc bấm Lưu (P43 PLAN-Y2.md);
+   * xoá vị trí thì chỉ báo lỗi khi đã bấm Lưu.
    */
   function setLocation(location: LatLng | null): void {
     setValue('longitude', location?.longitude ?? null, { shouldDirty: true });
     setValue('latitude', location?.latitude ?? null, {
       shouldDirty: true,
-      shouldValidate: isSubmitted,
+      shouldValidate: location !== null || isSubmitted,
     });
   }
 

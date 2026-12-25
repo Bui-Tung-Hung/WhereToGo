@@ -131,6 +131,17 @@ export function resolveScope(
     : { kind: 'everywhere', origin };
 }
 
+/**
+ * Khu vực nên hiện tiếp khi khu vực chung vừa đổi (P42 PLAN-Y2.md): đang hiện quán cả nước mà app tìm
+ * lại vị trí thì giữ nguyên, để thứ đang xem không bị thay bằng vòng xoay rồi dựng lại từ đầu.
+ *
+ * @param shown - Khu vực đang hiện.
+ * @param next - Khu vực chung hiện tại.
+ */
+export function holdScope(shown: ResolvedScope, next: ResolvedScope): ResolvedScope {
+  return next.kind === 'locating' && shown.kind === 'everywhere' ? shown : next;
+}
+
 /** Tâm để tính khoảng cách của khu vực, hoặc `null` khi khu vực không có tâm. */
 export function scopeOrigin(scope: ResolvedScope): LatLng | null {
   return scope.kind === 'locating' ? null : scope.origin;

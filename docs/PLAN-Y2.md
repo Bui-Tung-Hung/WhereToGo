@@ -118,6 +118,15 @@ Chặng B chỉ bắt đầu khi GATE của chặng A đạt.
 | P40 | Ghi nguồn dữ liệu | Cài đặt → phần thông tin ứng dụng: "Ranh giới tỉnh: OCHA, geoBoundaries (CC BY 3.0 IGO), đã gộp và rút gọn". Chặng B: dưới kết quả tìm địa chỉ ghi "© OpenStreetMap" |
 | P41 | Tên tỉnh/thành | Theo tên 63 tỉnh/thành trước 01/07/2025; riêng "Hồ Chí Minh" ghi "TP. Hồ Chí Minh" |
 
+### 1.6 Sửa sau REVIEW (2026-12-25, web 0.10.1)
+
+REVIEW thấy 8 chỗ lệch chưa ghi. User chọn sửa lệch 1 và 2, các chỗ còn lại để nguyên.
+
+| # | Hạng mục | Lỗi và cách sửa |
+|---|---|---|
+| P42 | Bộ thẻ vuốt không chạy lại từ đầu khi chưa có vị trí | **Lỗi:** chưa có vị trí (thanh ghi "Cả nước"), bấm "Thử lại" hoặc "Bật vị trí" ở trang vuốt thì vòng xoay thay chỗ bộ thẻ. Không lấy được vị trí thì bộ thẻ dựng lại từ thẻ đầu: quán vừa vuốt hiện lại, mất Hoàn tác. Tự lấy lại vị trí khi quay lại app cũng bị như vậy. **Sửa:** đang xem quán cả nước mà app tìm lại vị trí thì trang vuốt giữ nguyên bộ thẻ, vẫn vuốt được. Không lấy được thì vuốt tiếp chỗ cũ; lấy được thì mới đổi sang bộ thẻ gần đây (P24). Thanh khu vực vẫn ghi "Đang tìm vị trí…". Trang chủ và các trang danh sách không đổi |
+| P43 | Câu "Cần có vị trí của quán" tự mất khi vị trí về | **Lỗi:** bấm "Dùng vị trí hiện tại" (hoặc dán link rút gọn) rồi bấm Lưu khi máy chưa trả lời: toạ độ về rồi mà câu báo lỗi vẫn còn, phải bấm Lưu lần nữa. **Sửa:** cứ có vị trí mới, bằng cách nào cũng vậy, thì kiểm lại riêng mục Vị trí. Xoá vị trí thì như cũ: chỉ báo lỗi sau lần bấm Lưu đầu tiên |
+
 ---
 
 ## 2. Những gì đã kiểm (2026-12-25)
@@ -231,6 +240,15 @@ Link "Chia sẻ" từ trang địa điểm trên iPhone không có toạ độ, 
 | `web/public/privacy.html` | P39 phần chặng B |
 | `web/package.json`, `package-lock.json` | 0.10.0 |
 
+### 3.7 Sửa sau REVIEW
+
+| File | Thay đổi |
+|---|---|
+| `web/src/features/place-scope/placeScope.ts` | (P42) Thêm hàm thuần `holdScope(shown, next)`: `next` là `locating` và `shown` là `everywhere` thì trả `shown`; còn lại trả `next` |
+| `web/src/features/place-scope/useScopedPlaces.ts` | (P42) Thêm tham số thứ hai không bắt buộc: khu vực dùng để chia, không truyền thì lấy khu vực chung như hiện nay |
+| `web/src/features/swipe/SwipePage.tsx` | (P42) Nhớ khu vực đang hiện bằng `useState`, mỗi lần vẽ tính lại bằng `holdScope`, đổi thì ghi lại ngay lúc vẽ (cùng cách với `origin` trong `PlaceScopeProvider`). Mọi chỗ trong trang đang dùng khu vực chung thì đổi sang khu vực này: chia quán, khoá bộ thẻ, "Tìm xa thêm", vòng xoay |
+| `web/src/features/places/PlaceFormPage.tsx` | (P43) `setLocation`: trường `latitude` kiểm lại khi có vị trí mới, hoặc khi đã bấm Lưu. Sửa chú thích của hàm |
+
 **Không đổi ở cả hai chặng:** `supabase/`, `server/`, `jobs/`, `selfhost/`, `.github/`, `placeRepository.ts`, `placePayload.ts`, cách lưu và duyệt quán.
 
 ---
@@ -296,6 +314,14 @@ Test cũ của `dailyPick`, `placeFilters`, `swipeDeck`, `distance` phải còn 
 | N2 | | Gõ không dấu; hai từ; quá 6 kết quả; chuỗi trắng | Khớp; phải khớp cả hai; 6 và tổng số đúng; rỗng |
 | N3 | | Cùng hạng, có và không có vị trí | Gần trước, thiếu vị trí sau cùng |
 
+### 4.3 Sửa sau REVIEW
+
+| # | Hàm | Trường hợp | Mong đợi |
+|---|---|---|---|
+| S1 | `holdScope` | Đang hiện cả nước, app tìm lại vị trí | Giữ đúng khu vực đang hiện |
+| S2 | | Đang hiện cả nước, đã có vị trí; chọn một tỉnh/thành | Đổi sang khu vực mới |
+| S3 | | Đang hiện gần tôi, một tỉnh/thành, hoặc đang chờ; app chờ vị trí | Chờ (vòng xoay như hiện nay) |
+
 ---
 
 ## 5. Thứ tự triển khai và GATE
@@ -351,6 +377,20 @@ Test cũ của `dailyPick`, `placeFilters`, `swipeDeck`, `distance` phải còn 
    2. Thêm một quán có thật bằng link "Chia sẻ" của Google Maps, bấm "Tìm theo địa chỉ", chọn, lưu. Mở Google Maps so vị trí: lệch khoảng bao nhiêu.
    3. Gõ vài chữ ở Tìm kiếm, chạm một gợi ý.
 8. **Ghi kết quả.** Claude ghi mục "Kết quả", ghi "đã hoàn thành" vào Y2 trong file ý tưởng (không add file đó), cập nhật ghi nhớ; `[USER]` commit và push file này.
+
+### 5.3 Sửa sau REVIEW
+
+Kiểm trong trình duyệt ở khổ 428 × 926, vị trí giả bằng script. **Không ghi dữ liệu:** mọi yêu cầu ghi bị chặn trong trang; riêng yêu cầu ghi lượt vuốt và hoàn tác thì trang tự trả lời giả, không gửi tới máy chủ.
+
+| # | Kiểm | Mong đợi |
+|---|---|---|
+| K22 | Trang vuốt, chưa có vị trí: vuốt 3 thẻ, bấm "Thử lại", hết giờ | Số thẻ còn lại và thẻ trên cùng không đổi; Hoàn tác vẫn lấy lại được thẻ thứ ba |
+| K23 | Như K22 nhưng bị từ chối quyền | Bộ thẻ không đổi, có bảng chỉ cách bật lại |
+| K24 | Như K22 nhưng lấy được vị trí; mở thẳng trang vuốt khi đã có quyền; từ một tỉnh/thành bấm "Về vị trí của tôi" | Bộ thẻ mới chỉ gồm quán gần; vòng xoay trước, không hiện quán cả nước rồi đổi; vòng xoay, không còn bộ thẻ cũ |
+| K25 | Form mới để trống: bấm "Dùng vị trí hiện tại", bấm Lưu trước khi có vị trí; làm lại với link rút gọn | Vị trí về thì câu lỗi vị trí mất, lỗi các ô khác vẫn còn; xoá vị trí thì câu lỗi hiện lại |
+| K26 | Form mới, chưa bấm Lưu, lấy vị trí | Không ô nào báo lỗi |
+
+Không cần GATE trên iPhone: hai lỗi đều dựng lại và kiểm được trong trình duyệt.
 
 ---
 
@@ -409,6 +449,15 @@ CHẶNG B (web 0.10.0)
 29. Claude kiểm ci, deploy-web và phiên bản 0.10.0 trên Pages; đỏ thì dừng.
 30. [GATE B] [USER] Kiểm trên iPhone (mục 5.2, bước 7).
 31. Claude ghi mục Kết quả của file này, ghi "đã hoàn thành" vào Y2 trong docs/DESIGN-IDEAS-2026-12.md, cập nhật ghi nhớ, git add file này; [USER] commit, push.
+
+SỬA SAU REVIEW (web 0.10.1)
+32. (P42) placeScope.ts: thêm holdScope, có chú thích; placeScope.test.ts: thêm S1–S3. useScopedPlaces.ts: thêm tham số khu vực không bắt buộc. SwipePage.tsx: dùng khu vực đã giữ ở mọi chỗ (mục 3.7), cập nhật chú thích.
+33. (P43) PlaceFormPage.tsx, hàm setLocation: shouldValidate của latitude = có vị trí mới, hoặc đã bấm Lưu; cập nhật chú thích.
+34. Đổi phiên bản web 0.10.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+35. Chạy lại mục 14.
+36. Kiểm trong trình duyệt K22–K26 (mục 5.3) và chạy lại K18; không ghi dữ liệu.
+37. Claude ghi kết quả REVIEW và kết quả 32–36 vào mục Kết quả; git add placeScope.ts, placeScope.test.ts, useScopedPlaces.ts, SwipePage.tsx, PlaceFormPage.tsx, package.json, package-lock.json và file này; [USER] commit, push một lần.
+38. Claude kiểm ci, deploy-web, Pages 0.10.1, báo trong chat và cập nhật ghi nhớ. Đợt Y2 đóng.
 ```
 
 ---
@@ -432,6 +481,12 @@ Chặng B (web 0.10.0):
 - Mục 28–29: commit `fc3ec85` (26 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.10.0.
 - Mục 30, GATE B trên iPhone: user báo đạt.
 
+Sửa sau REVIEW (web 0.10.1):
+
+- Mục 32–34: sửa xong bộ thẻ vuốt (P42) và câu báo lỗi vị trí (P43).
+- Mục 35: các bước như mục 14 đều đạt, vitest 482 test (thêm S1–S3).
+- Mục 36: K22–K26 và K18 đạt trong trình duyệt, với vị trí giả; sáu yêu cầu ghi lượt vuốt và hoàn tác được trả lời giả trong trang, không yêu cầu ghi nào tới máy chủ. K22 thử thêm hai trường hợp: vuốt trong lúc app đang tìm vị trí, và app tự lấy lại sau 5 phút. K25 phần link rút gọn dùng câu trả lời giả của máy chủ đọc link.
+
 **Chưa đo được.**
 
 - GATE B bước 2: user không xem được vị trí tìm theo địa chỉ lệch bao nhiêu mét so với Google Maps. Câu "Có thể lệch vài trăm mét" của P35 vẫn là ước lượng.
@@ -448,3 +503,14 @@ Chặng B (web 0.10.0):
 - Hàm và thuộc tính ngoài bảng: `queryLocationPermission`, `LOCATION_PERMISSION_STEPS`, `chooseCenter`, `chooseRange`, `chooseNearMe`, `scopeOrigin`, `locationOf`, `emptyScopeTitle`; `SwipeDeckView` nhận `emptyReason` thay `hasAnyPlace`. Có thêm vài test ngoài bảng.
 - K11: trình duyệt trong app không cài được service worker nên kiểm làm hai phần. Khu vực và tỉnh/thành thử với mạng bị chặn trong trang; file tỉnh/thành đọc offline thử bằng Playwright, chưa đăng nhập.
 - P39: trang quyền riêng tư giữ ngày hiệu lực 25/12/2026 ở chặng B, vì hai chặng lên cùng ngày.
+
+**REVIEW (2026-12-25): `IMPLEMENTATION DEVIATES FROM PLAN`, thêm 8 chỗ lệch ngoài danh sách trên.** User chọn sửa 1 và 2, các chỗ còn lại để nguyên.
+
+1. P24, P25: chưa có vị trí mà bấm "Thử lại" hoặc "Bật vị trí" không được thì bộ thẻ vuốt chạy lại từ đầu. Đã sửa ở P42.
+2. P31: vị trí về sau lúc bấm Lưu thì câu "Cần có vị trí của quán" không tự mất. Đã sửa ở P43.
+3. P5: câu "Quán gần nhất ngoài vùng này cách…" có lúc không phải quán gần nhất (0,6% trong 200.000 cặp điểm ngẫu nhiên, lệch nhiều nhất khoảng 3,3 km).
+4. P38: chữ đứng sau dấu gạch nối bị xếp thấp hơn trong gợi ý tìm kiếm.
+5. P15: 5 phút tính từ lần lấy vị trí gần nhất, không phải từ lúc rời app.
+6. P21: "Gần tôi" không còn câu riêng cho trường hợp hết giờ chờ.
+7. Mục 3.6: tên địa chỉ có kèm tỉnh/thành.
+8. Vài câu và nút kế hoạch không nhắc: "Không tìm thấy địa chỉ nào.", "Đổi nơi xem" khi ngoài khu vực không còn quán, danh sách dự phòng khi không gợi ý nào khớp.
