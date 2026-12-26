@@ -33,6 +33,7 @@ import { StarRatingInput } from '../../shared/components/StarRatingInput';
 import type { LatLng } from '../../shared/geo/distance';
 import { NOTE_MAX_LENGTH } from '../../shared/hooks/useNoteAlert';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useReturnToPage } from '../../shared/hooks/useReturnToPage';
 import { hasSameIds } from '../../shared/lists/idLists';
 import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
@@ -110,6 +111,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
   const needsExistingPlace = mode !== 'create';
   const navigate = useNavigate();
+  const returnToPage = useReturnToPage();
   const isOnline = useOnlineStatus();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
@@ -354,7 +356,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
           duration: TOAST_DURATION_MS,
         });
       }
-      navigate(`/places/${result.placeId}`, { replace: true });
+      returnToPage(`/places/${result.placeId}`);
     } catch (error) {
       logger.error(mode === 'propose' ? 'submit_proposal_failed' : 'save_place_failed', {});
       void presentAlert({

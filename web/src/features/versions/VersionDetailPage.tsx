@@ -11,10 +11,11 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { alertCircleOutline } from 'ionicons/icons';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useReturnToPage } from '../../shared/hooks/useReturnToPage';
 import { formatDateTime } from '../../shared/time/dateTime';
 import { useCategories } from '../categories/categoryQueries';
 import { buildDiffNames, diffPlacePayloads } from '../place-diff/placeDiff';
@@ -30,12 +31,12 @@ const SUCCESS_TOAST_MS = 2000;
 /**
  * Một phiên bản của quán (P9 PLAN-SELFHOST-2C.md), chỉ manager/admin: so nội dung hiện tại với
  * bản này ("Khôi phục bản này sẽ đổi:"), và nút "Khôi phục bản này" khi online, quán chưa xoá và
- * hai bên có khác biệt. Phiên bản không thuộc quán trong địa chỉ thì báo không tìm thấy (P16
- * PLAN-SELFHOST-2D.md).
+ * hai bên có khác biệt. Khôi phục xong thì về trang lịch sử (P37 PLAN-Y8.md). Phiên bản không
+ * thuộc quán trong địa chỉ thì báo không tìm thấy (P16 PLAN-SELFHOST-2D.md).
  */
 export function VersionDetailPage(): React.JSX.Element {
   const { id = '', versionId = '' } = useParams<{ id: string; versionId: string }>();
-  const navigate = useNavigate();
+  const returnToPage = useReturnToPage();
   const isOnline = useOnlineStatus();
   const versionQuery = usePlaceVersion(versionId);
   const placeQuery = usePlace(id);
@@ -76,7 +77,7 @@ export function VersionDetailPage(): React.JSX.Element {
                     message: `Đã khôi phục bản ${versionNo}.`,
                     duration: SUCCESS_TOAST_MS,
                   });
-                  navigate(`/places/${id}`, { replace: true });
+                  returnToPage(`/places/${id}/history`);
                 },
                 onError: (error) =>
                   void presentAlert({

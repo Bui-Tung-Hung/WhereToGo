@@ -108,6 +108,20 @@ Tách như vậy để giữa hai chặng user điền Mục đích cho các qu�
 | P34 | Thứ tự | Database trước, web sau. Web 0.12.1 vẫn chạy sau migration, chỉ là tạm hiện 32 nhãn trong một hàng |
 | P35 | Đường dẫn | Trang quản lý giữ `#/settings/tags` |
 
+### 1.5 Sửa sau GATE A (web 0.13.1)
+
+GATE A đạt 2026-12-26. User báo: sửa quán, bấm Lưu, rồi phải quay về hai lần mới ra khỏi trang quán. Lỗi có từ trước đợt này, không do chặng A. Đã dựng lại trong trình duyệt và trong test: Lưu xong, app đặt thêm một trang quán thứ hai lên trên trang quán đang có sẵn.
+
+| # | Việc | Mặc định |
+|---|---|---|
+| P36 | Lưu form quán (thêm, sửa, đề xuất sửa) | Nếu trang ngay trước form chính là trang quán đó thì **lùi về trang đó**, giữ chỗ đang cuộn, nội dung mới. Nếu không phải (thêm quán mới, vào form từ chỗ khác) thì trang quán thay chỗ form, như hiện nay. Cả hai trường hợp, quay về một lần là tới trang trước |
+| P37 | Khôi phục bản cũ | Cùng loại lỗi: xong rồi phải quay về ba lần (Lịch sử → trang quán cũ → danh sách). Sửa: xong thì lùi về **Lịch sử phiên bản**, nơi thấy bản vừa khôi phục nằm trên cùng với nhãn "Hiện tại"; quay về một lần là trang quán, lần nữa là danh sách. **Đổi so với P9 của `PLAN-SELFHOST-2C.md`** (khi đó ghi về trang quán) |
+| P38 | Rời form khi app còn đang lưu | **Tìm ra khi soát P36, đã dựng lại:** Lưu quán một lần, sửa tiếp, Lưu, rồi vuốt khỏi form lúc đang lưu. Lưu xong, P36 lùi thêm một trang mà người dùng không bấm; lần vuốt sau bỏ qua danh sách, về thẳng trang chủ. 0.13.0 không bị vậy. **Sửa:** đã rời form thì lưu xong **không tự chuyển trang nữa**, ở nguyên chỗ đang xem; dữ liệu vẫn được lưu và tự hiện nội dung mới. Áp dụng cho cả form thêm quán: hiện nay về danh sách rồi mà lưu xong thì bị kéo sang trang quán mới |
+
+Không đổi:
+- Xoá quán vẫn về trang chủ. Quay về từ đó vẫn đi ngược qua trang quán vừa xoá.
+- App bị tải lại đúng lúc đang mở form sửa: Ionic không còn nhớ trang trước, nên Lưu xong vẫn dư một lần quay về. Hiếm gặp.
+
 ---
 
 ## 2. Database (chặng A)
@@ -301,6 +315,15 @@ Kịch bản nằm trong scratchpad. Mỗi phép thử nằm trong một giao d�
 | `map/PlacePin.tsx`, `map.css` | Ghim mờ; tên cho trình đọc màn hình là "Tên quán (chưa rõ)". Xếp lớp bằng `z-index` trong khung bản đồ (đã tách lớp sẵn bằng `isolation`): ghim mờ 0, ghim thường và các dấu khác 1, ghim đang chọn 2. Không dựa vào thứ tự trong danh sách, vì ghim chỉ được gắn vào bản đồ một lần |
 | `tags/TagFilterBar.tsx` | Xoá |
 
+### 3.6 Sửa sau GATE A (P36, P37, P38)
+
+| File | Việc |
+|---|---|
+| `web/src/shared/hooks/useReturnToPage.ts` (mới) | `useReturnToPage(): (path: string) => void`. Lấy `push` của `useIonRouter()`, gọi `push(path, 'none', 'replace')`. Chú thích nêu lý do: Ionic so đường dẫn với trang ngay trước, trùng thì lùi về, không trùng thì thay trang; `navigate(path, { replace: true })` của react-router không so nên để lại hai trang giống nhau. Hướng `'none'` là hướng Ionic đang dùng khi thay trang, nên trường hợp thêm quán mới không đổi hiệu ứng |
+| `web/src/features/places/PlaceFormPage.tsx` | Trong `onSubmit`, thay `navigate(..., { replace: true })` bằng hàm trên với `/places/<id>`. Các chỗ `navigate` khác giữ nguyên |
+| `web/src/features/versions/VersionDetailPage.tsx` | Khôi phục xong gọi hàm trên với `/places/<id>/history`; bỏ `useNavigate` nếu không còn chỗ dùng |
+| `web/src/shared/hooks/useReturnToPage.ts` (P38) | Nhớ đường dẫn của trang lúc trang vừa mở (`useState`), so với đường dẫn hiện tại trong `useEffect`, ghi vào một `useRef`: `true` khi trùng, `false` khi khác hoặc khi trang bị gỡ. Hàm trả về chỉ gọi `push` khi ref là `true`. Dùng `useRef` vì hàm được gọi sau khi lưu xong, lúc đó trang có thể đã bị gỡ và giá trị trong lần vẽ cũ đã cũ. Đường dẫn lấy từ `useLocation()` của react-router, **không** lấy từ `useIonRouter().routeInfo`: lúc trang vừa mở, `routeInfo` có thể còn là của trang trước (đã thử, sai). Cập nhật chú thích |
+
 ---
 
 ## 4. Test hàm thuần
@@ -320,6 +343,20 @@ Kịch bản nằm trong scratchpad. Mỗi phép thử nằm trong một giao d�
 | F9 | `placeDiff.test.ts` | Đổi ở hai tầng ra hai dòng; chỉ khác nhau ở lựa chọn đã xoá thì không có thay đổi. Sửa ca cũ đang mong dòng "Nhãn" |
 | F10 | `useScrollToFirstError.test.tsx` | Hai lỗi thì cuộn tới lỗi trên cùng; bấm Lưu lần nữa cuộn lại; lỗi đổi mà không bấm Lưu thì không cuộn; không lỗi thì không cuộn |
 | F11 | `idLists.test.ts` | `toggleId`: thêm, bỏ, không sửa mảng cũ. `hasSameIds`: khác thứ tự → giống; thiếu một → khác |
+
+### 4.1b Sửa sau GATE A
+
+Test chạy trên bộ điều hướng thật của Ionic (`IonReactMemoryRouter`), không giả lập. Đã thử: với cách cũ thì F12 và F14 sai đúng như lỗi user gặp, với cách mới thì đúng.
+
+| # | File test | Ca |
+|---|---|---|
+| F12 | `useReturnToPage.test.tsx` | Danh sách → trang quán → form sửa → về trang quán; quay về một lần → danh sách |
+| F13 | | Danh sách → form thêm → trang quán mới; quay về một lần → danh sách |
+| F14 | | Danh sách → trang quán → Lịch sử → một bản → về Lịch sử; quay về lần lượt → trang quán → danh sách |
+| F15 | | (P38) Lưu một lần, mở lại form sửa, rời form rồi mới gọi hàm → vẫn ở trang quán; quay về một lần → danh sách |
+| F16 | | (P38) Rời form thêm rồi mới gọi hàm → vẫn ở danh sách |
+
+Vì P38 so đường dẫn của trang chứa hàm, test đặt hàm trong đúng trang của nó: các `Route` của react-router nằm trong `IonReactMemoryRouter`, thay cho cách gọi một hàm chung cho mọi trang. Mong đợi của F12–F14 giữ nguyên. Đã thử F15, F16: không có P38 thì sai, có P38 thì đúng.
 
 ### 4.2 Chặng B
 
@@ -370,6 +407,23 @@ Kịch bản nằm trong scratchpad. Mỗi phép thử nằm trong một giao d�
    2. Thêm quán: bấm Lưu khi chưa điền gì, trang tự cuộn tới Tên. Chọn "Quán ăn", mở vài tầng trong "Đặc điểm". Bấm Huỷ.
    3. Điền Mục đích cho 9 quán chưa có (Claude liệt kê tên); tầng khác điền được bao nhiêu thì điền. Một quán chưa có nhóm nên phải chọn nhóm trước.
    4. Mở một quán vừa điền, xem mục "Đặc điểm".
+
+### 5.1b Sửa sau GATE A (web 0.13.1)
+
+Làm xong và lên Pages rồi mới sang chặng B. Kiểm trong trình duyệt, khổ 428 × 926, mọi lệnh ghi bị chặn và trả lời giả là thành công:
+
+| # | Kiểm | Mong đợi |
+|---|---|---|
+| K25 | Danh sách → quán → Sửa → Lưu; quay về bằng lịch sử trình duyệt (như vuốt) và bằng nút ‹ | Một lần là về danh sách; trang quán giữ chỗ cuộn, có nội dung mới |
+| K26 | Sửa, Lưu hai lần liên tiếp rồi quay về | Một lần là về danh sách |
+| K27 | Như K25 với "Đề xuất sửa"; mở quán từ trang Vuốt; thêm quán mới | Một lần là về đúng trang trước |
+| K28 | Khôi phục bản cũ; quay về | Về Lịch sử, rồi trang quán, rồi danh sách; không trang nào lặp |
+| K29 | Sửa rồi bấm Huỷ (có và không có thay đổi); Lưu bị lỗi | Như hiện nay; lỗi thì ở lại form, không mất nội dung |
+| K30 | (P38) Lưu, sửa tiếp, Lưu chậm (giả lập), vuốt khỏi form trước khi lưu xong; thử cả lúc lưu xong đúng khi trang đang trượt | Ở nguyên trang quán, không còn lớp "Đang lưu"; vuốt tiếp ra danh sách |
+| K31 | (P38) Như K30 với form thêm quán | Ở nguyên danh sách |
+| K32 | (P38) Manager vào `/propose` bị chuyển sang `/edit` rồi Lưu; tải lại app ở form sửa rồi Lưu | Vẫn về trang quán như thường |
+
+`[USER]` trên iPhone, sau khi Cài đặt ghi 0.13.1: sửa một quán, Lưu, vuốt về một lần → ra danh sách. Claude làm chặng B luôn, không chờ kết quả này; không đạt thì dừng và quay về PLAN.
 
 ### 5.2 Chặng B
 
@@ -441,6 +495,20 @@ CHẶNG A (web 0.13.0)
 17. Claude git add các file của chặng A và docs/PLAN-Y8.md (không add docs/DESIGN-IDEAS-2026-12.md); [USER] commit và push.
 18. Claude kiểm ci, deploy-web, Pages 0.13.0; đỏ thì dừng.
 19. [GATE A] [USER] Kiểm trên iPhone và điền Mục đích cho quán cũ (mục 5.1, bước 6). Không đạt thì dừng, không sang chặng B.
+
+SỬA SAU GATE A (web 0.13.1), làm trước mục 20
+34. (P36, P37) shared/hooks/useReturnToPage.ts (test F12–F14).
+35. (P36) places/PlaceFormPage.tsx; (P37) versions/VersionDetailPage.tsx (mục 3.6).
+36. Đổi phiên bản web 0.13.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+37. Chạy lại mục 13.
+38. Kiểm trong trình duyệt K25–K29; không ghi dữ liệu.
+39. Claude git add các file của phần này và docs/PLAN-Y8.md (không add docs/DESIGN-IDEAS-2026-12.md); [USER] commit và push.
+40. Claude kiểm ci, deploy-web, Pages 0.13.1; đỏ thì dừng. [USER] thử trên iPhone (mục 5.1b).
+
+BỔ SUNG P38 (vẫn là web 0.13.1), làm sau mục 38 và trước mục 39
+41. (P38) shared/hooks/useReturnToPage.ts; useReturnToPage.test.tsx viết lại cách dựng trang, thêm F15, F16 (mục 3.6, 4.1b).
+42. Chạy lại mục 13.
+43. Kiểm trong trình duyệt K30–K32, chạy lại K25, K27, K28; không ghi dữ liệu. Rồi làm mục 39, 40.
 
 CHẶNG B (web 0.14.0)
 20. features/facet-filter/facetFilter.ts (test L1–L7); shared/hooks/useNow.ts (test L11).
