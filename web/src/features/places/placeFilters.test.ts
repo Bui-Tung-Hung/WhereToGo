@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRICE_SEGMENTS } from '../../shared/money/priceSegments';
 import { filterPlaces, sortPlaces } from './placeFilters';
 import type { PlaceWithRelations } from './types';
 
@@ -42,6 +43,26 @@ function makePlace(overrides: Partial<PlaceWithRelations> = {}): PlaceWithRelati
 }
 
 describe('filterPlaces', () => {
+  it('G5. lọc theo tầm giá cùng các điều kiện khác; không truyền thì không lọc giá', () => {
+    const student = PRICE_SEGMENTS.find(({ id }) => id === 'student') ?? null;
+    const cheap = makePlace({ categoryIds: ['cat-an'], priceMinVnd: 30_000, priceMaxVnd: 45_000 });
+    const cheapElsewhere = makePlace({ priceMinVnd: 30_000, priceMaxVnd: 45_000 });
+    const pricey = makePlace({ categoryIds: ['cat-an'], priceMinVnd: 300_000 });
+    const unpriced = makePlace({ categoryIds: ['cat-an'] });
+    const places = [cheap, cheapElsewhere, pricey, unpriced];
+    const criteria = { query: '', tagIds: [], status: 'all' as const, categoryIds: ['cat-an'] };
+
+    expect(filterPlaces(places, { ...criteria, priceSegment: student }, new Map())).toEqual([
+      cheap,
+    ]);
+    expect(filterPlaces(places, { ...criteria, priceSegment: null }, new Map())).toEqual([
+      cheap,
+      pricey,
+      unpriced,
+    ]);
+    expect(filterPlaces(places, criteria, new Map())).toEqual([cheap, pricey, unpriced]);
+  });
+
   it('lọc theo nhóm kiểu HOẶC', () => {
     const an = makePlace({ categoryIds: ['cat-an'] });
     const uong = makePlace({ categoryIds: ['cat-uong'] });

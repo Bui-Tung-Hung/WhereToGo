@@ -1,4 +1,5 @@
 import { haversineMeters, type LatLng } from '../../shared/geo/distance';
+import { overlapsSegment, type PriceSegment } from '../../shared/money/priceSegments';
 import { normalizeVi } from '../../shared/text/viNormalize';
 import type { PlaceStatus, PlaceWithRelations } from './types';
 
@@ -19,6 +20,8 @@ export interface PlaceFilterCriteria {
   categoryIds?: string[];
   /** `true` thì chỉ giữ địa điểm đã Yêu thích (`favoritedAt` khác null). */
   favoritesOnly?: boolean;
+  /** Phân khúc giá đang lọc — không truyền hoặc `null` là không lọc theo giá (P12 PLAN-Y4.md). */
+  priceSegment?: PriceSegment | null;
 }
 
 export interface SortResult {
@@ -49,8 +52,8 @@ export function buildSearchableText(
 }
 
 /**
- * Lọc danh sách địa điểm theo từ khoá tìm kiếm, nhãn, trạng thái, nhóm và Yêu thích (mục 6.6
- * PLAN.md, mục 4.6 PLAN-UI-1.md):
+ * Lọc danh sách địa điểm theo từ khoá tìm kiếm, nhãn, trạng thái, nhóm, Yêu thích và tầm giá (mục
+ * 6.6 PLAN.md, mục 4.6 PLAN-UI-1.md):
  * - `query`: chuẩn hoá (bỏ dấu/hoa thường), tách token theo khoảng trắng;
  *   MỌI token phải xuất hiện trong chuỗi tìm kiếm của địa điểm (tên + địa
  *   chỉ + ghi chú + câu chuyện + tên nhãn).
@@ -60,6 +63,8 @@ export function buildSearchableText(
  * - `categoryIds`: không truyền hoặc rỗng thì bỏ qua; khi có, địa điểm phải thuộc ÍT NHẤT MỘT
  *   nhóm đã chọn.
  * - `favoritesOnly`: `true` thì chỉ giữ địa điểm đã Yêu thích.
+ * - `priceSegment`: không truyền hoặc `null` thì bỏ qua; khi có, khoảng giá của địa điểm phải có phần
+ *   chung với phân khúc.
  *
  * @param tagNameById - Tra tên nhãn theo id, dùng để so khớp `query` với tên nhãn.
  */
@@ -88,6 +93,10 @@ export function filterPlaces(
       return false;
     }
     if (criteria.favoritesOnly && place.favoritedAt === null) {
+      return false;
+    }
+    const price = { lower: place.priceMinVnd, upper: place.priceMaxVnd };
+    if (criteria.priceSegment && !overlapsSegment(price, criteria.priceSegment)) {
       return false;
     }
     if (tokens.length > 0) {

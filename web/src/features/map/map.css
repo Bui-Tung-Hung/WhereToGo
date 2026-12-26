@@ -1,0 +1,186 @@
+/*
+ * Bản đồ (PLAN-Y4.md). Màu lấy từ biến của Ionic để đổi theo sáng/tối; riêng chấm vị trí dùng màu
+ * nhấn của trang chủ, giống viền lục giác trong AreaOutline.tsx.
+ */
+
+.wtg-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ion-color-light);
+}
+
+/*
+ * CSS của thư viện nạp sau file này, nên muốn ghi đè thì bộ chọn phải cụ thể hơn của thư viện: thư
+ * viện đặt `position: relative` cho khung và font riêng cho mọi thứ bên trong.
+ */
+.wtg-map > .wtg-map__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.wtg-map .maplibregl-map {
+  font-family: inherit;
+}
+
+.wtg-map__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--ion-text-color);
+  background: var(--ion-background-color);
+}
+
+/* Nút nổi trên bản đồ */
+.wtg-map-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--ion-border-color);
+  border-radius: 22px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ion-text-color);
+  background: var(--ion-card-background);
+  cursor: pointer;
+}
+
+.wtg-map-button ion-icon {
+  font-size: 22px;
+}
+
+/* Dòng ghi nguồn nằm ở góc dưới phải, nên nút ◎ đứng phía trên nó */
+.wtg-map__recenter {
+  position: absolute;
+  right: 10px;
+  bottom: 48px;
+}
+
+/* Nút + và − của thư viện: vùng bấm 44px, theo màu của app */
+.wtg-map .maplibregl-ctrl-group:not(:empty) {
+  overflow: hidden;
+  border: 1px solid var(--ion-border-color);
+  border-radius: 12px;
+  background: var(--ion-card-background);
+  box-shadow: none;
+}
+
+.wtg-map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.wtg-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--ion-border-color);
+}
+
+/* Dòng ghi nguồn bắt buộc (P6) */
+.wtg-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  color: #0c0a09;
+  background: #ffffff;
+}
+
+/* Không có phần dưới bản đồ thì bản đồ chạm đáy màn hình, chừa vạch vuốt của iPhone */
+.wtg-map:last-child .maplibregl-ctrl-bottom-right,
+.wtg-map:last-child .maplibregl-ctrl-bottom-left {
+  bottom: var(--ion-safe-area-bottom, 0);
+}
+
+.wtg-map:last-child .wtg-map__recenter {
+  bottom: calc(48px + var(--ion-safe-area-bottom, 0px));
+}
+
+/* Ghim quán: vùng bấm 44x44, đầu nhọn chạm đúng vị trí quán */
+.wtg-map-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ion-color-primary);
+  cursor: pointer;
+}
+
+.wtg-map-pin__head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--ion-color-primary-contrast);
+  border-radius: 50%;
+  color: var(--ion-color-primary-contrast);
+  background: var(--ion-color-primary);
+}
+
+.wtg-map-pin__head ion-icon {
+  font-size: 17px;
+}
+
+.wtg-map-pin::after {
+  content: '';
+  width: 0;
+  height: 0;
+  margin-top: -2px;
+  border: 5px solid transparent;
+  border-top: 7px solid currentColor;
+  border-bottom: 0;
+}
+
+.wtg-map-pin--selected {
+  color: var(--ion-color-tertiary);
+  transform: scale(1.3);
+  transform-origin: bottom center;
+}
+
+.wtg-map-pin--selected .wtg-map-pin__head {
+  color: var(--ion-color-tertiary-contrast);
+  background: var(--ion-color-tertiary);
+}
+
+.wtg-map-pin:focus-visible,
+.wtg-map-button:focus-visible {
+  outline: 3px solid #0071e3;
+  outline-offset: 2px;
+}
+
+.wtg-map-marker--raised {
+  z-index: 1;
+}
+
+/* Chấm xanh: chỗ người dùng đứng */
+.wtg-map-me {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #0071e3;
+  outline: 1px solid rgba(12, 10, 9, 0.3);
+}
+
+/* Chấm xanh chỉ để nhìn: bấm vào nó thì cú bấm tới ghim nằm dưới */
+.maplibregl-marker:has(> .wtg-map-me) {
+  pointer-events: none;
+}
+
+/* Dấu + và − của thư viện là hình màu đen, đảo màu khi máy ở chế độ tối */
+@media (prefers-color-scheme: dark) {
+  .wtg-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
+}

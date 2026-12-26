@@ -13,7 +13,6 @@ export function CategoryPlacesPage(): React.JSX.Element {
 
   return (
     <PlaceListPage
-      mode="explore"
       title={category?.name ?? 'Nhóm'}
       presetCategoryId={id}
       emptyTitle="Nhóm này chưa có địa điểm"

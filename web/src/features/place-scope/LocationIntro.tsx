@@ -31,7 +31,10 @@ export function LocationIntro({
             WhereToGo chọn quán theo chỗ bạn đang đứng, nên vị trí ảnh hưởng rất lớn đến những gì
             bạn thấy. Không có vị trí, app sẽ hiện quán cả nước.
           </p>
-          <p>Vị trí chỉ dùng trên máy bạn, không gửi đi đâu.</p>
+          <p>
+            App không gửi toạ độ của bạn đi đâu. Khi mở bản đồ, dịch vụ bản đồ biết vùng đang hiện
+            trên màn hình.
+          </p>
           <div className="wtg-location-intro__actions">
             <IonButton expand="block" className="wtg-tap-target" onClick={onAccept}>
               Bật vị trí

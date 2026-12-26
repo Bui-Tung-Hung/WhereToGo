@@ -120,9 +120,9 @@ Trang chủ (kiểu Clubhouse)
 
 | # | Quyết định |
 |---|---|
-| U11 | Trang hỏi: nhóm (bắt buộc), tầm giá (không bắt buộc), bán kính km (không nhập thì lấy 3 km). **Ô bán kính đã thay bằng khu vực đang xem**, bắt đầu 3 km (P1–P9 `PLAN-Y2.md`, 2026-12-25) |
-| U12 | Trang bản đồ giống Google Maps, các quán khớp được đánh dấu bằng ghim |
-| U13 | Bấm ghim thì bảng thông tin trượt lên (giống ở trang vuốt thẻ): ảnh, khoảng giá, địa chỉ, nút chỉ đường. Bấm nút chỉ đường thì mở Google Maps **tại quán** (thấy ghim và thông tin quán; muốn đi thì tự bấm "Đường đi"), giống nút "Mở Google Maps" hiện nay |
+| U11 | Trang hỏi: nhóm (bắt buộc), tầm giá (không bắt buộc), bán kính km (không nhập thì lấy 3 km). **Ô bán kính đã thay bằng khu vực đang xem**, bắt đầu 3 km (P1–P9 `PLAN-Y2.md`, 2026-12-25). **Trang hỏi đã thay bằng bộ lọc nhóm và tầm giá ngay trên bản đồ**, đều không bắt buộc (P9, P11 `PLAN-Y4.md`, 2026-12-25) |
+| U12 | Trang bản đồ giống Google Maps, các quán khớp được đánh dấu bằng ghim. Làm ở `PLAN-Y4.md` |
+| U13 | Bấm ghim thì bảng thông tin trượt lên (giống ở trang vuốt thẻ): ảnh, khoảng giá, địa chỉ, nút chỉ đường. Bấm nút chỉ đường thì mở Google Maps **tại quán** (thấy ghim và thông tin quán; muốn đi thì tự bấm "Đường đi"), giống nút "Mở Google Maps" hiện nay. Làm ở `PLAN-Y4.md` |
 
 **Trang vuốt thẻ** (theo `dish_discovery_swipe_cards`)
 
@@ -174,7 +174,7 @@ Trang chủ (kiểu Clubhouse)
 | U32 | "Nhóm" là các nhãn kiểu chỗ ăn, chỗ uống, chỗ chơi… Sau này phải thêm được nhóm mới. Một quán được nằm trong nhiều nhóm. **Quan hệ nhóm và nhãn đang được làm rõ lại** (2026-10-16) |
 | U33 | Thẻ "Can Decide Yet?" thành **"Hôm nay thử quán này"**, đổi quán mỗi lần mở lại app |
 | U34 | Chỗ của thư, chuông, kính râm: nút tim mở Yêu thích, và biểu tượng offline (đã xác nhận) |
-| U35 | Bản đồ Gần tôi: **MapLibre + OpenFreeMap** |
+| U35 | Bản đồ Gần tôi: **MapLibre + OpenFreeMap**. Làm ở `PLAN-Y4.md` |
 | U36 | Lấy toạ độ: **cách A** (lấy link từ màn Chỉ đường hoặc thả ghim của Google Maps, hoặc dán chuỗi "vĩ độ, kinh độ"). Có hướng dẫn ngay trong trang thêm quán, làm theo gợi ý của Claude |
 | U37 | Điểm hứng thú lưu **cả** bảng ghi từng lần vuốt **và** cột tổng (đã xác nhận) |
 | U39 | **Nhóm và nhãn là HAI khái niệm riêng** (cách 2). Nhóm: ít, hiện thành thẻ trên trang chủ, dùng cho các bộ lọc bắt buộc. Nhãn: tự do, chỉ để mô tả thêm và tìm kiếm. User tự thêm được cả hai |

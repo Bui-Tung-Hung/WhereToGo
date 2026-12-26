@@ -29,6 +29,8 @@ const VENDOR_CHUNKS: ReadonlyArray<{ name: string; paths: readonly string[] }> =
     name: 'forms',
     paths: ['/node_modules/zod/', '/node_modules/react-hook-form/', '/node_modules/@hookform/'],
   },
+  // Chỉ trang bản đồ nạp (`features/map/mapLibrary.ts`), nên không nằm trong phần tải lúc mở app.
+  { name: 'maplibre', paths: ['/node_modules/maplibre-gl/'] },
 ];
 
 /** Rollup `manualChunks`: the vendor group of a module, or `undefined` for the default chunking. */

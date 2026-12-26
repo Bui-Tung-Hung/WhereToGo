@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LatLng } from './distance';
-import { hexLayerOf, hexLayerReachKm } from './hexLayers';
+import { haversineMeters, type LatLng } from './distance';
+import { hexAreaOutline, hexLayerOf, hexLayerReachKm } from './hexLayers';
 
 const BEN_THANH: LatLng = { latitude: 10.7725, longitude: 106.698 };
 const VINH: LatLng = { latitude: 18.6796, longitude: 105.6813 };
@@ -56,5 +56,58 @@ describe('hexLayerOf', () => {
 describe('hexLayerReachKm', () => {
   it('X7: lớp 1 tới 4 với tới 3, 8, 13, 18 km', () => {
     expect([1, 2, 3, 4].map(hexLayerReachKm)).toEqual([3, 8, 13, 18]);
+  });
+});
+
+describe('hexAreaOutline', () => {
+  it('H1: lớp 1 là 6 đỉnh cách tâm 3.000 m', () => {
+    const outline = hexAreaOutline(BEN_THANH, 1);
+    expect(outline).toHaveLength(6);
+    for (const vertex of outline) {
+      expect(Math.abs(haversineMeters(BEN_THANH, vertex) - 3000)).toBeLessThan(30);
+    }
+  });
+
+  it('H2: lớp 2 có 18 đỉnh, lớp 3 có 30 đỉnh, không đỉnh nào trùng nhau', () => {
+    for (const [layer, count] of [
+      [2, 18],
+      [3, 30],
+    ] as const) {
+      const keys = hexAreaOutline(BEN_THANH, layer).map(
+        ({ latitude, longitude }) => `${latitude.toFixed(6)},${longitude.toFixed(6)}`,
+      );
+      expect(keys).toHaveLength(count);
+      expect(new Set(keys).size).toBe(count);
+    }
+  });
+
+  it('H3: đỉnh xa nhất làm tròn km thì bằng số km ghi trên thanh khu vực', () => {
+    for (const layer of [1, 2, 3, 4]) {
+      const farthest = Math.max(
+        ...hexAreaOutline(BEN_THANH, layer).map((vertex) => haversineMeters(BEN_THANH, vertex)),
+      );
+      expect(Math.round(farthest / 1000)).toBe(hexLayerReachKm(layer));
+    }
+  });
+
+  it('H4: bên trong mỗi cạnh là lớp đó, bên ngoài là lớp kế tiếp', () => {
+    for (const layer of [1, 2, 3, 4]) {
+      const outline = hexAreaOutline(BEN_THANH, layer);
+      outline.forEach((start, index) => {
+        const end = outline[(index + 1) % outline.length] ?? start;
+        const middle: LatLng = {
+          latitude: (start.latitude + end.latitude) / 2,
+          longitude: (start.longitude + end.longitude) / 2,
+        };
+        // Đi ngược chiều kim đồng hồ thì phía ngoài nằm bên phải, tức hướng cạnh cộng 90 độ.
+        const cosLat = Math.cos((BEN_THANH.latitude * Math.PI) / 180);
+        const bearing =
+          (Math.atan2((end.longitude - start.longitude) * cosLat, end.latitude - start.latitude) *
+            180) /
+          Math.PI;
+        expect(hexLayerOf(BEN_THANH, move(middle, 50, bearing - 90))).toBe(layer);
+        expect(hexLayerOf(BEN_THANH, move(middle, 50, bearing + 90))).toBe(layer + 1);
+      });
+    }
   });
 });

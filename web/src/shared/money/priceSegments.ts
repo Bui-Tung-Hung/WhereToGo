@@ -1,4 +1,5 @@
 import type { BarBounds, BarEnds } from '../range/barEnds';
+import { formatVndRange } from './vnd';
 
 /**
  * Phân khúc giá: các nút tắt để chỉnh thanh kéo giá (mục 1.1, 3.2 PLAN-Y1-Y3.md). Phân khúc KHÔNG
@@ -38,6 +39,33 @@ function isWithin(
   const lower = price.lower ?? 0;
   const upper = price.upper ?? Infinity;
   return lower >= limits.min && upper <= (limits.max ?? Infinity);
+}
+
+/** Giá thấp nhất khi LỌC theo phân khúc: phân khúc rẻ nhất gồm cả quán rẻ hơn mức đầu của nó (P12). */
+function filterFloor(segment: PriceSegment): number {
+  return segment === PRICE_SEGMENTS[0] ? 0 : segment.min;
+}
+
+/**
+ * Khoảng giá có phần chung với phân khúc không, để lọc quán (P12 PLAN-Y4.md). Không ghi giá nào thì
+ * không khớp; giá từ trống tính là 0, giá đến trống là vô hạn. Chỉ chạm nhau ở một đầu thì không
+ * tính, trừ khi quán chỉ có đúng một mức giá.
+ */
+export function overlapsSegment(price: BarEnds<number | null>, segment: PriceSegment): boolean {
+  if (price.lower === null && price.upper === null) {
+    return false;
+  }
+  const lower = price.lower ?? 0;
+  const upper = price.upper ?? Infinity;
+  const floor = filterFloor(segment);
+  const ceiling = segment.max ?? Infinity;
+  return lower === upper ? lower >= floor && lower <= ceiling : lower < ceiling && upper > floor;
+}
+
+/** Chữ của phân khúc trong bộ lọc giá, ví dụ "Sinh viên RMIT (50.000 ₫ – 100.000 ₫)" (P11). */
+export function segmentOptionLabel(segment: PriceSegment): string {
+  const floor = filterFloor(segment);
+  return `${segment.label} (${formatVndRange(floor === 0 ? null : floor, segment.max) ?? ''})`;
 }
 
 /** Phân khúc đầu tiên chứa trọn khoảng giá, hoặc `null` khi không có (dùng thanh đầy đủ). */

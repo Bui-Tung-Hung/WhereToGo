@@ -22,7 +22,8 @@ import { filterPlaces } from '../places/placeFilters';
 import { usePlaces } from '../places/placeQueries';
 import type { PlaceWithRelations } from '../places/types';
 import { LocationBar } from '../place-scope/LocationBar';
-import { holdScope, scopeKey } from '../place-scope/placeScope';
+import { scopeKey } from '../place-scope/placeScope';
+import { useHeldScope } from '../place-scope/useHeldScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { useScopedPlaces } from '../place-scope/useScopedPlaces';
 import { TagFilterBar } from '../tags/TagFilterBar';
@@ -72,12 +73,8 @@ export function SwipePage(): React.JSX.Element {
     [places, tagIds, categoryId],
   );
 
-  const { scope: sharedScope, expandTo } = usePlaceScope();
-  const [shownScope, setShownScope] = useState(sharedScope);
-  const scope = holdScope(shownScope, sharedScope);
-  if (scope !== shownScope) {
-    setShownScope(scope);
-  }
+  const { expandTo } = usePlaceScope();
+  const scope = useHeldScope();
   const { inside, nextLayer } = useScopedPlaces(matchingPlaces, scope);
   const currentScopeKey = scopeKey(scope);
   const seenIds = seenPlaces?.scopeKey === currentScopeKey ? seenPlaces.ids : null;

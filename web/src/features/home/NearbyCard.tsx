@@ -11,7 +11,7 @@ export interface NearbyCardProps {
 
 /**
  * Thẻ "Gần tôi" dưới các thẻ nhóm (U4): chuyển khu vực về gần vị trí của tôi (P20 PLAN-Y2.md) rồi mở
- * danh sách Gần tôi.
+ * trang Gần tôi (bản đồ — P9 PLAN-Y4.md).
  */
 export function NearbyCard({ cascadeIndex }: NearbyCardProps): React.JSX.Element {
   const navigate = useNavigate();

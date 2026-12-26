@@ -1,0 +1,183 @@
+import { IonIcon, IonSpinner } from '@ionic/react';
+import { locateOutline } from 'ionicons/icons';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import type { LatLng } from '../../shared/geo/distance';
+import { hexAreaOutline } from '../../shared/geo/hexLayers';
+import { useIsPageActive } from '../../shared/hooks/useIsPageActive';
+import { useKeepTouchesInside } from '../../shared/hooks/useKeepTouchesInside';
+import { scopeKey, type ResolvedScope } from '../place-scope/placeScope';
+import { AreaOutline } from './AreaOutline';
+import { frameArea, type MapFraming } from './mapCamera';
+import { MapMarker } from './MapMarker';
+import type { MapTheme } from './mapStyle';
+import { PlacePin, type MapPin } from './PlacePin';
+import { useMapInstance, type MapStatus, type OpenedMap } from './useMapInstance';
+import './map.css';
+
+export interface PlaceMapProps {
+  theme: MapTheme;
+  /** Khu vực đang hiện; quyết định viền lục giác và khung nhìn. */
+  scope: ResolvedScope;
+  /** Các ghim cần vẽ; giữ nguyên tham chiếu giữa các lần vẽ (`useMemo`). */
+  pins: readonly MapPin[];
+  /** Chỗ người dùng đang đứng; `null` thì không vẽ chấm xanh. */
+  userPosition: LatLng | null;
+  selectedPlaceId: string | null;
+  onSelect: (placeId: string) => void;
+  onStatusChange: (status: MapStatus) => void;
+  /** Phần nằm đè lên bản đồ. */
+  children?: ReactNode;
+}
+
+/** Chưa có tính năng nhóm nên khung nhìn chưa phải gồm ai khác. */
+const NO_PEOPLE: readonly LatLng[] = [];
+
+/** Phần màn hình phía trên bảng thông tin nhanh (bảng mở ở mốc 0,6). */
+const VISIBLE_ABOVE_SHEET = 0.4;
+
+/** Khu vực mà bản đồ đã dời tới, để biết lúc nào phải dời tiếp. */
+interface ShownArea {
+  key: string;
+  hadPins: boolean;
+}
+
+/**
+ * Dời bản đồ khi đổi khu vực, hoặc khi có ghim lần đầu mà khu vực không có lục giác; đổi bộ lọc thì
+ * không dời (P16 PLAN-Y4.md). Trang đang ẩn thì chờ tới lúc hiện lại, vì lúc ẩn khung bản đồ không có
+ * kích thước.
+ */
+function useFollowScope(
+  opened: OpenedMap | null,
+  scope: ResolvedScope,
+  framing: MapFraming,
+  hasPins: boolean,
+  isActive: boolean,
+): void {
+  const shownAreaRef = useRef<ShownArea | null>(null);
+  const key = scopeKey(scope);
+  const isFramedByPins = scope.kind !== 'near';
+
+  useEffect(() => {
+    if (!opened || !isActive) {
+      return undefined;
+    }
+    const { map } = opened;
+
+    function follow(): void {
+      const { clientWidth, clientHeight } = map.getContainer();
+      const shown = shownAreaRef.current;
+      const isSameArea = shown?.key === key;
+      const hasFirstPins = isFramedByPins && hasPins && !shown?.hadPins;
+      if (clientWidth === 0 || clientHeight === 0 || (isSameArea && !hasFirstPins)) {
+        return;
+      }
+      shownAreaRef.current = { key, hadPins: hasPins };
+      map.resize();
+      map.fitBounds(framing.bounds, { ...framing.options, animate: shown !== null });
+    }
+
+    follow();
+    // Trang có thể đang bị ẩn mà Ionic không báo; khung có kích thước trở lại thì mới dời được.
+    map.on('resize', follow);
+    return () => {
+      map.off('resize', follow);
+    };
+  }, [opened, isActive, key, isFramedByPins, hasPins, framing]);
+}
+
+/** Đưa ghim vào giữa phần bản đồ còn thấy phía trên bảng thông tin, giữ mức phóng (P14). */
+function panAboveSheet({ map }: OpenedMap, { latitude, longitude }: LatLng): void {
+  const { top, bottom, height } = map.getContainer().getBoundingClientRect();
+  const visibleBottom = Math.min(bottom, window.innerHeight * VISIBLE_ABOVE_SHEET);
+  const offsetY = (top + visibleBottom) / 2 - (top + height / 2);
+  map.panTo([longitude, latitude], { offset: [0, offsetY] });
+}
+
+/**
+ * Bản đồ các quán trong khu vực đang xem: chấm xanh chỗ người dùng đứng, viền lục giác và ghim
+ * (P13–P16 PLAN-Y4.md). Bản đồ hỏng thì báo `failed`; muốn thử lại, nơi gọi đổi `key`.
+ */
+export function PlaceMap({
+  theme,
+  scope,
+  pins,
+  userPosition,
+  selectedPlaceId,
+  onSelect,
+  onStatusChange,
+  children,
+}: PlaceMapProps): React.JSX.Element {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isActive = useIsPageActive();
+  useKeepTouchesInside(frameRef);
+
+  const outline = useMemo(
+    () => (scope.kind === 'near' ? hexAreaOutline(scope.origin, scope.layer) : null),
+    [scope],
+  );
+  const framing = useMemo(
+    () =>
+      frameArea(
+        scope,
+        pins.map((pin) => pin.position),
+        NO_PEOPLE,
+      ),
+    [scope, pins],
+  );
+  const { opened, status } = useMapInstance({
+    containerRef,
+    theme,
+    initialFraming: framing,
+    isActive,
+  });
+  useFollowScope(opened, scope, framing, pins.length > 0, isActive);
+  useEffect(() => onStatusChange(status), [status, onStatusChange]);
+
+  function handleSelect(pin: MapPin): void {
+    if (opened) {
+      panAboveSheet(opened, pin.position);
+    }
+    onSelect(pin.placeId);
+  }
+
+  return (
+    <div ref={frameRef} className="wtg-map">
+      <div ref={containerRef} className="wtg-map__canvas" />
+      {opened && (
+        <>
+          {outline && <AreaOutline map={opened.map} outline={outline} />}
+          {pins.map((pin) => (
+            <PlacePin
+              key={pin.placeId}
+              opened={opened}
+              pin={pin}
+              isSelected={pin.placeId === selectedPlaceId}
+              onSelect={handleSelect}
+            />
+          ))}
+          {userPosition && (
+            <MapMarker opened={opened} position={userPosition} anchor="center">
+              <span className="wtg-map-me" role="img" aria-label="Vị trí của bạn" />
+            </MapMarker>
+          )}
+          <button
+            type="button"
+            className="wtg-map-button wtg-map__recenter"
+            aria-label="Về khu vực đang xem"
+            onClick={() => opened.map.fitBounds(framing.bounds, framing.options)}
+          >
+            <IonIcon icon={locateOutline} aria-hidden="true" />
+          </button>
+        </>
+      )}
+      {status === 'loading' && (
+        <div className="wtg-map__loading" role="status">
+          <IonSpinner aria-hidden="true" />
+          Đang mở bản đồ
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}

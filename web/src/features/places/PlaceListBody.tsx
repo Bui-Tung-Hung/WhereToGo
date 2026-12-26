@@ -45,7 +45,7 @@ function sortNearestFirst(
 }
 
 /**
- * Phần danh sách của `PlaceListPage`, theo khu vực đang xem (P5, P9, P21–P23 PLAN-Y2.md):
+ * Phần danh sách của `PlaceListContent`, theo khu vực đang xem (P5, P9, P21–P23 PLAN-Y2.md):
  * - bình thường: chỉ quán trong khu vực, cuối danh sách có "Tìm xa thêm" và số quán bị ẩn vì chưa
  *   có vị trí;
  * - đang gõ tìm: quán trong khu vực trước, rồi tới tiêu đề "Ở xa hơn" và các quán còn lại.

@@ -1,0 +1,81 @@
+import { toUserMessage } from '../../lib/errors';
+import {
+  emptyScopeTitle,
+  locationOf,
+  type NextLayer,
+  type ResolvedScope,
+} from '../place-scope/placeScope';
+import type { Place } from '../places/types';
+
+type Locatable = Pick<Place, 'latitude' | 'longitude'>;
+
+export interface MapPanelInput {
+  isOnline: boolean;
+  /** Số quán trong kho; `null` khi chưa có dữ liệu. */
+  placeCount: number | null;
+  /** Lỗi của lần tải gần nhất, `null` khi không lỗi; chỉ xét khi chưa có dữ liệu. */
+  loadError: unknown;
+  scope: ResolvedScope;
+  /** Các quán khớp bộ lọc, chưa xét khu vực. */
+  matching: readonly Locatable[];
+  /** Số ghim đang hiện trên bản đồ. */
+  pinCount: number;
+  nextLayer: NextLayer | null;
+}
+
+/** Nội dung phần dưới bản đồ. */
+export type MapPanelState =
+  | { kind: 'hidden' }
+  | { kind: 'busy'; message: string }
+  | { kind: 'message'; message: string }
+  | { kind: 'error'; message: string }
+  | {
+      kind: 'places';
+      /** Chỉ có khi khu vực không có quán nào. */
+      title: string | null;
+      nextLayer: NextLayer | null;
+      /** Số quán khớp bộ lọc mà chưa có vị trí, nên không có ghim. */
+      withoutPin: number;
+    };
+
+/** Số quán chưa có vị trí nên không vẽ được ghim. */
+export function countWithoutPin(places: readonly Locatable[]): number {
+  return places.filter((place) => locationOf(place) === null).length;
+}
+
+/** Chọn câu và nút cho phần dưới bản đồ (P17 và bảng V ở mục 4.1 PLAN-Y4.md). */
+export function mapPanelState({
+  isOnline,
+  placeCount,
+  loadError,
+  scope,
+  matching,
+  pinCount,
+  nextLayer,
+}: MapPanelInput): MapPanelState {
+  if (placeCount === null) {
+    if (!isOnline) {
+      return { kind: 'message', message: 'Đang offline. Chưa có dữ liệu đã lưu trên máy này.' };
+    }
+    return loadError === null
+      ? { kind: 'busy', message: 'Đang tải quán…' }
+      : { kind: 'error', message: toUserMessage(loadError) };
+  }
+  if (placeCount === 0) {
+    return { kind: 'message', message: 'Chưa có địa điểm nào.' };
+  }
+  if (scope.kind === 'locating') {
+    return { kind: 'busy', message: 'Đang tìm vị trí…' };
+  }
+  if (matching.length === 0) {
+    return { kind: 'message', message: 'Không có quán nào khớp bộ lọc.' };
+  }
+
+  const withoutPin = countWithoutPin(matching);
+  if (pinCount === 0) {
+    return { kind: 'places', title: emptyScopeTitle(scope), nextLayer, withoutPin };
+  }
+  return nextLayer === null && withoutPin === 0
+    ? { kind: 'hidden' }
+    : { kind: 'places', title: null, nextLayer, withoutPin };
+}

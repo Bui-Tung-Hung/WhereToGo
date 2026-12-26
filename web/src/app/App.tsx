@@ -10,6 +10,7 @@ import { RequireAuth } from '../features/auth/RequireAuth';
 import { CategoryPlacesPage } from '../features/categories/CategoryPlacesPage';
 import { ManageCategoriesPage } from '../features/categories/ManageCategoriesPage';
 import { HomePage } from '../features/home/HomePage';
+import { NearbyPage } from '../features/nearby/NearbyPage';
 import { PlaceScopeProvider } from '../features/place-scope/PlaceScopeProvider';
 import { PlaceDetailPage } from '../features/places/PlaceDetailPage';
 import { PlaceFormPage } from '../features/places/PlaceFormPage';
@@ -47,8 +48,8 @@ function authed(element: ReactNode): React.JSX.Element {
  * app (`__APP_VERSION__`, khai báo ở `vite.config.ts`) — đổi phiên bản sẽ bỏ
  * qua cache cũ đã persist thay vì cố phục hồi dữ liệu có thể không còn khớp
  * hình dạng mới. Route: `#/login`, `#/home` (trang chủ), `#/swipe` (vuốt thẻ),
- * `#/search`, `#/favorites`, `#/nearby`, `#/categories/:id` (danh sách tạm —
- * P9), `#/settings`, `#/settings/tags`, `#/settings/categories` (2 trang này chỉ admin vào
+ * `#/search`, `#/favorites`, `#/categories/:id` (danh sách tạm — P9), `#/nearby` (bản đồ và danh
+ * sách — P9 PLAN-Y4.md), `#/settings`, `#/settings/tags`, `#/settings/categories` (2 trang này chỉ admin vào
  * được, người khác bị chuyển về `#/settings` — P13 PLAN-SELFHOST-2A.md),
  * `#/settings/my-proposals`, `#/settings/review`, `#/settings/deleted` (2 trang này chỉ
  * manager/admin), `#/settings/users`, `#/settings/audit` (chỉ admin — P2 PLAN-SELFHOST-2C.md),
@@ -75,15 +76,11 @@ export function App(): React.JSX.Element {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/home" element={authed(<HomePage />)} />
                 <Route path="/swipe" element={authed(<SwipePage />)} />
-                <Route
-                  path="/search"
-                  element={authed(<PlaceListPage mode="explore" title="Tìm kiếm" />)}
-                />
+                <Route path="/search" element={authed(<PlaceListPage title="Tìm kiếm" />)} />
                 <Route
                   path="/favorites"
                   element={authed(
                     <PlaceListPage
-                      mode="explore"
                       title="Yêu thích"
                       favoritesOnly
                       emptyTitle="Chưa có địa điểm yêu thích"
@@ -91,10 +88,7 @@ export function App(): React.JSX.Element {
                     />,
                   )}
                 />
-                <Route
-                  path="/nearby"
-                  element={authed(<PlaceListPage mode="nearby" title="Gần tôi" />)}
-                />
+                <Route path="/nearby" element={authed(<NearbyPage />)} />
                 <Route path="/categories/:id" element={authed(<CategoryPlacesPage />)} />
                 <Route path="/settings" element={authed(<SettingsPage />)} />
                 <Route

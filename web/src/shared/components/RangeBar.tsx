@@ -1,5 +1,6 @@
 import { IonRange, type RangeCustomEvent } from '@ionic/react';
-import { useEffect, useReducer, useRef } from 'react';
+import { useReducer, useRef } from 'react';
+import { useKeepTouchesInside } from '../hooks/useKeepTouchesInside';
 import { keepUntouchedEnds, toBarValue, type BarBounds, type BarEnds } from '../range/barEnds';
 import './rangeBar.css';
 
@@ -59,22 +60,8 @@ export function RangeBar<T extends number | null>({
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Ionic coi cú kéo bắt đầu gần mép trái là "quay lại trang trước" và ưu tiên nó hơn thanh kéo, nên
-  // nút ở đầu thanh không kéo được (P31). Giữ cú chạm lại trong thanh để Ionic không nhận được.
-  // Phải dùng listener gốc: `onTouchStart` của React nghe ở gốc trang, chạy sau Ionic.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) {
-      return undefined;
-    }
-    const keepInside = (event: Event): void => event.stopPropagation();
-    container.addEventListener('touchstart', keepInside, { passive: true });
-    container.addEventListener('mousedown', keepInside);
-    return () => {
-      container.removeEventListener('touchstart', keepInside);
-      container.removeEventListener('mousedown', keepInside);
-    };
-  }, []);
+  // Nút ở đầu thanh nằm sát mép trái, không giữ lại thì Ionic giành cú kéo để quay lại trang trước.
+  useKeepTouchesInside(containerRef);
 
   const marksClassName = marks.some((mark) => mark.isBelow)
     ? 'wtg-range-bar__marks wtg-range-bar__marks--two-rows'

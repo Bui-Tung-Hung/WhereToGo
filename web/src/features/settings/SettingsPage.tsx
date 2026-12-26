@@ -178,6 +178,9 @@ export function SettingsPage(): React.JSX.Element {
                   Ranh giới tỉnh: OCHA, geoBoundaries (CC BY 3.0 IGO), đã gộp và rút gọn
                 </p>
               </IonItem>
+              <IonItem lines="none">
+                <p className="wtg-caption">Bản đồ: OpenFreeMap, © OpenMapTiles, © OpenStreetMap</p>
+              </IonItem>
             </IonList>
           </div>
 
