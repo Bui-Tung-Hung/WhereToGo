@@ -476,4 +476,45 @@ CHẶNG B (web 0.12.0)
 
 ## Kết quả
 
-(Điền sau khi thực hiện.)
+**Kết quả kiểm (2026-12-26).**
+
+- Mục 1, GATE 0 trên iPhone: user báo cả hai trang mẫu đều hiện.
+
+Chặng A (web 0.11.0):
+
+- Mục 14: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (534 test), build, check:size đều đạt.
+- Mục 15: K1–K19 đạt trong trình duyệt, với vị trí giả và không ghi dữ liệu. Ba chỗ chỉ lộ ra khi chạy thật thành P33–P35, user duyệt thêm; làm xong thì các mục liên quan được kiểm lại, đều đạt.
+- Mục 16–17: commit `cfad699` (48 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.11.0. Trên trang thật, bản đồ vẽ được với thư viện đã đưa lên và OpenFreeMap không chặn tên miền.
+- Mục 18, GATE A trên iPhone: user báo đạt. Lần mở đầu máy còn bản 0.10.1, vì bản mới tải ngầm và chỉ dùng từ lần mở sau.
+
+Chặng B (web 0.12.0):
+
+- Mục 27: các bước như mục 14 đều đạt, vitest 552 test.
+- Mục 28: K20–K29 đạt trong trình duyệt, trừ phần đăng xuất của K29 (xem "Chưa đo được"); K1, K3, K6, K10, K17 chạy lại vẫn đạt. Kiểm ở khổ 428 × 926 và 375 × 667, cả bản đóng gói. Vị trí giả, không ghi dữ liệu.
+- K28: bộ nhớ lưu trên máy không có vị trí hay tên người trong nhóm. Photon chỉ nhận địa chỉ đã gõ; dán toạ độ thì không có yêu cầu nào.
+- Rà soát chéo code tìm ra ba lỗi, đã sửa trước khi commit: đổi nơi xem lúc đang chấm thì nhóm cũ sống lại; chấm của mọi người đè lên các nút; không kéo được bản đồ ở hai bên nút "Đặt ở đây".
+- Mục 29–30: commit `bf7976e` (24 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.12.0.
+- Mục 31, GATE B trên iPhone: user báo đạt.
+
+**Chưa đo được.**
+
+- K29, P26: đăng xuất thì hết nhóm. Mới xem bằng code (khu vực gắn với từng tài khoản), chưa bấm đăng xuất thật vì bấm xong user phải đăng nhập lại.
+- Ảnh iPhone ở bản 0.10.1 có phần đầu trang chủ đè lên đầu trang "Gần tôi". Không dựng lại được lỗi này, chưa rõ nguyên nhân, không sửa gì.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+Chặng A:
+
+- `useMapInstance` trả `{ opened: { map, library }, status }` thay `{ map, status }`.
+- `fromPlane` nhận một điểm `{ x, y }` thay vì hai số.
+- `NearbyPage` có thêm hàm `useOnPageOpen` để mở lại trang thì ra bản đồ (phần P9 ở mục 1.5).
+- File ngoài bảng: `nearby.css`; `PlaceListBody.tsx` chỉ sửa chú thích.
+
+Chặng B:
+
+- Danh sách nháp nằm trong hàm `useGroupDraft` của `NearbyPage`, thay biến `draftPeople`. Đang chấm mà đổi nơi xem thì danh sách nháp cũng bỏ; mở lại trang thì bảng đóng.
+- Hàm và thuộc tính ngoài bảng: `createMe`, `createCompanion`; `GroupSheet` nhận thêm `canPickOnMap` (bản đồ chưa mở được thì không có dòng "Chấm trên bản đồ"); `PlacePin` nhận thêm `isDisabled`.
+- Đang chấm thì bản đồ không tự dời theo khu vực; xong hoặc huỷ thì dời lại nếu khu vực đã đổi.
+- Chế độ chấm có thêm câu nhắc "Kéo bản đồ để đưa dấu ngắm tới đúng chỗ".
+- Góc dưới bản đồ: nút ◎ cao thêm 16px; dòng ghi nguồn chữ nhỏ hơn và xuống hàng, để chừa chỗ cho nút "+ Thêm người".
+- File ngoài bảng: `groupSheet.css`; `PlacePin.tsx`; `map.css`; `placeScope.css` (nút "Tìm xa thêm" có lề cố định, để phần dưới bản đồ không cao lên sau lần vẽ đầu).
