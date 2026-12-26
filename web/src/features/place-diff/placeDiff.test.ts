@@ -2,14 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultWeek } from '../opening-hours/openingHours';
 import type { PlacePayload, PlacePayloadPhoto } from '../places/placePayload';
 import { formatVndRange } from '../../shared/money/vnd';
+import type { FacetId } from '../tags/facets';
+import type { Tag } from '../tags/tagRepository';
 import { buildDiffNames, diffPlacePayloads, EMPTY_VALUE } from './placeDiff';
+
+function makeTag(id: string, facet: FacetId, name: string): Tag {
+  return { id, name, facet, position: 1, categoryIds: ['cat-1'], createdAt: '2026-01-01' };
+}
 
 const NAMES = buildDiffNames(
   [
     { id: 'cat-1', name: 'Ăn sáng' },
     { id: 'cat-2', name: 'Cà phê' },
   ],
-  [{ id: 'tag-1', name: 'Rẻ' }],
+  [
+    makeTag('tag-1', 'purpose', 'Ăn no'),
+    makeTag('tag-2', 'purpose', 'Hẹn hò'),
+    makeTag('tag-3', 'people', 'Hai người'),
+  ],
 );
 
 function photo(id: string): PlacePayloadPhoto {
@@ -113,7 +123,7 @@ describe('diffPlacePayloads', () => {
     expect(diff.hasChanges).toBe(false);
   });
 
-  it('nhóm không còn tên hiện "(nhóm đã xoá)", nhãn bỏ hết hiện "(trống)"', () => {
+  it('nhóm không còn tên hiện "(nhóm đã xoá)", tầng bỏ hết hiện "(trống)"', () => {
     const diff = diffPlacePayloads(
       makePayload(),
       makePayload({ category_ids: ['cat-1', 'cat-gone'], tag_ids: [] }),
@@ -126,8 +136,29 @@ describe('diffPlacePayloads', () => {
         before: 'Ăn sáng, Cà phê',
         after: '(nhóm đã xoá), Ăn sáng',
       },
-      { key: 'tags', label: 'Nhãn', before: 'Rẻ', after: EMPTY_VALUE },
+      { key: 'purpose', label: 'Mục đích', before: 'Ăn no', after: EMPTY_VALUE },
     ]);
+  });
+
+  it('F9. đổi ở hai tầng thì có hai mục, theo thứ tự tầng', () => {
+    const diff = diffPlacePayloads(
+      makePayload(),
+      makePayload({ tag_ids: ['tag-3', 'tag-2', 'tag-1'] }),
+      NAMES,
+    );
+    expect(diff.fields).toEqual([
+      { key: 'purpose', label: 'Mục đích', before: 'Ăn no', after: 'Ăn no, Hẹn hò' },
+      { key: 'people', label: 'Số người', before: EMPTY_VALUE, after: 'Hai người' },
+    ]);
+  });
+
+  it('F9. chỉ khác nhau ở lựa chọn đã xoá thì không có thay đổi', () => {
+    const diff = diffPlacePayloads(
+      makePayload(),
+      makePayload({ tag_ids: ['tag-gone', 'tag-1'] }),
+      NAMES,
+    );
+    expect(diff.hasChanges).toBe(false);
   });
 
   it('ảnh thêm và ảnh bỏ', () => {

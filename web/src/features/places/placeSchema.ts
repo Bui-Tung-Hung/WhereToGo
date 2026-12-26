@@ -76,3 +76,30 @@ export const placeFormSchemaWithLocation = placeFormSchema.safeExtend({
 
 /** Giá trị đã qua kiểm định của form địa điểm — nguồn chuẩn cho `PlaceInput` (`./types.ts`). */
 export type PlaceFormValues = z.infer<typeof placeFormSchema>;
+
+/** Phần của form mà điều kiện Mục đích cần đọc. */
+type PurposeRuleValues = Pick<PlaceFormValues, 'categoryIds' | 'tagIds'>;
+
+/**
+ * Thêm điều kiện "phải có Mục đích" vào một schema của form (P8 PLAN-Y8.md); lỗi đặt tại `tagIds`.
+ *
+ * Điều kiện nằm ở cấp cả form vì cần cả nhóm lẫn lựa chọn. Zod bình thường bỏ qua điều kiện cấp form
+ * khi có ô sai; tuỳ chọn `when` cho nó chạy hễ đã chọn nhóm, nên lỗi hiện cùng lúc với lỗi của các ô
+ * khác. Chưa chọn nhóm thì chỉ báo thiếu nhóm.
+ *
+ * @param isMissing - Còn thiếu Mục đích hay không, theo nhóm và lựa chọn đang có trong form.
+ */
+export function withPurposeRule(
+  schema: z.ZodType<PlaceFormValues, PlaceFormValues>,
+  isMissing: (values: PurposeRuleValues) => boolean,
+  message: string,
+): z.ZodType<PlaceFormValues, PlaceFormValues> {
+  return schema.refine((values) => !isMissing(values), {
+    message,
+    path: ['tagIds'],
+    when: ({ value }) => {
+      const categoryIds = (value as Partial<PurposeRuleValues> | undefined)?.categoryIds;
+      return Array.isArray(categoryIds) && categoryIds.length > 0;
+    },
+  });
+}

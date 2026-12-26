@@ -85,16 +85,16 @@ export function getProposalDetailState(input: ProposalDetailStateInput): Proposa
 
 /**
  * Lúc này hiện nút Duyệt được chưa (P16 PLAN-SELFHOST-2D.md): khi cần so sánh thì phải tải xong nội
- * dung hiện tại của quán, để không ai duyệt mà chưa thấy khác biệt.
+ * dung hiện tại của quán và danh sách lựa chọn của bộ lọc, để không ai duyệt mà chưa thấy khác biệt.
  *
  * @param state Kết quả `getProposalDetailState`.
- * @param isPlaceLoaded Đã có dữ liệu quán để so sánh.
+ * @param isDiffReady Đã có đủ dữ liệu để so sánh.
  */
 export function canApproveNow(
   state: Pick<ProposalDetailState, 'canApprove' | 'showDiff'>,
-  isPlaceLoaded: boolean,
+  isDiffReady: boolean,
 ): boolean {
-  return state.canApprove && (!state.showDiff || isPlaceLoaded);
+  return state.canApprove && (!state.showDiff || isDiffReady);
 }
 
 /**

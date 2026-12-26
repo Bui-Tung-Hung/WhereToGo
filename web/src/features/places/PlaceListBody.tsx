@@ -21,11 +21,12 @@ export interface PlaceListBodyProps {
   filtered: readonly PlaceWithRelations[];
   /** Đang gõ ở ô tìm: bỏ qua khu vực (P23). */
   isSearching: boolean;
-  /** Người dùng đang gõ tìm hoặc đang lọc thêm theo nhãn, trạng thái. */
+  /** Người dùng đang gõ tìm hoặc đang lọc thêm theo Mục đích, trạng thái. */
   hasExtraFilter: boolean;
   /** Có quán nào không, chưa tính bộ lọc. */
   hasAnyPlace: boolean;
-  tagNameById: ReadonlyMap<string, string>;
+  /** Tên các Mục đích theo id, cho thẻ quán. */
+  purposeNameById: ReadonlyMap<string, string>;
   /** Tiêu đề trạng thái rỗng khi chưa lọc gì thêm mà danh sách vẫn trống. */
   emptyTitle?: string;
   /** Câu mô tả đi kèm `emptyTitle`. */
@@ -57,7 +58,7 @@ export function PlaceListBody({
   isSearching,
   hasExtraFilter,
   hasAnyPlace,
-  tagNameById,
+  purposeNameById,
   emptyTitle,
   emptyMessage,
 }: PlaceListBodyProps): React.JSX.Element {
@@ -81,7 +82,7 @@ export function PlaceListBody({
         <PlaceCard
           key={place.id}
           place={place}
-          tagNameById={tagNameById}
+          purposeNameById={purposeNameById}
           distanceMeters={origin && location ? haversineMeters(origin, location) : undefined}
         />
       );

@@ -1,53 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../places/queryKeys';
-import { createTag, deleteTag, listTags, renameTag, type Tag } from './tagRepository';
+import { deleteTag, listTags, saveTag } from './tagRepository';
+import type { TagInput } from './tagSchema';
 
-/** Danh sách nhãn của user hiện tại. */
+/** Mọi lựa chọn của bộ lọc, đã xếp thứ tự (xem `listTags`). */
 export function useTags() {
   return useQuery({ queryKey: QUERY_KEYS.tags, queryFn: listTags });
 }
 
-/**
- * Tạo một nhãn mới. Thành công thì làm mới `['tags']` và `['places']` (mục
- * 6.6 PLAN.md — địa điểm hiển thị tên nhãn nên cần làm mới cùng).
- */
-export function useCreateTag() {
+/** Làm mới `['tags']` và `['places']` (địa điểm hiển thị tên lựa chọn nên cần làm mới cùng). */
+function useInvalidateTags(): () => void {
   const queryClient = useQueryClient();
-  return useMutation<Tag, unknown, string>({
-    mutationFn: (name) => createTag(name),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-    },
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
+  };
+}
+
+/** Tham số cho `useSaveTag`. */
+export interface SaveTagVariables {
+  /** Id lựa chọn cần sửa; `null` là thêm mới. */
+  id: string | null;
+  input: TagInput;
+}
+
+/** Thêm hoặc sửa một lựa chọn. */
+export function useSaveTag() {
+  const invalidate = useInvalidateTags();
+  return useMutation<void, unknown, SaveTagVariables>({
+    mutationFn: ({ id, input }) => saveTag(id, input),
+    onSuccess: invalidate,
   });
 }
 
-/** Tham số cho `useRenameTag`. */
-export interface RenameTagVariables {
-  id: string;
-  name: string;
-}
-
-/** Đổi tên một nhãn. Thành công thì làm mới `['tags']` và `['places']`. */
-export function useRenameTag() {
-  const queryClient = useQueryClient();
-  return useMutation<Tag, unknown, RenameTagVariables>({
-    mutationFn: ({ id, name }) => renameTag(id, name),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-    },
-  });
-}
-
-/** Xoá một nhãn. Thành công thì làm mới `['tags']` và `['places']`. */
+/** Xoá một lựa chọn. */
 export function useDeleteTag() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateTags();
   return useMutation<void, unknown, string>({
     mutationFn: (id) => deleteTag(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
-    },
+    onSuccess: invalidate,
   });
 }

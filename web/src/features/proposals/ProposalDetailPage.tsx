@@ -67,7 +67,7 @@ export function ProposalDetailPage(): React.JSX.Element {
   const versionsQuery = usePlaceVersions(placeId, { enabled: isManager && proposal !== undefined });
   const labelsQuery = useUserLabels(isManager && proposal ? [proposal.createdBy] : []);
   const { data: categories = [] } = useCategories();
-  const { data: tags = [] } = useTags();
+  const tagsQuery = useTags();
   const currentUserId = user?.id ?? null;
   const state = proposal
     ? getProposalDetailState({
@@ -122,23 +122,26 @@ export function ProposalDetailPage(): React.JSX.Element {
     if (!state?.showDiff || !detail.payload) {
       return null;
     }
-    if (placeQuery.isError && !placeQuery.data && !placeQuery.isFetching) {
+    const failedQuery = [placeQuery, tagsQuery].find(
+      (query) => query.isError && !query.data && !query.isFetching,
+    );
+    if (failedQuery) {
       return (
         <EmptyState
           icon={alertCircleOutline}
           title="Không tải được nội dung hiện tại"
-          message={toUserMessage(placeQuery.error)}
-          action={{ label: 'Thử lại', onClick: () => void placeQuery.refetch() }}
+          message={toUserMessage(failedQuery.error)}
+          action={{ label: 'Thử lại', onClick: () => void failedQuery.refetch() }}
         />
       );
     }
-    if (!placeQuery.data) {
+    if (!placeQuery.data || !tagsQuery.data) {
       return <p className="wtg-caption">Đang tải nội dung hiện tại…</p>;
     }
     const diff = diffPlacePayloads(
       placeToPayload(placeQuery.data),
       detail.payload,
-      buildDiffNames(categories, tags),
+      buildDiffNames(categories, tagsQuery.data),
     );
     return (
       <>
@@ -164,6 +167,7 @@ export function ProposalDetailPage(): React.JSX.Element {
       return <p className="wtg-caption">Đang tải…</p>;
     }
     const latestVersionNo = versionsQuery.data?.[0]?.versionNo;
+    const isDiffReady = placeQuery.data !== undefined && tagsQuery.data !== undefined;
     return (
       <>
         {renderInfo(proposal)}
@@ -183,7 +187,7 @@ export function ProposalDetailPage(): React.JSX.Element {
         {renderDiff(proposal)}
         <ProposalDecisionButtons
           proposal={proposal}
-          state={{ ...state, canApprove: canApproveNow(state, placeQuery.data !== undefined) }}
+          state={{ ...state, canApprove: canApproveNow(state, isDiffReady) }}
           isOnline={isOnline}
         />
       </>

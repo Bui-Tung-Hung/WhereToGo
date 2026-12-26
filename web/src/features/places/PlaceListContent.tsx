@@ -15,6 +15,7 @@ import { submitOnEnter } from '../../shared/keyboard/submitOnEnter';
 import type { PriceSegment } from '../../shared/money/priceSegments';
 import { scopeOrigin } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
+import { purposeNames } from '../tags/facets';
 import { TagFilterBar } from '../tags/TagFilterBar';
 import { useTags } from '../tags/tagQueries';
 import { PlaceListBody } from './PlaceListBody';
@@ -48,7 +49,7 @@ const STATUS_SEGMENTS: { value: StatusFilter; label: string }[] = [
 const SEARCH_DEBOUNCE_MS = 200;
 
 /**
- * Phần nội dung của các trang danh sách quán: ô tìm, nhãn, trạng thái, sắp xếp và danh sách (mục 6.6
+ * Phần nội dung của các trang danh sách quán: ô tìm, Mục đích, trạng thái, sắp xếp và danh sách (mục 6.6
  * PLAN.md). Bộ lọc của trang (`categoryId`, `priceSegment`, `favoritesOnly`) đọc thẳng từ props mỗi
  * lần vẽ. Chỉ hiện quán trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới
  * ô tìm là danh sách gợi ý (P37); rời ô tìm thì hiện lại bộ lọc và danh sách đầy đủ.
@@ -80,6 +81,7 @@ export function PlaceListContent({
     () => new Map((tagsQuery.data ?? []).map((tag) => [tag.id, tag.name])),
     [tagsQuery.data],
   );
+  const purposeNameById = useMemo(() => purposeNames(tagsQuery.data ?? []), [tagsQuery.data]);
 
   const filtered = useMemo(
     () =>
@@ -187,7 +189,7 @@ export function PlaceListContent({
               isSearching={query.trim() !== ''}
               hasExtraFilter={hasExtraFilter}
               hasAnyPlace={places.length > 0}
-              tagNameById={tagNameById}
+              purposeNameById={purposeNameById}
               emptyTitle={emptyTitle}
               emptyMessage={emptyMessage}
             />

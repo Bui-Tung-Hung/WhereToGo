@@ -177,12 +177,12 @@ Trang chủ (kiểu Clubhouse)
 | U35 | Bản đồ Gần tôi: **MapLibre + OpenFreeMap**. Làm ở `PLAN-Y4.md` |
 | U36 | Lấy toạ độ: **cách A** (lấy link từ màn Chỉ đường hoặc thả ghim của Google Maps, hoặc dán chuỗi "vĩ độ, kinh độ"). Có hướng dẫn ngay trong trang thêm quán, làm theo gợi ý của Claude |
 | U37 | Điểm hứng thú lưu **cả** bảng ghi từng lần vuốt **và** cột tổng (đã xác nhận) |
-| U39 | **Nhóm và nhãn là HAI khái niệm riêng** (cách 2). Nhóm: ít, hiện thành thẻ trên trang chủ, dùng cho các bộ lọc bắt buộc. Nhãn: tự do, chỉ để mô tả thêm và tìm kiếm. User tự thêm được cả hai |
-| U40 | "Du lịch" là nhóm. "Hẹn hò" chỉ là nhãn mô tả |
+| U39 | **Nhóm và nhãn là HAI khái niệm riêng** (cách 2). Nhóm: ít, hiện thành thẻ trên trang chủ, dùng cho các bộ lọc bắt buộc. Nhãn: tự do, chỉ để mô tả thêm và tìm kiếm. User tự thêm được cả hai. **Nhãn đã thành các lựa chọn chia 6 tầng, mỗi lựa chọn chỉ hiện ở vài nhóm; chỉ admin thêm, ở Cài đặt** (P1, P5 `PLAN-Y8.md`, 2026-12-26) |
+| U40 | "Du lịch" là nhóm. "Hẹn hò" chỉ là nhãn mô tả. **Giờ là một lựa chọn của tầng Mục đích** (P2 `PLAN-Y8.md`, 2026-12-26) |
 | U41 | Thứ tự thẻ nhóm trên trang chủ do app tự xếp (tiêu chí chưa chốt) |
 | U42 | Mỗi quán **bắt buộc** thuộc ít nhất 1 nhóm |
 | U43 | Chuyển đổi 4 nhãn cũ: "Ăn uống" tách thành hai nhóm "Quán ăn" và "Quán uống"; "Vui chơi" thành nhóm "Chỗ chơi"; "Du lịch" thành nhóm; "Hẹn hò" giữ là nhãn |
-| U44 | Lọc theo nhãn có ở trang tìm kiếm và trang vuốt thẻ, **không** có ở trang ngẫu nhiên |
+| U44 | Lọc theo nhãn có ở trang tìm kiếm và trang vuốt thẻ, **không** có ở trang ngẫu nhiên. **Bản 0.13.0 chỉ còn lọc theo Mục đích; bộ lọc 6 tầng thay hàng này ở bản 0.14.0** (P18, P19 `PLAN-Y8.md`, 2026-12-26) |
 | U45 | Nhóm ban đầu: Quán ăn, Quán uống, Chỗ chơi, Du lịch (suy ra từ U43) |
 | U38 | Cách làm việc: **C** — user sửa 2 trang Stitch hiện có theo quyết định (có đủ sáng/tối), DB đổi một lần, xây theo từng phần song song với việc user thiết kế các trang sau |
 

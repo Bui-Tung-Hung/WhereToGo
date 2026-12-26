@@ -9,41 +9,41 @@ import { AuthedImage } from '../photos/AuthedImage';
 import { ReviewStatusBadge } from './ReviewStatusBadge';
 import type { PlaceWithRelations } from './types';
 
-/** Số nhãn tối đa hiển thị trực tiếp trên thẻ trước khi gộp thành "+N" (mục 6.6 PLAN.md). */
-const MAX_VISIBLE_TAGS = 3;
+/** Số Mục đích tối đa hiển thị trực tiếp trên thẻ trước khi gộp thành "+N" (mục 6.6 PLAN.md). */
+const MAX_VISIBLE_PURPOSES = 3;
 
 export interface PlaceCardProps {
   place: PlaceWithRelations;
-  /** Tra tên nhãn theo id, để hiển thị tên thay vì id thô. */
-  tagNameById: ReadonlyMap<string, string>;
+  /** Tên các Mục đích theo id (`purposeNames`); lựa chọn thuộc tầng khác không hiện trên thẻ (P15). */
+  purposeNameById: ReadonlyMap<string, string>;
   /** Khoảng cách tới tâm khu vực đang xem (mét); không truyền khi khu vực hoặc quán chưa có vị trí. */
   distanceMeters?: number;
 }
 
-/** Nối tối đa {@link MAX_VISIBLE_TAGS} tên nhãn, phần dư gộp thành `"+N"`. */
-function formatTagNames(
+/** Nối tối đa {@link MAX_VISIBLE_PURPOSES} tên Mục đích, phần dư gộp thành `"+N"`. */
+function formatPurposes(
   tagIds: readonly string[],
-  tagNameById: ReadonlyMap<string, string>,
+  purposeNameById: ReadonlyMap<string, string>,
 ): string {
   const names = tagIds
-    .map((id) => tagNameById.get(id))
+    .map((id) => purposeNameById.get(id))
     .filter((name): name is string => Boolean(name));
   if (names.length === 0) {
     return '';
   }
-  const visible = names.slice(0, MAX_VISIBLE_TAGS);
+  const visible = names.slice(0, MAX_VISIBLE_PURPOSES);
   const extraCount = names.length - visible.length;
   return extraCount > 0 ? `${visible.join(', ')} +${extraCount}` : visible.join(', ');
 }
 
 /**
  * Thẻ địa điểm trong danh sách (mục 6.6 PLAN.md): ảnh đầu tiên 88×88 bên
- * trái, tên/nhãn+giá/sao+trạng thái+nhãn duyệt+khoảng cách bên phải. Chạm vào thẻ mở
+ * trái, tên/Mục đích+giá/sao+trạng thái+nhãn duyệt+khoảng cách bên phải. Chạm vào thẻ mở
  * trang chi tiết.
  */
 export function PlaceCard({
   place,
-  tagNameById,
+  purposeNameById,
   distanceMeters,
 }: PlaceCardProps): React.JSX.Element {
   const navigate = useNavigate();
@@ -60,9 +60,9 @@ export function PlaceCard({
     }
   }
 
-  const tagText = formatTagNames(place.tagIds, tagNameById);
+  const purposeText = formatPurposes(place.tagIds, purposeNameById);
   const priceText = formatVndRange(place.priceMinVnd, place.priceMaxVnd);
-  const row2Text = [tagText, priceText].filter(Boolean).join(' · ');
+  const row2Text = [purposeText, priceText].filter(Boolean).join(' · ');
 
   return (
     <div

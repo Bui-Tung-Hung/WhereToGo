@@ -41,7 +41,7 @@ interface SeenPlaces {
 }
 
 /**
- * Trang vuốt thẻ (U14–U17, mục 6.5 PLAN-UI-1.md): lọc theo nhóm và nhãn, vuốt phải +1 / trái −1
+ * Trang vuốt thẻ (U14–U17, mục 6.5 PLAN-UI-1.md): lọc theo nhóm và Mục đích, vuốt phải +1 / trái −1
  * điểm hứng thú, sao = Yêu thích. Không có thanh dưới; một lần xem kéo dài tới khi về trang chủ
  * (P35). Không loại quán "Đã đi" (U15). Bộ thẻ chỉ gồm quán trong khu vực đang xem; vuốt hết rồi bấm
  * "Tìm xa thêm" thì bộ thẻ mới chỉ gồm quán mới mở thêm (P24, P25 PLAN-Y2.md). Đang xem quán cả nước

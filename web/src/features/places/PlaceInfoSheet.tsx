@@ -7,6 +7,7 @@ import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { groupDistances } from '../group/groupPeople';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
+import { purposeNames } from '../tags/facets';
 import { useTags } from '../tags/tagQueries';
 import { buildGoogleMapsLink } from './buildGoogleMapsLink';
 import { openMapsLink } from './openMapsLink';
@@ -58,8 +59,8 @@ export function PlaceInfoSheet({
     () => (place ? resolvePlaceCategories(place, categories) : []),
     [place, categories],
   );
-  const tagNames = useMemo(
-    () => (place ? tags.filter((tag) => place.tagIds.includes(tag.id)).map((tag) => tag.name) : []),
+  const purposes = useMemo(
+    () => [...purposeNames(tags.filter((tag) => place?.tagIds.includes(tag.id))).values()],
     [place, tags],
   );
 
@@ -103,7 +104,7 @@ export function PlaceInfoSheet({
             <PlaceInfoHeader
               place={place}
               categories={placeCategories}
-              tagNames={tagNames}
+              purposes={purposes}
               distanceText={distanceText}
               groupText={groupText}
             />

@@ -22,8 +22,8 @@ import {
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
 import { alertCircleOutline, lockClosedOutline, trashOutline } from 'ionicons/icons';
-import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm, type FieldErrors } from 'react-hook-form';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
@@ -33,30 +33,45 @@ import { StarRatingInput } from '../../shared/components/StarRatingInput';
 import type { LatLng } from '../../shared/geo/distance';
 import { NOTE_MAX_LENGTH } from '../../shared/hooks/useNoteAlert';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { hasSameIds } from '../../shared/lists/idLists';
 import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
 import { extractFromMapsLink } from '../maps-link/mapsLinkService';
 import type { ParsedMapsLink } from '../maps-link/parseGoogleMapsUrl';
 import { PasteMapsLinkButton } from '../maps-link/PasteMapsLinkButton';
-import { createDefaultWeek } from '../opening-hours/openingHours';
 import { OpeningHoursEditor } from '../opening-hours/OpeningHoursEditor';
 import { useMyProposals, useSubmitEditProposal } from '../proposals/proposalQueries';
 import { getPlaceProposalActions } from '../proposals/proposalState';
 import { canEditPlace } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
-import { TagPicker } from '../tags/TagPicker';
+import {
+  dropHiddenTagIds,
+  formTags,
+  hasPurpose,
+  isMissingPurpose,
+  type PlaceFacets,
+} from '../tags/facets';
+import { useTags } from '../tags/tagQueries';
 import { FieldError } from './FieldError';
+import { buildCreateDefaults, buildEditDefaults } from './placeFormDefaults';
+import { PlaceFormFacets } from './PlaceFormFacets';
 import { PlaceFormLocation } from './PlaceFormLocation';
 import { PlaceFormMessagePage } from './PlaceFormMessagePage';
 import { PlaceFormPhotos } from './PlaceFormPhotos';
 import { useCreatePlace, useDeletePlace, useUpdatePlace } from './placeQueries';
 import { QUERY_KEYS } from './queryKeys';
 import { getPlace } from './placeRepository';
-import { placeFormSchema, placeFormSchemaWithLocation, type PlaceFormValues } from './placeSchema';
+import {
+  placeFormSchema,
+  placeFormSchemaWithLocation,
+  withPurposeRule,
+  type PlaceFormValues,
+} from './placeSchema';
 import type { PhotoUploadProgress, SavePlaceResult } from './placeService';
 import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
-import type { PlaceStatus, PlaceWithRelations } from './types';
+import type { PlaceStatus } from './types';
 import { usePlaceFormPhotos } from './usePlaceFormPhotos';
+import { useScrollToFirstError } from './useScrollToFirstError';
 
 const NOTES_MAX_LENGTH = 5000;
 const STORY_MAX_LENGTH = 5000;
@@ -72,47 +87,8 @@ const FORM_TITLES: Record<PlaceFormMode, string> = {
   propose: 'Đề xuất sửa',
 };
 
-/** Giá trị mặc định khi tạo địa điểm mới (D18: mặc định giờ 08:00–22:00 mọi ngày). */
-function buildCreateDefaults(): PlaceFormValues {
-  return {
-    name: '',
-    address: null,
-    latitude: null,
-    longitude: null,
-    googleMapsUrl: null,
-    googlePlaceRef: null,
-    rating: null,
-    priceMinVnd: null,
-    priceMaxVnd: null,
-    notes: null,
-    story: null,
-    status: 'not_visited',
-    openingHours: createDefaultWeek(),
-    tagIds: [],
-    categoryIds: [],
-  };
-}
-
-/** Giá trị mặc định khi sửa, từ dữ liệu địa điểm đã tải. */
-function buildEditDefaults(place: PlaceWithRelations): PlaceFormValues {
-  return {
-    name: place.name,
-    address: place.address,
-    latitude: place.latitude,
-    longitude: place.longitude,
-    googleMapsUrl: place.googleMapsUrl,
-    googlePlaceRef: place.googlePlaceRef,
-    rating: place.rating,
-    priceMinVnd: place.priceMinVnd,
-    priceMaxVnd: place.priceMaxVnd,
-    notes: place.notes,
-    story: place.story,
-    status: place.status,
-    openingHours: place.openingHours,
-    tagIds: place.tagIds,
-    categoryIds: place.categoryIds,
-  };
-}
+/** Quán mới: chưa có nhóm hay lựa chọn nào lúc mở form. */
+const NO_FACETS: PlaceFacets = { categoryIds: [], tagIds: [] };
 
 export interface PlaceFormPageProps {
   /** `create` = `/places/new`, `edit` = `/places/:id/edit`, `propose` = `/places/:id/propose`. */
@@ -127,7 +103,8 @@ export interface PlaceFormPageProps {
  *   được thì chuyển sang trang sửa; quán chưa duyệt, đã xoá, hoặc đã có đề xuất sửa đang chờ của
  *   mình thì thấy thông báo.
  * - Vị trí: quán mới và quán đang có vị trí thì bắt buộc; quán cũ chưa có thì không (P31, P32
- *   PLAN-Y2.md).
+ *   PLAN-Y2.md). Mục đích cũng vậy (P8 PLAN-Y8.md).
+ * - Bấm Lưu mà có lỗi thì trang cuộn tới lỗi trên cùng (P14 PLAN-Y8.md).
  */
 export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
@@ -161,15 +138,36 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     null,
   );
   const [hasInitializedEdit, setHasInitializedEdit] = useState(false);
+  /** Nhóm và lựa chọn của quán lúc mở form (P11 PLAN-Y8.md). */
+  const [openedFacets, setOpenedFacets] = useState<PlaceFacets>(NO_FACETS);
 
-  const locationRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const isLocationRequired =
     !needsExistingPlace || (existingPlaceQuery.data?.latitude ?? null) !== null;
 
-  const { control, handleSubmit, formState, getValues, setValue, watch, reset } =
+  const tagsQuery = useTags();
+  const allTags = tagsQuery.data;
+  const isPurposeRequired =
+    !needsExistingPlace || (allTags !== undefined && hasPurpose(openedFacets.tagIds, allTags));
+
+  const resolver = useMemo(() => {
+    return zodResolver(
+      withPurposeRule(
+        isLocationRequired ? placeFormSchemaWithLocation : placeFormSchema,
+        ({ categoryIds, tagIds }) =>
+          isPurposeRequired &&
+          isMissingPurpose(tagIds, allTags && formTags(allTags, categoryIds, openedFacets)),
+        allTags ? 'Chọn ít nhất một mục đích' : 'Chưa tải được danh sách mục đích',
+      ),
+    );
+  }, [isLocationRequired, isPurposeRequired, allTags, openedFacets]);
+
+  const { control, handleSubmit, formState, getValues, setValue, trigger, watch, reset } =
     useForm<PlaceFormValues>({
-      resolver: zodResolver(isLocationRequired ? placeFormSchemaWithLocation : placeFormSchema),
+      resolver,
       defaultValues: buildCreateDefaults(),
+      // Trang tự cuộn tới lỗi; để thư viện chọn ô lỗi thì bàn phím bật lên (P14 PLAN-Y8.md).
+      shouldFocusError: false,
     });
 
   // Nạp dữ liệu form khi vào chế độ sửa / đề xuất (chỉ một lần, ngay khi tải xong địa điểm).
@@ -177,6 +175,10 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     if (needsExistingPlace && !hasInitializedEdit && existingPlaceQuery.data) {
       reset(buildEditDefaults(existingPlaceQuery.data));
       setInitialPhotos(existingPlaceQuery.data.photos);
+      setOpenedFacets({
+        categoryIds: existingPlaceQuery.data.categoryIds,
+        tagIds: existingPlaceQuery.data.tagIds,
+      });
       setHasInitializedEdit(true);
     }
   }, [needsExistingPlace, hasInitializedEdit, existingPlaceQuery.data, reset, setInitialPhotos]);
@@ -185,8 +187,18 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const longitude = watch('longitude');
   const priceMinVnd = watch('priceMinVnd');
   const priceMaxVnd = watch('priceMaxVnd');
+  const categoryIds = watch('categoryIds');
 
-  const { isSubmitted } = formState;
+  const { dirtyFields, isSubmitted, submitCount } = formState;
+  useScrollToFirstError(formRef, submitCount);
+
+  // Danh sách lựa chọn vừa tải xong sau lần bấm Lưu đầu thì kiểm lại Mục đích.
+  useEffect(() => {
+    if (isSubmitted) {
+      void trigger('tagIds');
+    }
+  }, [allTags, isSubmitted, trigger]);
+
   const hasUnsavedChanges = formState.isDirty || photos.hasPhotoChanges;
   const isSaving = createPlace.isPending || updatePlace.isPending || submitProposal.isPending;
   const showPersonalFields = mode !== 'propose';
@@ -272,10 +284,10 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
 
   /** Gọi đúng hàm lưu theo chế độ; trả id quán và các ảnh không thêm được. */
   async function saveByMode(
-    values: PlaceFormValues,
+    input: PlaceFormValues,
     onProgress: PhotoUploadProgress,
   ): Promise<SavePlaceResult> {
-    const changes = { input: values, newPhotos: newPhotoFiles, removedPhotos, onProgress };
+    const changes = { input, newPhotos: newPhotoFiles, removedPhotos, onProgress };
     if (mode === 'propose' && id) {
       const note = proposalNote.trim() || null;
       const result = await submitProposal.mutateAsync({ placeId: id, note, ...changes });
@@ -284,11 +296,37 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     if (mode === 'edit' && id) {
       return updatePlace.mutateAsync({ id, ...changes });
     }
-    return createPlace.mutateAsync({ input: values, photos: newPhotoFiles, onProgress });
+    return createPlace.mutateAsync({ input, photos: newPhotoFiles, onProgress });
+  }
+
+  /** Đổi nhóm thì các Mục đích hợp lệ đổi theo, nên kiểm lại nếu đã bấm Lưu. */
+  function handleCategoriesChanged(): void {
+    if (isSubmitted) {
+      void trigger('tagIds');
+    }
+  }
+
+  /**
+   * Có gì để đề xuất không. Nhóm và lựa chọn so theo tập id của dữ liệu sắp gửi, vì bật rồi tắt lại,
+   * hoặc chọn rồi bị ẩn theo nhóm, thì không phải là thay đổi.
+   */
+  function hasChangesToPropose(input: PlaceFormValues): boolean {
+    const hasOtherChanges = Object.keys(dirtyFields).some(
+      (field) => field !== 'categoryIds' && field !== 'tagIds',
+    );
+    return (
+      hasOtherChanges ||
+      photos.hasPhotoChanges ||
+      !hasSameIds(input.categoryIds, openedFacets.categoryIds) ||
+      !hasSameIds(input.tagIds, openedFacets.tagIds)
+    );
   }
 
   async function onSubmit(values: PlaceFormValues): Promise<void> {
-    if (mode === 'propose' && !hasUnsavedChanges) {
+    const knownTags = allTags ?? [];
+    const shownTags = formTags(knownTags, values.categoryIds, openedFacets);
+    const input = { ...values, tagIds: dropHiddenTagIds(values.tagIds, shownTags, knownTags) };
+    if (mode === 'propose' && !hasChangesToPropose(input)) {
       void presentAlert({
         header: FORM_TITLES.propose,
         message: 'Chưa có thay đổi nào để đề xuất.',
@@ -301,7 +339,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
       setUploadProgress({ index: fileIndex, total: newPhotoFiles.length });
     };
     try {
-      const result = await saveByMode(values, onProgress);
+      const result = await saveByMode(input, onProgress);
 
       if (result.photoErrors.length > 0) {
         void presentToast({
@@ -326,13 +364,6 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
       });
     } finally {
       setUploadProgress(null);
-    }
-  }
-
-  /** Thiếu vị trí thì đưa mục Vị trí vào giữa màn hình (P31 PLAN-Y2.md). */
-  function handleInvalid(errors: FieldErrors<PlaceFormValues>): void {
-    if (errors.latitude) {
-      locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -453,7 +484,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
               className="wtg-tap-target"
               strong
               disabled={!isOnline || isSaving}
-              onClick={() => void handleSubmit(onSubmit, handleInvalid)()}
+              onClick={() => void handleSubmit(onSubmit)()}
             >
               {mode === 'propose' ? 'Gửi' : 'Lưu'}
             </IonButton>
@@ -461,7 +492,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         </IonToolbar>
       </IonHeader>
       <IonContent>
-        <div className="wtg-page">
+        <div className="wtg-page" ref={formRef}>
           <div className="wtg-group">
             <p className="wtg-group-title">Google Maps</p>
             <PasteMapsLinkButton onParsed={applyParsedLink} />
@@ -527,7 +558,6 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
           </div>
 
           <PlaceFormLocation
-            ref={locationRef}
             isRequired={isLocationRequired}
             getAddress={() => getValues('address')}
             latitude={latitude}
@@ -552,20 +582,34 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
               control={control}
               name="categoryIds"
               render={({ field }) => (
-                <CategoryPicker value={field.value} onChange={field.onChange} />
+                <CategoryPicker
+                  value={field.value}
+                  onChange={(ids) => {
+                    field.onChange(ids);
+                    handleCategoriesChanged();
+                  }}
+                />
               )}
             />
             <FieldError message={formState.errors.categoryIds?.message} />
           </div>
 
-          <div className="wtg-group">
-            <p className="wtg-group-title">Nhãn</p>
-            <Controller
-              control={control}
-              name="tagIds"
-              render={({ field }) => <TagPicker value={field.value} onChange={field.onChange} />}
-            />
-          </div>
+          <Controller
+            control={control}
+            name="tagIds"
+            render={({ field }) => (
+              <PlaceFormFacets
+                tags={allTags && formTags(allTags, categoryIds, openedFacets)}
+                hasLoadError={tagsQuery.isError && !tagsQuery.isFetching}
+                onRetry={() => void tagsQuery.refetch()}
+                hasCategory={categoryIds.length > 0}
+                value={field.value}
+                onChange={field.onChange}
+                isPurposeRequired={isPurposeRequired}
+                errorMessage={formState.errors.tagIds?.message}
+              />
+            )}
+          />
 
           {showPersonalFields && (
             <>
@@ -625,10 +669,9 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
             )}
           />
           {formState.errors.openingHours && (
-            <p className="wtg-caption" style={{ color: 'var(--ion-color-danger)' }}>
-              {formState.errors.openingHours.message} — kiểm tra các khung giờ bị trùng nhau hoặc
-              sai định dạng.
-            </p>
+            <FieldError
+              message={`${formState.errors.openingHours.message} — kiểm tra các khung giờ bị trùng nhau hoặc sai định dạng.`}
+            />
           )}
 
           {showPersonalFields && (

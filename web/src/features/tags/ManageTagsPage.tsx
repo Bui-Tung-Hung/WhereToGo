@@ -1,8 +1,10 @@
 import {
   IonBackButton,
+  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
   IonItemOption,
   IonItemOptions,
@@ -14,24 +16,39 @@ import {
   IonToolbar,
   useIonAlert,
 } from '@ionic/react';
-import { useMemo } from 'react';
+import { addOutline } from 'ionicons/icons';
+import { useMemo, useState } from 'react';
 import { toUserMessage } from '../../lib/errors';
-import { nameErrorMessage, validateName } from '../../shared/text/nameValidation';
+import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useCategories } from '../categories/categoryQueries';
+import { resolvePlaceCategories } from '../categories/categoryRules';
 import { usePlaces } from '../places/placeQueries';
-import { useDeleteTag, useRenameTag, useTags } from './tagQueries';
+import { findPlacesOnlyWithPurpose, groupByFacet, lastPurposeMessage } from './facets';
+import { TagEditorSheet } from './TagEditorSheet';
+import { useDeleteTag, useTags } from './tagQueries';
+import type { Tag } from './tagRepository';
 
-const MAX_NAME_LENGTH = 50;
+/** Sheet đang mở: thêm mới (`tag` null) hoặc sửa một lựa chọn. */
+interface EditorState {
+  tag: Tag | null;
+}
 
 /**
- * Quản lý nhãn (mục 6.6 PLAN.md): danh sách nhãn kèm số địa điểm đang dùng
- * mỗi nhãn; vuốt trái để "Đổi tên" hoặc "Xoá" (có xác nhận).
+ * Quản lý bộ lọc `#/settings/tags` (mục 3.1 PLAN-Y8.md): các lựa chọn xếp theo tầng, kèm số địa điểm
+ * và các nhóm được hiện; bấm để sửa, nút "Thêm" để tạo, vuốt trái để xoá (chặn khi còn địa điểm chỉ
+ * có đúng mục đích đó — P6). Thao tác ghi bị ẩn/khoá khi offline (D13), và khi chưa có danh sách địa
+ * điểm để kiểm P6.
  */
 export function ManageTagsPage(): React.JSX.Element {
   const { data: tags = [] } = useTags();
-  const { data: places = [] } = usePlaces();
-  const renameTag = useRenameTag();
+  const { data: categories = [] } = useCategories();
+  const placesQuery = usePlaces();
+  const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
   const deleteTag = useDeleteTag();
+  const isOnline = useOnlineStatus();
+  const canWrite = isOnline && placesQuery.data !== undefined;
   const [presentAlert] = useIonAlert();
+  const [editor, setEditor] = useState<EditorState | null>(null);
 
   const placeCountByTagId = useMemo(() => {
     const counts = new Map<string, number>();
@@ -47,53 +64,59 @@ export function ManageTagsPage(): React.JSX.Element {
     void presentAlert({ header: 'Lỗi', message: toUserMessage(error), buttons: ['Đóng'] });
   }
 
-  function handleRename(tagId: string, currentName: string): void {
+  function handleDelete(tag: Tag): void {
+    const onlyHere = findPlacesOnlyWithPurpose(places, tag, tags);
+    if (onlyHere.length > 0) {
+      void presentAlert({
+        header: 'Không xoá được lựa chọn',
+        message: lastPurposeMessage(onlyHere.length),
+        buttons: ['Đóng'],
+      });
+      return;
+    }
     void presentAlert({
-      header: 'Đổi tên nhãn',
-      inputs: [{ name: 'name', type: 'text', value: currentName, attributes: { maxlength: 50 } }],
-      buttons: [
-        { text: 'Huỷ', role: 'cancel' },
-        {
-          text: 'Lưu',
-          handler: (data: { name?: string }) => {
-            // Giống TagPicker: không cho trùng tên nhãn khác; tên rỗng thì bỏ qua.
-            const result = validateName(
-              data.name ?? '',
-              tags.filter((tag) => tag.id !== tagId).map((tag) => tag.name),
-              { maxLength: MAX_NAME_LENGTH },
-            );
-            if (result.kind === 'empty') {
-              return;
-            }
-            if (result.kind !== 'ok') {
-              void presentAlert({
-                header: 'Lỗi',
-                message: nameErrorMessage(result.kind, 'nhãn', MAX_NAME_LENGTH),
-                buttons: ['Đóng'],
-              });
-              return;
-            }
-            renameTag.mutate({ id: tagId, name: result.name }, { onError: showError });
-          },
-        },
-      ],
-    });
-  }
-
-  function handleDelete(tagId: string): void {
-    const count = placeCountByTagId.get(tagId) ?? 0;
-    void presentAlert({
-      header: 'Xoá nhãn',
-      message: `Nhãn sẽ bị gỡ khỏi ${count} địa điểm.`,
+      header: 'Xoá lựa chọn',
+      message: `"${tag.name}" sẽ bị gỡ khỏi ${placeCountByTagId.get(tag.id) ?? 0} địa điểm.`,
       buttons: [
         { text: 'Huỷ', role: 'cancel' },
         {
           text: 'Xoá',
           role: 'destructive',
-          handler: () => deleteTag.mutate(tagId, { onError: showError }),
+          handler: () => deleteTag.mutate(tag.id, { onError: showError }),
         },
       ],
     });
+  }
+
+  function describeCategories(tag: Tag): string {
+    const names = resolvePlaceCategories(tag, categories).map((category) => category.name);
+    return names.length > 0 ? names.join(', ') : 'Chưa hiện ở nhóm nào';
+  }
+
+  function renderTag(tag: Tag): React.JSX.Element {
+    return (
+      <IonItemSliding key={tag.id}>
+        <IonItem
+          button={canWrite}
+          className="wtg-tap-target"
+          onClick={canWrite ? () => setEditor({ tag }) : undefined}
+        >
+          <IonLabel>
+            <h2>{tag.name}</h2>
+            <p className="wtg-caption wtg-row-detail">
+              {placeCountByTagId.get(tag.id) ?? 0} địa điểm · {describeCategories(tag)}
+            </p>
+          </IonLabel>
+        </IonItem>
+        {canWrite && (
+          <IonItemOptions side="end">
+            <IonItemOption color="danger" onClick={() => handleDelete(tag)}>
+              Xoá
+            </IonItemOption>
+          </IonItemOptions>
+        )}
+      </IonItemSliding>
+    );
   }
 
   return (
@@ -103,35 +126,36 @@ export function ManageTagsPage(): React.JSX.Element {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/settings" text="Cài đặt" />
           </IonButtons>
-          <IonTitle>Quản lý nhãn</IonTitle>
+          <IonTitle>Quản lý bộ lọc</IonTitle>
+          {canWrite && (
+            <IonButtons slot="end">
+              <IonButton
+                className="wtg-tap-target"
+                aria-label="Thêm lựa chọn"
+                onClick={() => setEditor({ tag: null })}
+              >
+                <IonIcon icon={addOutline} slot="icon-only" aria-hidden="true" />
+              </IonButton>
+            </IonButtons>
+          )}
         </IonToolbar>
       </IonHeader>
       <IonContent className="wtg-page">
-        {tags.length === 0 ? (
-          <p className="wtg-caption">Chưa có nhãn nào.</p>
-        ) : (
-          <IonList>
-            {tags.map((tag) => (
-              <IonItemSliding key={tag.id}>
-                <IonItem>
-                  <IonLabel>
-                    <p>{tag.name}</p>
-                    <p className="wtg-caption">{placeCountByTagId.get(tag.id) ?? 0} địa điểm</p>
-                  </IonLabel>
-                </IonItem>
-                <IonItemOptions side="end">
-                  <IonItemOption onClick={() => handleRename(tag.id, tag.name)}>
-                    Đổi tên
-                  </IonItemOption>
-                  <IonItemOption color="danger" onClick={() => handleDelete(tag.id)}>
-                    Xoá
-                  </IonItemOption>
-                </IonItemOptions>
-              </IonItemSliding>
-            ))}
-          </IonList>
-        )}
+        {tags.length === 0 && <p className="wtg-caption">Chưa có lựa chọn nào.</p>}
+        {groupByFacet(tags).map((group) => (
+          <div key={group.facet.id} className="wtg-group">
+            <p className="wtg-group-title">{group.facet.label}</p>
+            <IonList>{group.tags.map(renderTag)}</IonList>
+          </div>
+        ))}
       </IonContent>
+      <TagEditorSheet
+        isOpen={editor !== null}
+        tag={editor?.tag ?? null}
+        tags={tags}
+        places={places}
+        onDidDismiss={() => setEditor(null)}
+      />
     </IonPage>
   );
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { placeFormSchema, placeFormSchemaWithLocation, type PlaceFormValues } from './placeSchema';
+import {
+  placeFormSchema,
+  placeFormSchemaWithLocation,
+  withPurposeRule,
+  type PlaceFormValues,
+} from './placeSchema';
 
 /** Một bộ giá trị form hợp lệ tối thiểu; `overrides` ghi đè từng trường. */
 function makeValues(overrides: Partial<PlaceFormValues> = {}): PlaceFormValues {
@@ -94,5 +99,40 @@ describe('placeFormSchemaWithLocation', () => {
 
   it('schema gốc vẫn nhận quán cũ chưa có vị trí (L2)', () => {
     expect(placeFormSchema.safeParse(makeValues()).success).toBe(true);
+  });
+});
+
+describe('withPurposeRule', () => {
+  const PURPOSE_ERROR = 'Chọn ít nhất một mục đích';
+  const purposeId = crypto.randomUUID();
+  const schema = withPurposeRule(
+    placeFormSchemaWithLocation,
+    ({ tagIds }) => !tagIds.includes(purposeId),
+    PURPOSE_ERROR,
+  );
+  const location = { latitude: 10.77253, longitude: 106.69804 };
+
+  function errorsOf(values: PlaceFormValues): [PropertyKey | undefined, string][] {
+    const issues = schema.safeParse(values).error?.issues ?? [];
+    return issues.map((issue) => [issue.path[0], issue.message]);
+  }
+
+  it('F7. thiếu Mục đích báo cùng lúc với thiếu tên và vị trí', () => {
+    expect(errorsOf(makeValues({ name: '' }))).toEqual([
+      ['name', 'Tên không được để trống'],
+      ['latitude', 'Cần có vị trí của quán'],
+      ['tagIds', PURPOSE_ERROR],
+    ]);
+  });
+
+  it('F7. chưa chọn nhóm thì chỉ báo thiếu nhóm', () => {
+    expect(errorsOf(makeValues({ ...location, categoryIds: [] }))).toEqual([
+      ['categoryIds', 'Chọn ít nhất một nhóm'],
+    ]);
+  });
+
+  it('F7. có Mục đích thì hợp lệ; schema không gắn điều kiện thì như cũ', () => {
+    expect(errorsOf(makeValues({ ...location, tagIds: [purposeId] }))).toEqual([]);
+    expect(placeFormSchemaWithLocation.safeParse(makeValues(location)).success).toBe(true);
   });
 });

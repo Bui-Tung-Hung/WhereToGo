@@ -40,17 +40,18 @@ export function VersionDetailPage(): React.JSX.Element {
   const versionQuery = usePlaceVersion(versionId);
   const placeQuery = usePlace(id);
   const { data: categories = [] } = useCategories();
-  const { data: tags = [] } = useTags();
+  const tagsQuery = useTags();
   const restoreVersion = useRestorePlaceVersion();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
 
   const version = versionQuery.data;
   const place = placeQuery.data;
+  const tags = tagsQuery.data;
   const isOtherPlace = version !== undefined && version.placeId !== id;
   const title = version && !isOtherPlace ? `Bản ${version.versionNo}` : 'Phiên bản';
   const diff =
-    version && place
+    version && place && tags
       ? diffPlacePayloads(placeToPayload(place), version.snapshot, buildDiffNames(categories, tags))
       : null;
 
@@ -100,8 +101,8 @@ export function VersionDetailPage(): React.JSX.Element {
         />
       );
     }
-    const error = versionQuery.error ?? placeQuery.error;
-    if (error && (!version || !place)) {
+    const error = versionQuery.error ?? placeQuery.error ?? tagsQuery.error;
+    if (error && (!version || !place || !tags)) {
       return (
         <EmptyState
           icon={alertCircleOutline}

@@ -1,6 +1,6 @@
 import { IonButton, IonIcon, useIonAlert } from '@ionic/react';
 import { closeOutline, locateOutline, searchOutline } from 'ionicons/icons';
-import { useState, type Ref } from 'react';
+import { useState } from 'react';
 import { toUserMessage } from '../../lib/errors';
 import type { LatLng } from '../../shared/geo/distance';
 import { simplifyAddress } from '../address-search/addressQuery';
@@ -9,8 +9,6 @@ import { getCurrentPosition } from '../location/geolocation';
 import { FieldError } from './FieldError';
 
 export interface PlaceFormLocationProps {
-  /** Gắn vào khung của mục, để trang cuộn tới khi thiếu vị trí. */
-  ref?: Ref<HTMLDivElement>;
   latitude: number | null;
   longitude: number | null;
   isRequired: boolean;
@@ -33,7 +31,6 @@ interface PickedAddress extends LatLng {
  * xoá. Link Google Maps có toạ độ thì form tự điền, không qua đây.
  */
 export function PlaceFormLocation({
-  ref,
   latitude,
   longitude,
   isRequired,
@@ -76,7 +73,7 @@ export function PlaceFormLocation({
   }
 
   return (
-    <div className="wtg-group" ref={ref}>
+    <div className="wtg-group">
       <p className="wtg-group-title">{isRequired ? 'Vị trí *' : 'Vị trí'}</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <IonButton

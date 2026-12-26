@@ -5,22 +5,23 @@ import {
   type OpeningHours,
 } from '../opening-hours/openingHours';
 import type { PlacePayload, PlacePayloadPhoto } from '../places/placePayload';
+import { FACETS, namesByFacet, type FacetId } from '../tags/facets';
+import type { Tag } from '../tags/tagRepository';
 import { formatVndRange } from '../../shared/money/vnd';
 
 /** Chữ hiện cho giá trị trống (P5 PLAN-SELFHOST-2C.md). */
 export const EMPTY_VALUE = '(trống)';
 const NO_OPENING_HOURS = '(chưa có)';
 const DELETED_CATEGORY = '(nhóm đã xoá)';
-const DELETED_TAG = '(nhãn đã xoá)';
 const COORDINATE_DIGITS = 6;
 
-/** Tên nhóm và nhãn theo id, để hiện tên thay vì id. */
+/** Tên nhóm theo id và mọi lựa chọn của bộ lọc, để hiện tên thay vì id. */
 export interface PlaceDiffNames {
   categories: Readonly<Record<string, string>>;
-  tags: Readonly<Record<string, string>>;
+  tags: readonly Tag[];
 }
 
-/** Các mục được so, theo thứ tự hiện. */
+/** Các mục được so, theo thứ tự hiện; mỗi tầng của bộ lọc là một mục (P17 PLAN-Y8.md). */
 export type PlaceDiffKey =
   | 'name'
   | 'address'
@@ -31,7 +32,7 @@ export type PlaceDiffKey =
   | 'openingHours'
   | 'story'
   | 'categories'
-  | 'tags';
+  | FacetId;
 
 /** Một mục khác nhau, cả hai bên đã đổi sang chuỗi hiển thị. */
 export interface PlaceFieldChange {
@@ -58,7 +59,7 @@ export interface PlaceDiff {
   hasChanges: boolean;
 }
 
-/** Một mục so: nhãn và cách đổi dữ liệu quán sang chuỗi hiển thị. */
+/** Một mục so: tên mục và cách đổi dữ liệu quán sang chuỗi hiển thị. */
 interface DiffField {
   key: PlaceDiffKey;
   label: string;
@@ -85,18 +86,23 @@ function formatOpeningHours(hours: OpeningHours | null): string {
   );
 }
 
-function formatNames(
-  ids: readonly string[],
-  names: Readonly<Record<string, string>>,
-  deletedLabel: string,
-): string {
+function formatCategories(ids: readonly string[], names: Readonly<Record<string, string>>): string {
   if (ids.length === 0) {
     return EMPTY_VALUE;
   }
   return ids
-    .map((id) => names[id] ?? deletedLabel)
+    .map((id) => names[id] ?? DELETED_CATEGORY)
     .sort((a, b) => a.localeCompare(b, 'vi'))
     .join(', ');
+}
+
+/**
+ * Các lựa chọn thuộc một tầng. Lựa chọn đã bị xoá thì bỏ qua, vì duyệt hay khôi phục đều bỏ qua nó
+ * (P17 PLAN-Y8.md).
+ */
+function formatFacet(tagIds: readonly string[], tags: readonly Tag[], facetId: FacetId): string {
+  const line = namesByFacet(tagIds, tags).find(({ facet }) => facet.id === facetId);
+  return line ? line.names.join(', ') : EMPTY_VALUE;
 }
 
 /** Thứ tự và cách hiện các mục (P5 PLAN-SELFHOST-2C.md). */
@@ -120,13 +126,13 @@ const DIFF_FIELDS: readonly DiffField[] = [
   {
     key: 'categories',
     label: 'Nhóm',
-    format: (p, names) => formatNames(p.category_ids, names.categories, DELETED_CATEGORY),
+    format: (p, names) => formatCategories(p.category_ids, names.categories),
   },
-  {
-    key: 'tags',
-    label: 'Nhãn',
-    format: (p, names) => formatNames(p.tag_ids, names.tags, DELETED_TAG),
-  },
+  ...FACETS.map((facet): DiffField => ({
+    key: facet.id,
+    label: facet.label,
+    format: (p, names) => formatFacet(p.tag_ids, names.tags, facet.id),
+  })),
 ];
 
 function diffPhotos(
@@ -144,16 +150,14 @@ function diffPhotos(
   };
 }
 
-/**
- * Đổi danh sách nhóm và nhãn (`{ id, name }`) sang bản ghi id → tên cho `diffPlacePayloads`.
- */
+/** Gom danh sách nhóm và lựa chọn của bộ lọc thành dữ liệu tra tên cho `diffPlacePayloads`. */
 export function buildDiffNames(
   categories: readonly { id: string; name: string }[],
-  tags: readonly { id: string; name: string }[],
+  tags: readonly Tag[],
 ): PlaceDiffNames {
   return {
     categories: Object.fromEntries(categories.map((item) => [item.id, item.name])),
-    tags: Object.fromEntries(tags.map((item) => [item.id, item.name])),
+    tags,
   };
 }
 
@@ -163,7 +167,8 @@ export function buildDiffNames(
  *
  * @param before Dữ liệu bên trước (thường là nội dung hiện tại của quán).
  * @param after Dữ liệu bên sau (đề xuất, hoặc ảnh chụp của một phiên bản).
- * @param names Tên nhóm và nhãn theo id.
+ * @param names Kết quả `buildDiffNames`; danh sách lựa chọn phải tải xong, nếu không các tầng sẽ
+ *   bị coi là trống.
  */
 export function diffPlacePayloads(
   before: PlacePayload,

@@ -13,7 +13,7 @@ export function hasRole(role: Role, required: Role): boolean {
   return ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(required);
 }
 
-/** Được tạo, sửa, xoá nhóm và nhãn chung không (P13: chỉ admin). */
+/** Được tạo, sửa, xoá nhóm và lựa chọn của bộ lọc không (P13: chỉ admin). */
 export function canManageTaxonomy(role: Role): boolean {
   return hasRole(role, 'admin');
 }

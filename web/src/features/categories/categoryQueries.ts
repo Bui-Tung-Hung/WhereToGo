@@ -14,12 +14,16 @@ export function useCategories() {
   return useQuery({ queryKey: QUERY_KEYS.categories, queryFn: listCategories });
 }
 
-/** Làm mới `['categories']` và `['places']` (địa điểm hiển thị tên nhóm nên cần làm mới cùng). */
+/**
+ * Làm mới `['categories']`, `['places']` (địa điểm hiển thị tên nhóm) và `['tags']` (nhóm mới tự có
+ * lựa chọn, nhóm bị xoá thì mất khỏi danh sách nhóm của lựa chọn — P4 PLAN-Y8.md).
+ */
 function useInvalidateCategories(): () => void {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.categories });
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.places });
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags });
   };
 }
 

@@ -66,7 +66,7 @@ export function SwipeEmptyState({
           <EmptyState
             icon={searchOutline}
             title="Không có địa điểm nào khớp bộ lọc"
-            message="Thử chọn nhóm hoặc nhãn khác."
+            message="Thử chọn nhóm khác hoặc bớt bộ lọc."
           />
         );
       case 'finished':

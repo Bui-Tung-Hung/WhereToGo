@@ -91,6 +91,12 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
 14. `supabase/migrations/20261221000100_management_reads.sql` (hàm đọc cho trang quản lý, `docs/PLAN-SELFHOST-2C.md`).
 15. `supabase/migrations/20261223000100_open_registration.sql` (giới hạn, kiểm dữ liệu, chặn và xoá tài khoản, siết quyền, `docs/PLAN-SELFHOST-2D.md`). File kiểm tra: `supabase/checks/20261223000100_verify.sql`.
 16. `supabase/migrations/20261223000200_tighten_place_checks.sql` (siết phép kiểm link, tên, giá, toạ độ; lưu tên người được nhắc trong nhật ký, `docs/PLAN-SELFHOST-2E.md`). File kiểm tra: `supabase/checks/20261223000200_verify.sql`.
+17. `supabase/migrations/20261226000100_place_facets.sql` (bộ lọc 6 tầng: tầng của mỗi nhãn, nhãn hiện ở nhóm nào, 32 lựa chọn ban đầu, `docs/PLAN-Y8.md`). Chạy trước khi đưa bản web 0.13.0 lên. File kiểm tra: `supabase/checks/20261226000100_verify.sql`. **Cần có đủ 4 nhóm** Quán ăn, Quán uống, Chỗ chơi, Du lịch; thiếu thì file tự dừng và không đổi gì. Database mới dựng chưa có nhóm nào, nên chạy đoạn này trước:
+
+    ```sql
+    insert into public.categories (name)
+    values ('Quán ăn'), ('Quán uống'), ('Chỗ chơi'), ('Du lịch');
+    ```
 
 ## Bước 6 — Khoá mã hoá refresh token
 

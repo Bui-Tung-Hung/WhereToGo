@@ -30,6 +30,11 @@ body {
   line-height: 1.4;
 }
 
+/* Dòng phụ trong một dòng danh sách: màu mặc định của Ionic quá nhạt. */
+ion-label p.wtg-row-detail {
+  color: var(--ion-color-medium);
+}
+
 .wtg-group-title {
   font-size: 12px;
   line-height: 1.4;

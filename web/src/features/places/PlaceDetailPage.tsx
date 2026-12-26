@@ -20,7 +20,7 @@ import {
   star,
   starOutline,
 } from 'ionicons/icons';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toUserMessage } from '../../lib/errors';
 import { EmptyState } from '../../shared/components/EmptyState';
@@ -43,6 +43,7 @@ import { AddVisitSheet } from '../visits/AddVisitSheet';
 import { VisitLog } from '../visits/VisitLog';
 import { buildGoogleMapsLink } from './buildGoogleMapsLink';
 import { openMapsLink } from './openMapsLink';
+import { PlaceFacetLines } from './PlaceFacetLines';
 import { PersonalStateSheet } from './PersonalStateSheet';
 import { usePlace, useSetFavorite } from './placeQueries';
 import { ReviewStatusBadge } from './ReviewStatusBadge';
@@ -54,7 +55,7 @@ const ERROR_TOAST_MS = 2500;
 
 /**
  * Chi tiết một địa điểm (mục 6.6 PLAN.md, mục 6.7 PLAN-UI-1.md): ảnh → tên → nhãn duyệt/trạng
- * thái/sao → khung "Duyệt quán" (P1 PLAN-SELFHOST-2B.md) → nhóm → nhãn → thông tin (địa chỉ/giá/
+ * thái/sao → khung "Duyệt quán" (P1 PLAN-SELFHOST-2B.md) → nhóm → đặc điểm → thông tin (địa chỉ/giá/
  * khoảng cách) → giờ mở cửa → câu chuyện → ghi chú của bạn → các lần đi → "Góp ý cho quán"
  * (người không sửa thẳng được, P6 và P7 PLAN-SELFHOST-2C.md) → "Quản lý" (manager/admin: "Lịch sử
  * phiên bản", P9 PLAN-SELFHOST-2C.md); header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người sửa được quán) hoặc "Sửa đánh
@@ -76,7 +77,6 @@ export function PlaceDetailPage(): React.JSX.Element {
   const { user } = useAuth();
   const { data: role = 'user' } = useMyRole();
 
-  const tagNameById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
   const place = placeQuery.data;
   // Khoảng cách chỉ là thông tin phụ: không bật hộp xin quyền vị trí ở trang này.
   const distanceText = usePlaceDistance(place ?? null);
@@ -145,9 +145,6 @@ export function PlaceDetailPage(): React.JSX.Element {
   const canEdit = canEditPlace(place, role, user?.id ?? null);
   const isDeleted = place.deletedAt !== null;
   const placeCategories = resolvePlaceCategories(place, categories);
-  const tagNames = place.tagIds
-    .map((tagId) => tagNameById.get(tagId))
-    .filter((name): name is string => Boolean(name));
 
   return (
     <IonPage>
@@ -215,15 +212,7 @@ export function PlaceDetailPage(): React.JSX.Element {
             </div>
           )}
 
-          {tagNames.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-              {tagNames.map((name) => (
-                <IonBadge key={name} color="light">
-                  {name}
-                </IonBadge>
-              ))}
-            </div>
-          )}
+          <PlaceFacetLines tagIds={place.tagIds} tags={tags} />
 
           <div className="wtg-group" style={{ marginTop: 24 }}>
             <p className="wtg-group-title">Thông tin</p>

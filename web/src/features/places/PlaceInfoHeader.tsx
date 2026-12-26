@@ -8,15 +8,15 @@ import { AuthedImage } from '../photos/AuthedImage';
 import { getCoverPhoto, limitChips } from './placeDisplay';
 import type { PlaceWithRelations } from './types';
 
-/** Số chip tối đa (nhóm + nhãn) trong hàng tiêu đề; phần dư gộp thành "+N". */
+/** Số chip tối đa (nhóm + Mục đích) trong hàng tiêu đề; phần dư gộp thành "+N". */
 const MAX_CHIPS = 3;
 
 export interface PlaceInfoHeaderProps {
   place: PlaceWithRelations;
   /** Các nhóm của địa điểm, đã sắp (`resolvePlaceCategories`). */
   categories: readonly Category[];
-  /** Tên các nhãn của địa điểm, theo thứ tự danh sách nhãn. */
-  tagNames: readonly string[];
+  /** Tên các Mục đích của địa điểm, theo thứ tự trong tầng (P15 PLAN-Y8.md). */
+  purposes: readonly string[];
   /** Khoảng cách tới vị trí hiện tại (ví dụ "3,4 km"), `null` nếu chưa biết. */
   distanceText: string | null;
   /** Mỗi người trong nhóm phải đi bao xa (P29 PLAN-Y4.md); không có nhóm thì bỏ trống. */
@@ -24,19 +24,19 @@ export interface PlaceInfoHeaderProps {
 }
 
 /**
- * Phần đầu bảng trượt lên (mục 6.4 PLAN-UI-1.md): ảnh bìa, chip nhóm/nhãn, tên, giá (kèm khoảng
+ * Phần đầu bảng trượt lên (mục 6.4 PLAN-UI-1.md): ảnh bìa, chip nhóm/Mục đích, tên, giá (kèm khoảng
  * cách nếu có), số km từng người trong nhóm, địa chỉ và huy hiệu giờ mở cửa.
  */
 export function PlaceInfoHeader({
   place,
   categories,
-  tagNames,
+  purposes,
   distanceText,
   groupText,
 }: PlaceInfoHeaderProps): React.JSX.Element {
   const cover = getCoverPhoto(place);
   const categoryNames = categories.map((category) => category.name);
-  const chips = limitChips([...categoryNames, ...tagNames], MAX_CHIPS);
+  const chips = limitChips([...categoryNames, ...purposes], MAX_CHIPS);
   const priceText = formatVndRange(place.priceMinVnd, place.priceMaxVnd);
   const priceLine = [priceText, distanceText ? `cách bạn ${distanceText}` : null]
     .filter(Boolean)

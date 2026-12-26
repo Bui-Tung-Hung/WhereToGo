@@ -35,7 +35,7 @@ const TOAST_DURATION_MS = 2000;
  * Trang Cài đặt (mục 6.6 PLAN.md): tài khoản, vai trò (P19 PLAN-SELFHOST-2A.md) và mã tài khoản
  * để gửi khi yêu cầu xoá (P11 PLAN-SELFHOST-2D.md), "Đóng góp"
  * (Đề xuất của tôi) và "Quản lý" (manager/admin: hàng chờ duyệt kèm số chờ, quán đã xoá; admin
- * thêm người dùng, nhật ký — P2 PLAN-SELFHOST-2C.md), quản lý dữ liệu (nhóm và nhãn — chỉ admin,
+ * thêm người dùng, nhật ký — P2 PLAN-SELFHOST-2C.md), quản lý dữ liệu (nhóm và bộ lọc — chỉ admin,
  * P13; ảnh lưu tạm), thông tin ứng dụng kèm chính sách quyền riêng tư, và đăng xuất. Mở từ avatar ở trang chủ và trang vuốt
  * thẻ (U2), có nút quay lại trang chủ. Chưa biết vai trò thì coi là `user`.
  */
@@ -143,7 +143,7 @@ export function SettingsPage(): React.JSX.Element {
             <p className="wtg-group-title">Dữ liệu</p>
             <IonList inset>
               {canManage && <SettingsLinkItem label="Quản lý nhóm" to="/settings/categories" />}
-              {canManage && <SettingsLinkItem label="Quản lý nhãn" to="/settings/tags" />}
+              {canManage && <SettingsLinkItem label="Quản lý bộ lọc" to="/settings/tags" />}
               <IonItem
                 lines="none"
                 button
