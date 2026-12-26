@@ -10,8 +10,6 @@ import {
   IonRefresherContent,
   IonTitle,
   IonToolbar,
-  useIonRouter,
-  useIonViewWillEnter,
   type RefresherCustomEvent,
 } from '@ionic/react';
 import { addOutline, peopleOutline } from 'ionicons/icons';
@@ -19,6 +17,7 @@ import { useMemo, useState } from 'react';
 import type { LatLng } from '../../shared/geo/distance';
 import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
+import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import type { PriceSegment } from '../../shared/money/priceSegments';
 import { resolveCategoryIcon } from '../categories/categoryIcons';
@@ -58,19 +57,6 @@ function useHasBeenShown(isShown: boolean): boolean {
     setHasBeenShown(true);
   }
   return hasBeenShown || isShown;
-}
-
-/**
- * Gọi `onOpen` mỗi lần người dùng mở trang. Bấm ‹ thì Ionic chỉ ẩn trang và giữ nguyên trạng thái, nên
- * lần mở sau phải tự đưa về ban đầu. Quay lại từ trang mở sau nó (trang chi tiết) thì không tính.
- */
-function useOnPageOpen(onOpen: () => void): void {
-  const { routeAction } = useIonRouter().routeInfo;
-  useIonViewWillEnter(() => {
-    if (routeAction === 'push') {
-      onOpen();
-    }
-  }, [routeAction, onOpen]);
 }
 
 /** Các ghim của những quán có vị trí, mang biểu tượng của nhóm đầu tiên (P13). */

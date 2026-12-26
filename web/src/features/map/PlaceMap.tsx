@@ -1,10 +1,11 @@
 import { IonIcon, IonSpinner } from '@ionic/react';
 import { locateOutline } from 'ionicons/icons';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { averagePoint, type LatLng } from '../../shared/geo/distance';
 import { hexAreaOutline } from '../../shared/geo/hexLayers';
 import { useIsPageActive } from '../../shared/hooks/useIsPageActive';
 import { useKeepTouchesInside } from '../../shared/hooks/useKeepTouchesInside';
+import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { PersonPin } from '../group/PersonPin';
 import { scopeKey, type GroupPerson, type ResolvedScope } from '../place-scope/placeScope';
 import { AreaOutline } from './AreaOutline';
@@ -47,15 +48,18 @@ const VISIBLE_ABOVE_SHEET = 0.4;
 /** Khu vực mà bản đồ đã dời tới, để biết lúc nào phải dời tiếp. */
 interface ShownArea {
   key: string;
+  /** Từ lúc xem khu vực này đã từng có ghim, kể cả khi bộ lọc đang ẩn hết. */
   hadPins: boolean;
 }
 
 /**
- * Dời bản đồ khi đổi khu vực, hoặc khi có ghim lần đầu mà khu vực không có lục giác; đổi bộ lọc thì
- * không dời (P16 PLAN-Y4.md). Trang đang ẩn thì chờ tới lúc hiện lại, vì lúc ẩn khung bản đồ không có
- * kích thước.
+ * Dời bản đồ khi mở trang, khi đổi khu vực, hoặc khi có ghim lần đầu mà khu vực không có lục giác; đổi bộ
+ * lọc thì không dời (P16 PLAN-Y4.md). Mở trang thì dời ngay lúc trang bắt đầu hiện, không có chuyển động
+ * (P36). Các lần khác mà trang đang ẩn thì chờ tới lúc hiện lại, vì lúc ẩn khung bản đồ không có kích
+ * thước.
  *
- * @param isActive - `false` thì chưa dời, chờ tới khi `true`.
+ * @param isActive - `false` thì chưa dời theo khu vực, chờ tới khi `true`. Mở trang thì không xét, vì lúc
+ *   đó giá trị này còn là của lần xem trước.
  */
 function useFollowScope(
   opened: OpenedMap | null,
@@ -68,32 +72,52 @@ function useFollowScope(
   const key = scopeKey(scope);
   const isFramedByPins = scope.kind !== 'near';
 
+  const showArea = useCallback(
+    ({ map }: OpenedMap, animate: boolean): void => {
+      const { clientWidth, clientHeight } = map.getContainer();
+      if (clientWidth === 0 || clientHeight === 0) {
+        return;
+      }
+      const shown = shownAreaRef.current;
+      // Ghi nhớ trước khi gọi `resize()`: hàm đó luôn phát sự kiện `resize` mà `follow` đang nghe.
+      shownAreaRef.current = {
+        key,
+        hadPins: hasPins || (shown?.key === key && shown.hadPins),
+      };
+      map.resize();
+      map.fitBounds(framing.bounds, { ...framing.options, animate });
+    },
+    [key, hasPins, framing],
+  );
+
+  useOnPageOpen(() => {
+    if (opened) {
+      showArea(opened, false);
+    }
+  });
+
   useEffect(() => {
     if (!opened || !isActive) {
       return undefined;
     }
-    const { map } = opened;
+    const target = opened;
 
     function follow(): void {
-      const { clientWidth, clientHeight } = map.getContainer();
       const shown = shownAreaRef.current;
       const isSameArea = shown?.key === key;
       const hasFirstPins = isFramedByPins && hasPins && !shown?.hadPins;
-      if (clientWidth === 0 || clientHeight === 0 || (isSameArea && !hasFirstPins)) {
-        return;
+      if (!isSameArea || hasFirstPins) {
+        showArea(target, shown !== null);
       }
-      shownAreaRef.current = { key, hadPins: hasPins };
-      map.resize();
-      map.fitBounds(framing.bounds, { ...framing.options, animate: shown !== null });
     }
 
     follow();
     // Trang có thể đang bị ẩn mà Ionic không báo; khung có kích thước trở lại thì mới dời được.
-    map.on('resize', follow);
+    target.map.on('resize', follow);
     return () => {
-      map.off('resize', follow);
+      target.map.off('resize', follow);
     };
-  }, [opened, isActive, key, isFramedByPins, hasPins, framing]);
+  }, [opened, isActive, key, isFramedByPins, hasPins, showArea]);
 }
 
 /** Đưa ghim vào giữa phần bản đồ còn thấy phía trên bảng thông tin, giữ mức phóng (P14). */

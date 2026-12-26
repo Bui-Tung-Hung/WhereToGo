@@ -118,6 +118,15 @@ Ba chỗ dưới đây chỉ lộ ra khi chạy thật và phải đổi kế ho
 - **P4:** dữ liệu gốc xếp một số quán cà phê, quán trà, tiệm bánh vào loại "cửa hàng", nên còn sót biểu tượng. Giờ bỏ nốt theo `subclass`.
 - **P16:** vị trí về lúc trang đang ẩn thì bản đồ dời sai khung. Giờ chờ khung có kích thước rồi mới dời.
 
+### 1.6 Sửa sau REVIEW (2026-12-26, web 0.12.1)
+
+REVIEW thấy 11 chỗ lệch chưa ghi (danh sách ở mục Kết quả). User chọn sửa lệch 1, các chỗ còn lại để nguyên. P37 tìm ra khi viết P36: hai lỗi dùng chung một chỗ nhận biết "mở trang", sửa P36 mà bỏ P37 thì vuốt về từ trang chi tiết sẽ mất chỗ đang xem trên bản đồ.
+
+| # | Hạng mục | Lỗi và cách sửa |
+|---|---|---|
+| P36 | Mở lại "Gần tôi" thì bản đồ về đúng khu vực | **Lỗi:** đã kéo hoặc phóng bản đồ, bấm ‹ rồi bấm lại thẻ "Gần tôi" thì bản đồ vẫn ở chỗ đã kéo, có khi không còn ghim nào trên màn hình, trong khi P16 ghi mở trang thì bản đồ tự về khu vực đang xem. **Sửa:** mỗi lần mở trang, bản đồ về khu vực đang xem ngay khi trang bắt đầu hiện, không có chuyển động. Đổi qua lại với danh sách, đổi bộ lọc thì vẫn giữ chỗ đang xem như hiện nay |
+| P37 | Vuốt về từ trang mở sau "Gần tôi" thì giữ phần đang xem | **Lỗi (đã dựng lại ở 0.12.0):** đang xem danh sách, mở một quán rồi **vuốt mép trái** để về thì ra bản đồ; bấm ‹ thì vẫn ra danh sách, đúng P9 ở mục 1.5. Lúc bắt đầu vuốt, app nhận nhầm là người dùng mở trang. **Sửa:** vuốt về, vuốt nửa chừng rồi thả, hay bấm ‹ đều giữ nguyên phần đang xem (bản đồ hoặc danh sách) và chỗ đang xem trên bản đồ |
+
 ---
 
 ## 2. Những gì đã kiểm (2026-12-25)
@@ -179,7 +188,7 @@ Chỉ `mapLibrary.ts` nạp thư viện lúc chạy, bằng `import()`; các fil
 | `MapMarker.tsx` | Gắn nội dung React vào bản đồ: tạo một `div` một lần, thêm `Marker`, vẽ con bằng `createPortal`; đổi toạ độ thì `setLngLat`; gỡ thì `remove()` |
 | `PlacePin.tsx` | Ghim quán: `<button>` vùng bấm 44 × 44, `aria-label` là tên quán, biểu tượng nhóm; ghim đang chọn to hơn và nằm trên |
 | `AreaOutline.tsx` | Vẽ và cập nhật viền lục giác bằng một nguồn GeoJSON, một lớp nền rất nhạt và một lớp viền. Nối thêm đỉnh đầu vào cuối để khép vòng; toạ độ theo thứ tự kinh độ, vĩ độ. Thêm lại nguồn và lớp ở mỗi sự kiện `style.load`, vì đổi sáng/tối làm mất chúng |
-| `PlaceMap.tsx` | Ghép các phần trên. Props: `theme`, `scope`, `pins`, `userPosition`, `selectedPlaceId`, `onSelect`, `onStatusChange`, `children` (phần nằm đè lên bản đồ). Dời bản đồ (P16) khi `scopeKey` khác với lần dời gần nhất, hoặc khi có ghim lần đầu mà khu vực không có lục giác. Trang đang ẩn thì chờ tới khi `isActive`, gọi `map.resize()` rồi mới dời. Lần dời đầu không có chuyển động. Khi chọn ghim: phần còn thấy là từ mép trên bản đồ tới 40% chiều cao màn hình (bảng cao 60%), `panTo` với `offset` để ghim vào giữa phần đó. Đang `loading` thì có vòng xoay "Đang mở bản đồ". Có nút ◎. Dùng `useKeepTouchesInside`. Nơi gọi đặt `key` theo số lần thử lại |
+| `PlaceMap.tsx` | Ghép các phần trên. Props: `theme`, `scope`, `pins`, `userPosition`, `selectedPlaceId`, `onSelect`, `onStatusChange`, `children` (phần nằm đè lên bản đồ). Dời bản đồ (P16) khi `scopeKey` khác với lần dời gần nhất, hoặc khi có ghim lần đầu mà khu vực không có lục giác. Trang đang ẩn thì chờ tới khi `isActive`, gọi `map.resize()` rồi mới dời. (**P36 thêm:** mỗi lần mở trang, xem mục 3.7.) Lần dời đầu không có chuyển động. Khi chọn ghim: phần còn thấy là từ mép trên bản đồ tới 40% chiều cao màn hình (bảng cao 60%), `panTo` với `offset` để ghim vào giữa phần đó. Đang `loading` thì có vòng xoay "Đang mở bản đồ". Có nút ◎. Dùng `useKeepTouchesInside`. Nơi gọi đặt `key` theo số lần thử lại |
 | `map.css` | Màu ghim, chấm vị trí, nút đè lên bản đồ; dòng ghi nguồn chừa `safe-area` dưới khi không có phần dưới bản đồ |
 
 ### 3.3 Chặng A: các trang
@@ -263,6 +272,21 @@ Chỉ `mapLibrary.ts` nạp thư viện lúc chạy, bằng `import()`; các fil
 | `web/src/features/map/mapStyle.ts` | P35: bỏ hẳn lớp có `source-layer` là `transportation` mà điều kiện lọc có `"ferry"`. Không thêm điều kiện vào các lớp đường khác, vì lớp đường sắt dùng kiểu điều kiện cũ, trộn hai kiểu thì thư viện báo lỗi |
 
 Chặng B dùng `frameArea` với `people` thật, không thêm hằng số nào.
+
+### 3.7 Sửa sau REVIEW (P36, P37)
+
+| File | Thay đổi |
+|---|---|
+| `web/src/shared/hooks/useOnPageOpen.ts` (mới) | Chuyển hàm `useOnPageOpen(onOpen)` từ `NearbyPage.tsx` sang. P37: ghi lại `routeInfo.pathname` ở lần vẽ đầu (`useState`), đó là đường dẫn của trang; chỉ gọi `onOpen` khi `routeAction` là `push` **và** `routeInfo.pathname` hiện tại bằng đường dẫn đó. Danh sách phụ thuộc của `useIonViewWillEnter` gồm mọi giá trị đang dùng. Cập nhật chú thích: lúc bắt đầu vuốt về, Ionic đã báo trang sắp hiện trong khi thông tin đường dẫn còn là của trang đang rời |
+| `web/src/features/nearby/NearbyPage.tsx` | Dùng lại hook trên, bỏ hai import không còn dùng |
+| `web/src/features/map/PlaceMap.tsx` | P36, đều trong `useFollowScope`: (a) gộp phần dời bản đồ thành một hàm trong hook (`useCallback`), nhận bản đồ và có chuyển động hay không, làm theo thứ tự: khung chưa có kích thước thì thôi, không ghi nhớ gì; ghi nhớ khu vực; `map.resize()`; `fitBounds` theo `framing`. (b) `follow` giữ nguyên điều kiện và cách chọn chuyển động, chỉ gọi hàm này. (c) Thêm `useOnPageOpen`: bản đồ đã tạo thì gọi hàm này, không chuyển động; không xét `isActive` hay đang chấm, vì lúc trang bắt đầu hiện hai giá trị đó còn là của lần trước. Cập nhật chú thích |
+
+- **Ghi nhớ khu vực trước `map.resize()`**, vì hàm đó luôn phát sự kiện `resize` mà `follow` đang nghe.
+- **Đã từng có ghim** (`hadPins`) ghi là: đang có ghim, hoặc vẫn khu vực đó và lần trước đã có ghim. Nếu không, mở lại trang lúc bộ lọc không khớp quán nào (xem cả nước) rồi đổi bộ lọc thì bản đồ dời, trái P16.
+- Lúc trang bắt đầu hiện thì khung bản đồ đã có đủ kích thước (đo được 428 × 690), nên bản đồ đúng chỗ trước khi trang trượt vào. Đã thử `resize` rồi `fitBounds` đúng lúc đó trên trang đang chạy: đúng khu vực, không lỗi.
+- Đo lúc trang sắp hiện: bấm thẻ thì đường dẫn là `/nearby`, `push`; bắt đầu vuốt về thì là `/places/…`, `push`; vuốt xong hoặc bấm ‹ thì là `/nearby`, `pop`.
+- Không chọn cách chỉ xoá khu vực đã nhớ rồi chờ trang hiện xong: trang trượt vào với chỗ cũ rồi mới nhảy; và nếu bản đồ tạo xong trước khi trang báo mở thì lần đổi bộ lọc kế tiếp sẽ làm bản đồ dời, trái P16.
+- Không có hàm thuần mới nên không thêm test ở mục 4.
 
 ---
 
@@ -402,6 +426,20 @@ Trang 1 trắng thì dừng, quay về PLAN để xét bản 5.24.2 (vẫn đư�
 6. `[USER]` commit, push. Claude kiểm ci, deploy-web, Pages 0.12.0.
 7. **`[GATE B]`** `[USER]` trên iPhone: thêm một bạn bằng địa chỉ và một bạn bằng cách chấm; xem bảng thông tin của một quán; mở vuốt thẻ; "Về vị trí của tôi".
 
+### 5.4 Sửa sau REVIEW
+
+Kiểm trong trình duyệt ở khổ 428 × 926, vị trí giả bằng script, không ghi dữ liệu. Vuốt mép trái làm bằng chuột kéo từ sát mép, dùng đúng phần xử lý vuốt của Ionic.
+
+| # | Kiểm | Mong đợi |
+|---|---|---|
+| K30 | Kéo bản đồ đi xa, bấm ‹, bấm lại thẻ "Gần tôi". Làm ở cả ba kiểu: gần tôi 3 km, cả nước (chưa có vị trí), có nhóm | Đọc tâm và mức phóng lúc trang đang trượt vào và sau khi vào xong: hai lần như nhau, đúng khu vực. Không lỗi |
+| K31 | Kéo bản đồ, bấm ghim → "Xem đầy đủ", rồi về bằng ba cách: bấm ‹; vuốt mép trái; vuốt nửa chừng rồi thả, sau đó bấm ‹ | Cả ba: vẫn ở bản đồ, đúng chỗ đang xem trước khi mở quán |
+| K32 | Đang ở danh sách, mở một quán rồi về bằng ba cách như K31; mở form thêm quán bằng nút ＋ rồi vuốt về | Vẫn ở danh sách, còn chữ đang tìm |
+| K33 | Đổi sang danh sách rồi quay lại bản đồ đã kéo; đổi bộ lọc sau khi mở lại trang. Lúc xem cả nước (chưa có vị trí): chọn bộ lọc không có ghim, bấm ‹, mở lại, đổi sang bộ lọc có ghim | Bản đồ không dời |
+| K34 | Bấm ‹ lúc đang ở danh sách, và lúc đang chấm trên bản đồ, rồi mở lại; ở trang chủ chọn một tỉnh/thành rồi bấm thẻ "Gần tôi" | Ra bản đồ, đúng "Gần tôi · 3 km" hoặc đúng nhóm đang có |
+
+Không cần GATE trên iPhone: cả hai lỗi đều dựng lại được trong trình duyệt.
+
 ---
 
 ## 6. Rủi ro và cách xử lý
@@ -470,6 +508,15 @@ CHẶNG B (web 0.12.0)
 30. Claude kiểm ci, deploy-web, Pages 0.12.0; đỏ thì dừng.
 31. [GATE B] [USER] Kiểm trên iPhone (mục 5.3, bước 7).
 32. Claude ghi mục Kết quả của file này, đánh dấu Y4 đã hoàn thành trong docs/DESIGN-IDEAS-2026-12.md (không git add file đó), git add docs/PLAN-Y4.md; [USER] commit, push. Claude cập nhật ghi nhớ.
+
+SỬA SAU REVIEW (web 0.12.1)
+33. (P37) shared/hooks/useOnPageOpen.ts: chuyển hàm từ NearbyPage.tsx sang, thêm điều kiện đường dẫn (mục 3.7); NearbyPage.tsx dùng lại.
+34. (P36) PlaceMap.tsx, useFollowScope: đưa bản đồ về khu vực mỗi lần mở trang (mục 3.7), cập nhật chú thích.
+35. Đổi phiên bản web 0.12.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+36. Chạy lại mục 14.
+37. Kiểm trong trình duyệt K30–K34 (mục 5.4) và chạy lại K1, K5, K11, K19; không ghi dữ liệu.
+38. Claude ghi kết quả 33–37 vào mục Kết quả; git add useOnPageOpen.ts, NearbyPage.tsx, PlaceMap.tsx, package.json, package-lock.json và file này; [USER] commit, push một lần.
+39. Claude kiểm ci, deploy-web, Pages 0.12.1, báo trong chat và cập nhật ghi nhớ. Đợt Y4 đóng.
 ```
 
 ---
@@ -496,6 +543,13 @@ Chặng B (web 0.12.0):
 - Mục 29–30: commit `bf7976e` (24 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.12.0.
 - Mục 31, GATE B trên iPhone: user báo đạt.
 
+Sửa sau REVIEW (web 0.12.1):
+
+- Mục 33–35: làm đúng mục 3.7, không lệch.
+- Mục 36: các bước như mục 14 đều đạt, vitest 552 test.
+- Mục 37: K30–K34 đạt; K1, K5, K11, K19 chạy lại vẫn đạt. Cả ba kiểu ở K30: tâm và mức phóng lúc trang đang trượt vào bằng lúc vào xong. Bản đóng gói đã kiểm K1, mở lại trang (P36) và vuốt trọn từ trang chi tiết về danh sách (P37). Vị trí giả, không ghi dữ liệu.
+- Vuốt mép trái làm bằng sự kiện chạm phát từ script thay cho chuột kéo như mục 5.4 ghi: chuột kéo trong trình duyệt quá nhanh nên lần nào cũng thành vuốt trọn, không thử được vuốt nửa chừng.
+
 **Chưa đo được.**
 
 - K29, P26: đăng xuất thì hết nhóm. Mới xem bằng code (khu vực gắn với từng tài khoản), chưa bấm đăng xuất thật vì bấm xong user phải đăng nhập lại.
@@ -518,3 +572,19 @@ Chặng B:
 - Chế độ chấm có thêm câu nhắc "Kéo bản đồ để đưa dấu ngắm tới đúng chỗ".
 - Góc dưới bản đồ: nút ◎ cao thêm 16px; dòng ghi nguồn chữ nhỏ hơn và xuống hàng, để chừa chỗ cho nút "+ Thêm người".
 - File ngoài bảng: `groupSheet.css`; `PlacePin.tsx`; `map.css`; `placeScope.css` (nút "Tìm xa thêm" có lề cố định, để phần dưới bản đồ không cao lên sau lần vẽ đầu).
+
+**REVIEW (2026-12-26): `IMPLEMENTATION DEVIATES FROM PLAN`, thêm 11 chỗ lệch ngoài danh sách trên.** User chọn sửa 1, các chỗ còn lại để nguyên.
+
+1. P16: đã kéo bản đồ rồi bấm ‹, mở lại "Gần tôi" thì bản đồ không về khu vực đang xem. Sửa ở P36.
+2. P19: iPhone thu hồi bộ nhớ đồ hoạ lúc bản đồ đang tải thì sau 15 giây mới báo hỏng, không phải 3 giây.
+3. P11: ô "Mọi giá" có mũi tên hai chiều, không phải "▾".
+4. P23: đang chấm trên bản đồ thì ghim mờ đi, và nút ◎ ẩn hẳn thay vì chỉ bị tắt.
+5. P20: nút "3 người" có thêm biểu tượng người.
+6. P22: trong lúc chờ định vị, dòng "Vị trí của tôi" có vòng xoay và không bấm được.
+7. P5: nhãn hai quần đảo xuống dòng trước "(Việt Nam)"; kiểu sáng dùng màu chữ `#44403c`, viền trắng.
+8. Mục 3.4: chấm điểm giữa chỉ vẽ khi nhóm có từ 2 người.
+9. Mục 3.2: lệnh tắt xoay của `touchZoomRotate` và bàn phím nằm trong `useMapInstance.ts`, không phải `mapOptions.ts`.
+10. Mục 3.4: `GroupSheet` nhận thêm `isOpen`, `onPickOnMap`, `onClose`.
+11. Mục 4: test M2 không kiểm lớp `poi`; test N5 dùng nhóm 2 người cho trường hợp "cả nước".
+
+Tìm thêm khi viết phần sửa: mục 1.5 (P9) ghi quay lại từ trang chi tiết thì giữ phần đang xem, nhưng vuốt mép trái để về thì danh sách đổi thành bản đồ. Lúc làm chặng A chỉ kiểm bằng nút ‹. Sửa ở P37.
