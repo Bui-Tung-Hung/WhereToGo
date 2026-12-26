@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { LatLng } from '../../shared/geo/distance';
+import { averagePoint, type LatLng } from '../../shared/geo/distance';
 import { parseProvinces } from '../provinces/provinceIndex';
 import rawProvinces from '../provinces/provinces.generated.json?raw';
 import {
   chooseCenter,
+  chooseGroup,
   chooseNearMe,
   chooseRange,
   DEFAULT_SCOPE_CHOICE,
@@ -14,6 +15,7 @@ import {
   scopeLabel,
   shouldMoveOrigin,
   splitByScope,
+  type GroupPerson,
   type ResolvedScope,
   type ScopeChoice,
 } from './placeScope';
@@ -38,6 +40,16 @@ function north(origin: LatLng, meters: number): LatLng {
 function resolveAt(choice: ScopeChoice, origin: LatLng | null): ResolvedScope {
   return resolveScope(choice, { origin, isLocating: false }, provinces);
 }
+
+const THU_DUC: LatLng = { latitude: 10.85, longitude: 106.77 };
+const ME: GroupPerson = { id: 'me', isMe: true, label: 'Vị trí lúc thêm', ...BEN_THANH };
+const AN: GroupPerson = { id: 'an', isMe: false, label: 'Đường Võ Văn Ngân', ...THU_DUC };
+const BINH: GroupPerson = {
+  id: 'binh',
+  isMe: false,
+  label: 'Toạ độ đã dán',
+  ...north(THU_DUC, 900),
+};
 
 const NO_LOCATION = { id: 'chua-co-vi-tri', latitude: null, longitude: null };
 
@@ -119,6 +131,63 @@ describe('đổi lựa chọn', () => {
     expect(chooseNearMe(widened)).toBe(widened);
     expect(chooseNearMe(NGHE_AN)).toEqual(DEFAULT_SCOPE_CHOICE);
     expect(chooseNearMe(WHOLE_PROVINCE)).toEqual(DEFAULT_SCOPE_CHOICE);
+  });
+});
+
+describe('nhóm (PLAN-Y4.md)', () => {
+  const trio = chooseGroup([ME, AN, BINH]);
+
+  it('N1: ba người thì tâm là nhóm, gần, 3 km', () => {
+    expect(trio).toEqual({
+      center: { kind: 'group', people: [ME, AN, BINH] },
+      range: 'near',
+      layer: 1,
+    });
+  });
+
+  it('N2: chỉ còn tôi, hoặc không còn ai thì về gần tôi', () => {
+    expect(chooseGroup([ME])).toEqual(DEFAULT_SCOPE_CHOICE);
+    expect(chooseGroup([])).toEqual(DEFAULT_SCOPE_CHOICE);
+  });
+
+  it('N3: còn một người khác thì là nhóm một người', () => {
+    expect(chooseGroup([AN]).center).toEqual({ kind: 'group', people: [AN] });
+  });
+
+  it('N4: chưa có vị trí của tôi vẫn ra gần, quanh điểm giữa', () => {
+    expect(resolveScope(trio, IDLE, null)).toEqual({
+      kind: 'near',
+      origin: averagePoint([ME, AN, BINH]),
+      layer: 1,
+    });
+  });
+
+  it('N5: chữ trên thanh khu vực', () => {
+    const labelOf = (choice: ScopeChoice): string => scopeLabel(choice, resolveAt(choice, null));
+    expect(labelOf(trio)).toBe('Giữa 3 người · 3 km');
+    expect(labelOf({ ...trio, layer: 2 })).toBe('Giữa 3 người · 8 km');
+    expect(labelOf(chooseRange(trio, 'province'))).toBe('Giữa 3 người · cả TP. Hồ Chí Minh');
+    const abroad = chooseRange(
+      chooseGroup([
+        { ...AN, ...BANGKOK },
+        { ...BINH, ...BANGKOK },
+      ]),
+      'province',
+    );
+    expect(labelOf(abroad)).toBe('Giữa 2 người · cả nước');
+    expect(labelOf(chooseGroup([AN]))).toBe('Gần Người 1 · 3 km');
+  });
+
+  it('N6: bấm thẻ Gần tôi thì giữ nhóm, đang xem cả tỉnh thì về 3 km', () => {
+    const widened: ScopeChoice = { ...trio, layer: 2 };
+    expect(chooseNearMe(widened)).toBe(widened);
+    expect(chooseNearMe(chooseRange(trio, 'province'))).toEqual(trio);
+    expect(chooseNearMe(SPOT)).toEqual(DEFAULT_SCOPE_CHOICE);
+  });
+
+  it('N7: thêm một người thì khoá đổi', () => {
+    const duo = chooseGroup([ME, AN]);
+    expect(scopeKey(resolveAt(trio, null))).not.toBe(scopeKey(resolveAt(duo, null)));
   });
 });
 

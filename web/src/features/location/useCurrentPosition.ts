@@ -19,8 +19,11 @@ export interface UseCurrentPositionResult {
   position: CurrentPosition | null;
   error: LocationError | null;
   status: CurrentPositionStatus;
-  /** Lấy lại ngay. Trả lỗi của lần lấy này, `null` khi lấy được hoặc đã có lần gọi mới hơn. */
-  refresh: () => Promise<LocationError | null>;
+  /**
+   * Lấy lại ngay. Trả vị trí khi lần này lấy được, lỗi khi không; `null` khi lần này lỗi nhưng đã có
+   * lần gọi mới hơn.
+   */
+  refresh: () => Promise<CurrentPosition | LocationError | null>;
   /** Lấy lại nếu chưa lấy lần nào hoặc lần gần nhất đã quá 5 phút. */
   refreshIfStale: () => void;
 }
@@ -39,7 +42,7 @@ export function useCurrentPosition(enabled: boolean): UseCurrentPositionResult {
   const latestRequestId = useRef(0);
   const lastRequestedAt = useRef<number | null>(null);
 
-  const refresh = useCallback(async (): Promise<LocationError | null> => {
+  const refresh = useCallback(async (): Promise<CurrentPosition | LocationError | null> => {
     const requestId = ++latestRequestId.current;
     lastRequestedAt.current = Date.now();
     setStatus('loading');
@@ -57,7 +60,7 @@ export function useCurrentPosition(enabled: boolean): UseCurrentPositionResult {
         setError(null);
         setStatus('success');
       }
-      return null;
+      return result;
     } catch (rejected) {
       if (latestRequestId.current !== requestId) {
         return null;

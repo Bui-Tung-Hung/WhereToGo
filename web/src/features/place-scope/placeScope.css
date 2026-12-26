@@ -80,6 +80,8 @@ ion-toolbar.wtg-location-toolbar {
 .wtg-farther ion-button {
   --color: var(--wtg-accent-text, var(--ion-color-primary));
   --border-color: var(--wtg-accent-text, var(--ion-color-primary));
+  /* Bằng lề Ionic tự thêm khi nút chạy xong, để khung quanh nút không cao lên sau lần vẽ đầu */
+  margin-block: 4px;
 }
 
 /* Màn giải thích vị trí */

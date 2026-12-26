@@ -2,8 +2,11 @@ import { IonContent, IonIcon, IonModal } from '@ionic/react';
 import { closeOutline, navigateOutline, starOutline } from 'ionicons/icons';
 import { useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formatDistance } from '../../shared/geo/distance';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
+import { groupDistances } from '../group/groupPeople';
+import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { useTags } from '../tags/tagQueries';
 import { buildGoogleMapsLink } from './buildGoogleMapsLink';
 import { openMapsLink } from './openMapsLink';
@@ -22,6 +25,17 @@ export interface PlaceInfoSheetProps {
   theme: 'home' | 'swipe';
 }
 
+/** Dòng "Người 2: 4,0 km · Người 3: 5,2 km" (P29 PLAN-Y4.md), rỗng khi không có nhóm. */
+function useGroupText(place: PlaceWithRelations | null): string {
+  const { center } = usePlaceScope().choice;
+  if (place === null || center.kind !== 'group') {
+    return '';
+  }
+  return groupDistances(center.people, place)
+    .map(({ name, meters }) => `${name}: ${formatDistance(meters)}`)
+    .join(' · ');
+}
+
 /**
  * Bảng trượt lên dùng chung cho trang chủ và trang vuốt thẻ (M5, mục 6.4 PLAN-UI-1.md): thông
  * tin nhanh của một địa điểm, nút "Chỉ đường" (mở Google Maps tại quán — U13) và "Xem đầy đủ"
@@ -38,6 +52,7 @@ export function PlaceInfoSheet({
   const { data: tags = [] } = useTags();
   const isOpen = place !== null;
   const distanceText = usePlaceDistance(place);
+  const groupText = useGroupText(place);
 
   const placeCategories = useMemo(
     () => (place ? resolvePlaceCategories(place, categories) : []),
@@ -90,6 +105,7 @@ export function PlaceInfoSheet({
               categories={placeCategories}
               tagNames={tagNames}
               distanceText={distanceText}
+              groupText={groupText}
             />
 
             <div className="wtg-info-actions">

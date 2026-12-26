@@ -4,6 +4,7 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
+  IonIcon,
   IonPage,
   IonRefresher,
   IonRefresherContent,
@@ -13,7 +14,9 @@ import {
   useIonViewWillEnter,
   type RefresherCustomEvent,
 } from '@ionic/react';
+import { addOutline, peopleOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
+import type { LatLng } from '../../shared/geo/distance';
 import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
@@ -21,11 +24,13 @@ import type { PriceSegment } from '../../shared/money/priceSegments';
 import { resolveCategoryIcon } from '../categories/categoryIcons';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
+import { addPerson, createCompanion, startingPeople } from '../group/groupPeople';
+import { GroupSheet } from '../group/GroupSheet';
 import type { MapPin } from '../map/PlacePin';
 import { PlaceMap } from '../map/PlaceMap';
 import type { MapStatus } from '../map/useMapInstance';
 import { LocationBar } from '../place-scope/LocationBar';
-import { locationOf } from '../place-scope/placeScope';
+import { groupLabel, locationOf, type GroupPerson } from '../place-scope/placeScope';
 import { useHeldScope } from '../place-scope/useHeldScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { useScopedPlaces } from '../place-scope/useScopedPlaces';
@@ -44,6 +49,7 @@ import './nearby.css';
 /** Dùng khi chưa tải xong, giữ một tham chiếu để không tính lại ghim mỗi lần vẽ. */
 const NO_PLACES: readonly PlaceWithRelations[] = [];
 const NO_TAG_NAMES: ReadonlyMap<string, string> = new Map();
+const NO_PEOPLE: readonly GroupPerson[] = [];
 
 /** `true` từ lần đầu `isShown` là `true` rồi giữ luôn, để phần đã mở không bị dựng lại khi quay về. */
 function useHasBeenShown(isShown: boolean): boolean {
@@ -82,11 +88,53 @@ function usePins(places: readonly PlaceWithRelations[]): readonly MapPin[] {
   );
 }
 
+/** Nhóm đang sửa: danh sách nháp, và đang chấm trên bản đồ hay đang mở bảng "Ai cùng đi?". */
+interface GroupDraft {
+  people: readonly GroupPerson[];
+  isPicking: boolean;
+}
+
+interface GroupDraftControls {
+  /** `null` khi không sửa nhóm. */
+  draft: GroupDraft | null;
+  /** Mở bảng với nhóm đang có, hoặc với "Tôi" (P21). */
+  open: () => void;
+  /** Đổi danh sách: khu vực của cả app đổi theo ngay (P26), rồi hiện bảng. */
+  change: (people: readonly GroupPerson[]) => void;
+  /** Đóng bảng để chấm trên bản đồ, hoặc bỏ chấm để về lại bảng (P23). */
+  setPicking: (isPicking: boolean) => void;
+  close: () => void;
+}
+
+/**
+ * Giữ danh sách nháp trong lúc sửa nhóm, dùng chung cho bảng và chế độ chấm. Cần bản nháp vì nhóm chỉ còn
+ * "Tôi" hoặc không còn ai thì khu vực đã về "gần tôi"; không nhớ thì "Tôi" vừa xoá lại tự hiện ra.
+ * Đang chấm mà đổi nơi xem ở đầu trang thì nhóm hết (P26), nên bản nháp cũng bỏ.
+ */
+function useGroupDraft(): GroupDraftControls {
+  const { choice, position, chooseGroup } = usePlaceScope();
+  const [draft, setDraft] = useState<GroupDraft | null>(null);
+  const hasCompanion = draft?.people.some((person) => !person.isMe) ?? false;
+  if (hasCompanion && choice.center.kind !== 'group') {
+    setDraft(null);
+  }
+  return {
+    draft,
+    open: () => setDraft({ people: startingPeople(choice, position), isPicking: false }),
+    change: (people) => {
+      setDraft({ people, isPicking: false });
+      chooseGroup(people);
+    },
+    setPicking: (isPicking) => setDraft((current) => current && { ...current, isPicking }),
+    close: () => setDraft(null),
+  };
+}
+
 /**
  * Trang Gần tôi (P9–P19 PLAN-Y4.md): bản đồ quán quanh khu vực đang xem, đổi qua lại với danh sách.
  * Bộ lọc nhóm và tầm giá dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
  * danh sách. Phần nào đã mở thì giữ nguyên và chỉ ẩn đi, nên đổi qua lại không tải lại bản đồ, không
- * mất chữ đang tìm.
+ * mất chữ đang tìm. Nút "+ Thêm người" trên bản đồ để tìm quán ở giữa cả nhóm (P20–P28).
  */
 export function NearbyPage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
@@ -94,7 +142,7 @@ export function NearbyPage(): React.JSX.Element {
   const refresh = useRefreshPlaces();
   const placesQuery = usePlaces();
   const places = placesQuery.data;
-  const { position, expandTo } = usePlaceScope();
+  const { choice, position, expandTo } = usePlaceScope();
   const scope = useHeldScope();
 
   const [view, setView] = useState<'map' | 'list'>(isOnline ? 'map' : 'list');
@@ -103,12 +151,16 @@ export function NearbyPage(): React.JSX.Element {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [priceSegment, setPriceSegment] = useState<PriceSegment | null>(null);
   const [openPlaceId, setOpenPlaceId] = useState<string | null>(null);
+  const group = useGroupDraft();
+  const people = choice.center.kind === 'group' ? choice.center.people : NO_PEOPLE;
 
   const isMapStarted = useHasBeenShown(view === 'map');
   const hasMapFailed = mapStatus === 'failed';
   const isMapShown = view === 'map' && !hasMapFailed;
   const isListStarted = useHasBeenShown(!isMapShown);
   const canSwitchView = !hasMapFailed && (isOnline || isMapStarted);
+  // Bản đồ hỏng giữa lúc chấm thì về lại bảng, ở đó còn cách nhập địa chỉ.
+  const isPicking = mapStatus === 'ready' && group.draft?.isPicking === true;
 
   const matching = useMemo(
     () =>
@@ -137,6 +189,7 @@ export function NearbyPage(): React.JSX.Element {
 
   /** Có mạng thì trang mở ở bản đồ, mất mạng thì mở ở danh sách (P9). */
   function showFirstView(): void {
+    group.close();
     if (isOnline && hasMapFailed) {
       retryMap();
     } else {
@@ -145,6 +198,11 @@ export function NearbyPage(): React.JSX.Element {
   }
   useOnPageOpen(showFirstView);
 
+  function addPickedPoint(location: LatLng): void {
+    const person = createCompanion(location, 'Điểm chấm trên bản đồ');
+    group.change(addPerson(group.draft?.people ?? NO_PEOPLE, person));
+  }
+
   return (
     <IonPage>
       <IonHeader>
@@ -152,8 +210,8 @@ export function NearbyPage(): React.JSX.Element {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/home" text="" />
           </IonButtons>
-          <IonTitle>Gần tôi</IonTitle>
-          {canSwitchView && (
+          <IonTitle>{people.length > 0 ? groupLabel(people) : 'Gần tôi'}</IonTitle>
+          {canSwitchView && !isPicking && (
             <IonButtons slot="end">
               <IonButton
                 className="wtg-tap-target"
@@ -185,23 +243,45 @@ export function NearbyPage(): React.JSX.Element {
               scope={scope}
               pins={pins}
               userPosition={position}
+              people={people}
+              picking={
+                isPicking
+                  ? { onPick: addPickedPoint, onCancel: () => group.setPicking(false) }
+                  : null
+              }
               selectedPlaceId={openPlaceId}
               onSelect={setOpenPlaceId}
               onStatusChange={setMapStatus}
-            />
-            <NearbyMapPanel
-              state={mapPanelState({
-                isOnline,
-                placeCount: places?.length ?? null,
-                loadError: placesQuery.error,
-                scope,
-                matching,
-                pinCount: pins.length,
-                nextLayer,
-              })}
-              onExpand={expandTo}
-              onRetry={() => void placesQuery.refetch()}
-            />
+            >
+              {mapStatus === 'ready' && !isPicking && (
+                <button
+                  type="button"
+                  className="wtg-map-button wtg-map__group"
+                  onClick={group.open}
+                >
+                  <IonIcon
+                    icon={people.length > 0 ? peopleOutline : addOutline}
+                    aria-hidden="true"
+                  />
+                  {people.length > 0 ? `${people.length} người` : 'Thêm người'}
+                </button>
+              )}
+            </PlaceMap>
+            {!isPicking && (
+              <NearbyMapPanel
+                state={mapPanelState({
+                  isOnline,
+                  placeCount: places?.length ?? null,
+                  loadError: placesQuery.error,
+                  scope,
+                  matching,
+                  pinCount: pins.length,
+                  nextLayer,
+                })}
+                onExpand={expandTo}
+                onRetry={() => void placesQuery.refetch()}
+              />
+            )}
           </div>
         )}
 
@@ -232,6 +312,14 @@ export function NearbyPage(): React.JSX.Element {
         {!isMapShown && <AddPlaceFab />}
       </IonContent>
       <PlaceInfoSheet place={openPlace} onDidDismiss={() => setOpenPlaceId(null)} theme="home" />
+      <GroupSheet
+        isOpen={group.draft !== null && !isPicking}
+        people={group.draft?.people ?? NO_PEOPLE}
+        onChange={group.change}
+        canPickOnMap={mapStatus === 'ready'}
+        onPickOnMap={() => group.setPicking(true)}
+        onClose={group.close}
+      />
     </IonPage>
   );
 }

@@ -33,6 +33,30 @@ export function haversineMeters(a: LatLng, b: LatLng): number {
 }
 
 /**
+ * Điểm giữa của nhiều toạ độ: trung bình vĩ độ và trung bình kinh độ. Chỉ dùng cho các điểm trong cùng
+ * một vùng, không đúng khi vắt qua kinh tuyến 180°.
+ *
+ * @param points - Ít nhất một điểm.
+ * @throws {RangeError} Khi `points` rỗng.
+ */
+export function averagePoint(points: readonly LatLng[]): LatLng {
+  if (points.length === 0) {
+    throw new RangeError('averagePoint needs at least one point');
+  }
+  const total = points.reduce(
+    (sum, point) => ({
+      latitude: sum.latitude + point.latitude,
+      longitude: sum.longitude + point.longitude,
+    }),
+    { latitude: 0, longitude: 0 },
+  );
+  return {
+    latitude: total.latitude / points.length,
+    longitude: total.longitude / points.length,
+  };
+}
+
+/**
  * Định dạng khoảng cách để hiển thị: dưới 1000 m làm tròn tới 10 m gần nhất
  * (ví dụ `"350 m"`), từ 1000 m trở lên hiển thị theo km với 1 chữ số thập
  * phân và dấu phẩy kiểu Việt Nam (ví dụ `"1,2 km"`).

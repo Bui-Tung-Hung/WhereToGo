@@ -19,17 +19,20 @@ export interface PlaceInfoHeaderProps {
   tagNames: readonly string[];
   /** Khoảng cách tới vị trí hiện tại (ví dụ "3,4 km"), `null` nếu chưa biết. */
   distanceText: string | null;
+  /** Mỗi người trong nhóm phải đi bao xa (P29 PLAN-Y4.md); không có nhóm thì bỏ trống. */
+  groupText?: string;
 }
 
 /**
  * Phần đầu bảng trượt lên (mục 6.4 PLAN-UI-1.md): ảnh bìa, chip nhóm/nhãn, tên, giá (kèm khoảng
- * cách nếu có), địa chỉ và huy hiệu giờ mở cửa.
+ * cách nếu có), số km từng người trong nhóm, địa chỉ và huy hiệu giờ mở cửa.
  */
 export function PlaceInfoHeader({
   place,
   categories,
   tagNames,
   distanceText,
+  groupText,
 }: PlaceInfoHeaderProps): React.JSX.Element {
   const cover = getCoverPhoto(place);
   const categoryNames = categories.map((category) => category.name);
@@ -73,6 +76,7 @@ export function PlaceInfoHeader({
           )}
           <h2 className="wtg-info-name">{place.name}</h2>
           {priceLine && <p className="wtg-info-price">{priceLine}</p>}
+          {groupText && <p className="wtg-info-price">{groupText}</p>}
         </div>
       </div>
       <div className="wtg-info-address">

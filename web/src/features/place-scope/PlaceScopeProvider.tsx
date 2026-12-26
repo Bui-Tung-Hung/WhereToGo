@@ -1,5 +1,6 @@
 import { useIonAlert } from '@ionic/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { LocationError } from '../../lib/errors';
 import type { LatLng } from '../../shared/geo/distance';
 import { useAuth } from '../auth/useAuth';
 import { LOCATION_PERMISSION_STEPS, queryLocationPermission } from '../location/geolocation';
@@ -13,6 +14,7 @@ import { useProvinces } from '../provinces/useProvinces';
 import { LocationIntro } from './LocationIntro';
 import {
   chooseCenter,
+  chooseGroup,
   chooseNearMe,
   chooseRange,
   DEFAULT_SCOPE_CHOICE,
@@ -137,16 +139,20 @@ export function PlaceScopeProvider({ children }: PlaceScopeProviderProps): React
     [choice, origin, isLocating, provinces],
   );
 
-  const requestLocation = useCallback(async (): Promise<void> => {
+  const requestLocation = useCallback(async (): Promise<LatLng | null> => {
     answerConsent('accepted');
-    const error = await refresh();
-    if (error?.code === 'denied') {
+    const result = await refresh();
+    if (!(result instanceof LocationError)) {
+      return result;
+    }
+    if (result.code === 'denied') {
       await presentAlert({
         header: 'Chưa có quyền vị trí',
         message: LOCATION_PERMISSION_STEPS,
         buttons: ['Đã hiểu'],
       });
     }
+    return null;
   }, [answerConsent, refresh, presentAlert]);
 
   const refreshPosition = useCallback((): void => {
@@ -169,6 +175,7 @@ export function PlaceScopeProvider({ children }: PlaceScopeProviderProps): React
       locationProblem,
       chooseCenter: (center) => updateChoice(() => chooseCenter(center)),
       chooseRange: (range) => updateChoice((current) => chooseRange(current, range)),
+      chooseGroup: (people) => updateChoice(() => chooseGroup(people)),
       chooseNearMe: () => updateChoice(chooseNearMe),
       expandTo: (layer) => updateChoice((current) => ({ ...current, layer })),
       refreshPosition,

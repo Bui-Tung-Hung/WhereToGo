@@ -18,6 +18,8 @@
 .wtg-map > .wtg-map__canvas {
   position: absolute;
   inset: 0;
+  /* Ghim nổi lên trên chỉ trong bản đồ, không đè lên các nút của app */
+  isolation: isolate;
 }
 
 .wtg-map .maplibregl-map {
@@ -59,11 +61,28 @@
   font-size: 22px;
 }
 
-/* Dòng ghi nguồn nằm ở góc dưới phải, nên nút ◎ đứng phía trên nó */
+.wtg-map-button--primary {
+  border-color: transparent;
+  color: #ffffff;
+  background: #0071e3;
+}
+
+/*
+ * Góc dưới: nút của nhóm bên trái, dòng ghi nguồn bên phải, nút ◎ phía trên dòng ghi nguồn. Nút của nhóm
+ * nằm sát đáy để không che ghim và người ở mép dưới khung nhìn (chừa 72px — P34 PLAN-Y4.md), nên dòng
+ * ghi nguồn phải xuống hàng thay vì chạy hết chiều ngang.
+ */
+.wtg-map__group {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  padding: 0 14px;
+}
+
 .wtg-map__recenter {
   position: absolute;
   right: 10px;
-  bottom: 48px;
+  bottom: 64px;
 }
 
 /* Nút + và − của thư viện: vùng bấm 44px, theo màu của app */
@@ -84,8 +103,12 @@
   border-top-color: var(--ion-border-color);
 }
 
-/* Dòng ghi nguồn bắt buộc (P6) */
+/* Dòng ghi nguồn bắt buộc (P6); chừa chỗ bên trái cho nút của nhóm */
 .wtg-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  box-sizing: border-box;
+  max-width: calc(100vw - 176px);
+  font-size: 11px;
+  line-height: 16px;
   color: #0c0a09;
   background: #ffffff;
 }
@@ -97,7 +120,11 @@
 }
 
 .wtg-map:last-child .wtg-map__recenter {
-  bottom: calc(48px + var(--ion-safe-area-bottom, 0px));
+  bottom: calc(64px + var(--ion-safe-area-bottom, 0px));
+}
+
+.wtg-map:last-child .wtg-map__group {
+  bottom: calc(6px + var(--ion-safe-area-bottom, 0px));
 }
 
 /* Ghim quán: vùng bấm 44x44, đầu nhọn chạm đúng vị trí quán */
@@ -173,9 +200,90 @@
   outline: 1px solid rgba(12, 10, 9, 0.3);
 }
 
-/* Chấm xanh chỉ để nhìn: bấm vào nó thì cú bấm tới ghim nằm dưới */
-.maplibregl-marker:has(> .wtg-map-me) {
+/* Người trong nhóm: chấm tròn ghi "Tôi" hoặc số, cùng màu với chấm xanh */
+.wtg-map-person {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #0071e3;
+  outline: 1px solid rgba(12, 10, 9, 0.3);
+}
+
+/* Điểm giữa của nhóm: vòng rỗng, để không lẫn với người */
+.wtg-map-middle {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 5px solid #0071e3;
+  border-radius: 50%;
+  background: #ffffff;
+  outline: 2px solid #ffffff;
+}
+
+/* Các chấm này chỉ để nhìn: bấm vào thì cú bấm tới ghim nằm dưới. Đang chấm điểm thì ghim cũng vậy */
+.maplibregl-marker:has(> .wtg-map-me, > .wtg-map-person, > .wtg-map-middle),
+.maplibregl-marker:has(> .wtg-map-pin:disabled) {
   pointer-events: none;
+}
+
+.wtg-map-pin:disabled {
+  opacity: 0.5;
+}
+
+/* Chấm điểm trên bản đồ (P23) */
+.wtg-map-picker__hint {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 84px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--ion-border-color);
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--ion-text-color);
+  background: var(--ion-card-background);
+}
+
+/* Dấu ngắm: vòng tròn có hai vạch cắt nhau đúng giữa bản đồ */
+.wtg-map-picker__sight {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #0071e3;
+  border-radius: 50%;
+  outline: 2px solid #ffffff;
+  background:
+    linear-gradient(#0071e3, #0071e3) center / 2px 100% no-repeat,
+    linear-gradient(#0071e3, #0071e3) center / 100% 2px no-repeat;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.wtg-map-picker__actions {
+  position: absolute;
+  right: 10px;
+  bottom: calc(64px + var(--ion-safe-area-bottom, 0px));
+  left: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  /* Khoảng trống hai bên nút vẫn kéo được bản đồ */
+  pointer-events: none;
+}
+
+.wtg-map-picker__actions .wtg-map-button {
+  padding: 0 20px;
+  pointer-events: auto;
 }
 
 /* Dấu + và − của thư viện là hình màu đen, đảo màu khi máy ở chế độ tối */

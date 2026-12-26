@@ -1,0 +1,13 @@
+/* Bảng "Ai cùng đi?" (PLAN-Y4.md) */
+
+/* Dòng phụ dưới tên: màu mặc định của Ionic quá nhạt */
+ion-label p.wtg-group-detail {
+  color: var(--ion-color-medium);
+}
+
+.wtg-group-note {
+  margin: 0;
+  padding: 0 32px 8px;
+  font-size: 13px;
+  color: var(--ion-color-medium);
+}

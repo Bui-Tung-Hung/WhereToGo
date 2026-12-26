@@ -1,4 +1,4 @@
-import { haversineMeters, type LatLng } from '../../shared/geo/distance';
+import { averagePoint, haversineMeters, type LatLng } from '../../shared/geo/distance';
 import { hexLayerOf, hexLayerReachKm } from '../../shared/geo/hexLayers';
 import type { Place } from '../places/types';
 import { findProvince, type Province } from '../provinces/provinceIndex';
@@ -9,9 +9,23 @@ const MIN_ORIGIN_MOVE_METERS = 200;
 /** Lớp lục giác lúc bắt đầu: ô đầu tiên, cạnh 3 km (P2, P4). */
 const FIRST_LAYER = 1;
 
-/** Tâm khu vực: vị trí của tôi, một địa chỉ đã chọn, hoặc cả một tỉnh/thành (P1). */
+/** Một người trong nhóm hẹn nhau (P22 PLAN-Y4.md). Chỉ nằm trong bộ nhớ, không lưu, không gửi đi. */
+export interface GroupPerson extends LatLng {
+  id: string;
+  /** Người đang dùng máy; mỗi nhóm có nhiều nhất một, đứng đầu nhóm. */
+  isMe: boolean;
+  /** Dòng phụ nói vị trí lấy từ đâu, ví dụ địa chỉ đã chọn. */
+  label: string;
+}
+
+/**
+ * Tâm khu vực: vị trí của tôi, một địa chỉ đã chọn, cả một tỉnh/thành (P1), hoặc điểm giữa của một
+ * nhóm (P25 PLAN-Y4.md).
+ */
 export type ScopeCenter =
   | { kind: 'me' }
+  /** `people` có ít nhất một người. */
+  | { kind: 'group'; people: readonly GroupPerson[] }
   | { kind: 'spot'; label: string; latitude: number; longitude: number }
   | { kind: 'province'; code: string; name: string };
 
@@ -75,9 +89,40 @@ export function chooseRange(choice: ScopeChoice, range: ScopeRange): ScopeChoice
   return { center: choice.center, range, layer: FIRST_LAYER };
 }
 
-/** Lựa chọn khi bấm thẻ "Gần tôi": đang xem gần tôi thì giữ số km đang mở, không thì về 3 km (P20). */
+/**
+ * Lựa chọn khi nhóm thay đổi (P26, P27 PLAN-Y4.md): quanh điểm giữa, 3 km. Không còn ai, hoặc chỉ còn
+ * mình tôi, thì về "gần tôi" vì không còn gì để tìm ở giữa.
+ */
+export function chooseGroup(people: readonly GroupPerson[]): ScopeChoice {
+  return people.every((person) => person.isMe)
+    ? DEFAULT_SCOPE_CHOICE
+    : chooseCenter({ kind: 'group', people });
+}
+
+/**
+ * Lựa chọn khi bấm thẻ "Gần tôi": đang xem gần tôi thì giữ số km đang mở, không thì về 3 km (P20). Đang
+ * có nhóm thì giữ nhóm (P28 PLAN-Y4.md).
+ */
 export function chooseNearMe(choice: ScopeChoice): ScopeChoice {
-  return choice.center.kind === 'me' && choice.range === 'near' ? choice : DEFAULT_SCOPE_CHOICE;
+  if (choice.center.kind !== 'me' && choice.center.kind !== 'group') {
+    return DEFAULT_SCOPE_CHOICE;
+  }
+  return choice.range === 'near' ? choice : chooseRange(choice, 'near');
+}
+
+/** Toạ độ để đo khoảng cách và dựng lục giác, hoặc `null` khi chưa biết. */
+function centerPoint(
+  center: Exclude<ScopeCenter, { kind: 'province' }>,
+  position: UserPosition,
+): LatLng | null {
+  switch (center.kind) {
+    case 'me':
+      return position.origin;
+    case 'spot':
+      return { latitude: center.latitude, longitude: center.longitude };
+    case 'group':
+      return averagePoint(center.people);
+  }
 }
 
 /** Toạ độ của một quán, hoặc `null` khi quán chưa có vị trí. */
@@ -111,10 +156,7 @@ export function resolveScope(
       : { kind: 'province', code: center.code, name: center.name, origin: null };
   }
 
-  const origin =
-    center.kind === 'spot'
-      ? { latitude: center.latitude, longitude: center.longitude }
-      : position.origin;
+  const origin = centerPoint(center, position);
   if (origin === null) {
     return position.isLocating ? { kind: 'locating' } : { kind: 'everywhere', origin: null };
   }
@@ -203,19 +245,39 @@ export function findNextLayer(outside: readonly Locatable[], origin: LatLng): Ne
   return next;
 }
 
-/** Chữ trên thanh khu vực (P3), ví dụ "Gần tôi · 3 km", "Cả Nghệ An", "Cả nước". */
-export function scopeLabel(choice: ScopeChoice, scope: ResolvedScope): string {
+/** Tên gọi của một nhóm (P26, P27 PLAN-Y4.md), ví dụ "Giữa 3 người", "Gần Người 1". */
+export function groupLabel(people: readonly GroupPerson[]): string {
+  return people.length === 1 ? 'Gần Người 1' : `Giữa ${people.length} người`;
+}
+
+/** Tên của tâm trong câu "… · 3 km". */
+function nearLabel(center: ScopeCenter): string {
+  switch (center.kind) {
+    case 'spot':
+      return `Gần ${center.label}`;
+    case 'group':
+      return groupLabel(center.people);
+    case 'me':
+    case 'province':
+      return 'Gần tôi';
+  }
+}
+
+/**
+ * Chữ trên thanh khu vực (P3), ví dụ "Gần tôi · 3 km", "Cả Nghệ An", "Cả nước". Có nhóm thì luôn kèm tên
+ * nhóm, ví dụ "Giữa 3 người · cả Nghệ An" (P26 PLAN-Y4.md).
+ */
+export function scopeLabel({ center }: ScopeChoice, scope: ResolvedScope): string {
+  const group = center.kind === 'group' ? groupLabel(center.people) : null;
   switch (scope.kind) {
     case 'locating':
       return 'Đang tìm vị trí…';
-    case 'near': {
-      const place = choice.center.kind === 'spot' ? choice.center.label : 'tôi';
-      return `Gần ${place} · ${hexLayerReachKm(scope.layer).toLocaleString('vi-VN')} km`;
-    }
+    case 'near':
+      return `${nearLabel(center)} · ${hexLayerReachKm(scope.layer).toLocaleString('vi-VN')} km`;
     case 'province':
-      return `Cả ${scope.name}`;
+      return group === null ? `Cả ${scope.name}` : `${group} · cả ${scope.name}`;
     case 'everywhere':
-      return 'Cả nước';
+      return group === null ? 'Cả nước' : `${group} · cả nước`;
   }
 }
 

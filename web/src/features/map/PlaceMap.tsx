@@ -1,18 +1,26 @@
 import { IonIcon, IonSpinner } from '@ionic/react';
 import { locateOutline } from 'ionicons/icons';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { LatLng } from '../../shared/geo/distance';
+import { averagePoint, type LatLng } from '../../shared/geo/distance';
 import { hexAreaOutline } from '../../shared/geo/hexLayers';
 import { useIsPageActive } from '../../shared/hooks/useIsPageActive';
 import { useKeepTouchesInside } from '../../shared/hooks/useKeepTouchesInside';
-import { scopeKey, type ResolvedScope } from '../place-scope/placeScope';
+import { PersonPin } from '../group/PersonPin';
+import { scopeKey, type GroupPerson, type ResolvedScope } from '../place-scope/placeScope';
 import { AreaOutline } from './AreaOutline';
 import { frameArea, type MapFraming } from './mapCamera';
 import { MapMarker } from './MapMarker';
+import { MapPointPicker } from './MapPointPicker';
 import type { MapTheme } from './mapStyle';
 import { PlacePin, type MapPin } from './PlacePin';
 import { useMapInstance, type MapStatus, type OpenedMap } from './useMapInstance';
 import './map.css';
+
+/** Người dùng đang chấm một điểm trên bản đồ (P23 PLAN-Y4.md). */
+export interface PointPicking {
+  onPick: (location: LatLng) => void;
+  onCancel: () => void;
+}
 
 export interface PlaceMapProps {
   theme: MapTheme;
@@ -22,15 +30,16 @@ export interface PlaceMapProps {
   pins: readonly MapPin[];
   /** Chỗ người dùng đang đứng; `null` thì không vẽ chấm xanh. */
   userPosition: LatLng | null;
+  /** Nhóm đang hẹn nhau, rỗng khi không có; giữ nguyên tham chiếu giữa các lần vẽ. */
+  people: readonly GroupPerson[];
+  /** Khác `null` thì bản đồ ở chế độ chấm điểm: không bấm được ghim, không tự dời. */
+  picking: PointPicking | null;
   selectedPlaceId: string | null;
   onSelect: (placeId: string) => void;
   onStatusChange: (status: MapStatus) => void;
   /** Phần nằm đè lên bản đồ. */
   children?: ReactNode;
 }
-
-/** Chưa có tính năng nhóm nên khung nhìn chưa phải gồm ai khác. */
-const NO_PEOPLE: readonly LatLng[] = [];
 
 /** Phần màn hình phía trên bảng thông tin nhanh (bảng mở ở mốc 0,6). */
 const VISIBLE_ABOVE_SHEET = 0.4;
@@ -45,6 +54,8 @@ interface ShownArea {
  * Dời bản đồ khi đổi khu vực, hoặc khi có ghim lần đầu mà khu vực không có lục giác; đổi bộ lọc thì
  * không dời (P16 PLAN-Y4.md). Trang đang ẩn thì chờ tới lúc hiện lại, vì lúc ẩn khung bản đồ không có
  * kích thước.
+ *
+ * @param isActive - `false` thì chưa dời, chờ tới khi `true`.
  */
 function useFollowScope(
   opened: OpenedMap | null,
@@ -94,14 +105,17 @@ function panAboveSheet({ map }: OpenedMap, { latitude, longitude }: LatLng): voi
 }
 
 /**
- * Bản đồ các quán trong khu vực đang xem: chấm xanh chỗ người dùng đứng, viền lục giác và ghim
- * (P13–P16 PLAN-Y4.md). Bản đồ hỏng thì báo `failed`; muốn thử lại, nơi gọi đổi `key`.
+ * Bản đồ các quán trong khu vực đang xem: chấm xanh chỗ người dùng đứng, viền lục giác, ghim, và cả nhóm
+ * kèm điểm giữa khi có (P13–P16, P23–P25 PLAN-Y4.md). Bản đồ hỏng thì báo `failed`; muốn thử lại, nơi
+ * gọi đổi `key`.
  */
 export function PlaceMap({
   theme,
   scope,
   pins,
   userPosition,
+  people,
+  picking,
   selectedPlaceId,
   onSelect,
   onStatusChange,
@@ -116,14 +130,15 @@ export function PlaceMap({
     () => (scope.kind === 'near' ? hexAreaOutline(scope.origin, scope.layer) : null),
     [scope],
   );
+  const middle = useMemo(() => (people.length > 1 ? averagePoint(people) : null), [people]);
   const framing = useMemo(
     () =>
       frameArea(
         scope,
         pins.map((pin) => pin.position),
-        NO_PEOPLE,
+        people,
       ),
-    [scope, pins],
+    [scope, pins, people],
   );
   const { opened, status } = useMapInstance({
     containerRef,
@@ -131,7 +146,7 @@ export function PlaceMap({
     initialFraming: framing,
     isActive,
   });
-  useFollowScope(opened, scope, framing, pins.length > 0, isActive);
+  useFollowScope(opened, scope, framing, pins.length > 0, isActive && picking === null);
   useEffect(() => onStatusChange(status), [status, onStatusChange]);
 
   function handleSelect(pin: MapPin): void {
@@ -153,6 +168,7 @@ export function PlaceMap({
               opened={opened}
               pin={pin}
               isSelected={pin.placeId === selectedPlaceId}
+              isDisabled={picking !== null}
               onSelect={handleSelect}
             />
           ))}
@@ -161,14 +177,26 @@ export function PlaceMap({
               <span className="wtg-map-me" role="img" aria-label="Vị trí của bạn" />
             </MapMarker>
           )}
-          <button
-            type="button"
-            className="wtg-map-button wtg-map__recenter"
-            aria-label="Về khu vực đang xem"
-            onClick={() => opened.map.fitBounds(framing.bounds, framing.options)}
-          >
-            <IonIcon icon={locateOutline} aria-hidden="true" />
-          </button>
+          {middle && (
+            <MapMarker opened={opened} position={middle} anchor="center">
+              <span className="wtg-map-middle" role="img" aria-label="Điểm giữa" />
+            </MapMarker>
+          )}
+          {people.map((person, index) => (
+            <PersonPin key={person.id} opened={opened} person={person} index={index} />
+          ))}
+          {picking ? (
+            <MapPointPicker map={opened.map} {...picking} />
+          ) : (
+            <button
+              type="button"
+              className="wtg-map-button wtg-map__recenter"
+              aria-label="Về khu vực đang xem"
+              onClick={() => opened.map.fitBounds(framing.bounds, framing.options)}
+            >
+              <IonIcon icon={locateOutline} aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
       {status === 'loading' && (

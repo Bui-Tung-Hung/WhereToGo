@@ -118,6 +118,11 @@
           bạn mở bản đồ, dịch vụ bản đồ biết vùng đang hiện trên màn hình, thường là quanh chỗ bạn
           (mục 4).
         </li>
+        <li>
+          <strong>Vị trí của người đi cùng</strong> mà bạn nhập để tìm quán ở giữa: chỉ nằm trong bộ
+          nhớ của ứng dụng trên máy bạn, mất khi bạn đóng ứng dụng, không được lưu và không gửi lên
+          máy chủ. Nếu bạn tìm bằng địa chỉ thì Photon nhận địa chỉ đó.
+        </li>
       </ul>
 
       <h2>2. Ai xem được</h2>
@@ -159,6 +164,7 @@
       <p>
         OpenFreeMap chỉ được gọi khi bạn mở bản đồ. Nó nhận yêu cầu tải hình của vùng đang hiện trên
         màn hình và địa chỉ IP của bạn, <strong>không nhận toạ độ hay tài khoản của bạn</strong>.
+        Vùng đó có thể là quanh chỗ người đi cùng.
       </p>
       <p>Dữ liệu được sao lưu hằng ngày, giữ 14 bản gần nhất.</p>
 
@@ -204,7 +210,9 @@
           device only, to pick places near you, find which province you are in and measure
           distances. The app does not send your coordinates anywhere, unless you save them as a
           place's location. When you open the map, the map service can tell which area is on your
-          screen, usually around you. Photos are re-encoded on your device (JPEG, longest edge at
+          screen, usually around you. Locations you enter for people going with you stay in the
+          app's memory on your device and are lost when you close it; if you search by address,
+          Photon receives that address. Photos are re-encoded on your device (JPEG, longest edge at
           most 2560 px), so embedded metadata is not sent; do not upload photos of other people
           without their consent. Data passes only through the services the app needs: the
           self-hosted Supabase (database, sign-in, photos), Tailscale (HTTPS connection to that
