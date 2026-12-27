@@ -27,7 +27,7 @@ Quy ước: `[USER]` = bước chỉ người dùng làm được (tài khoản,
 | D15 | Điều hướng | 3 tab: Khám phá · Gần tôi · Cài đặt; nút tròn ＋ để thêm địa điểm — đã thay bằng [UI-REDESIGN.md](UI-REDESIGN.md), 2026-10 |
 | D16 | Trạng thái | MẶC ĐỊNH: 3 trạng thái loại trừ nhau: Hứng thú / Chưa đi / Đã đi; mặc định khi tạo = Chưa đi; thêm một lần đi → tự chuyển "Đã đi"; xoá lần đi KHÔNG tự đổi trạng thái (chỉ đổi thủ công trong form) |
 | D17 | Lần đi | MẶC ĐỊNH: mỗi lần đi gồm ngày + ghi chú (≤500 ký tự) |
-| D18 | Giờ mở cửa | MẶC ĐỊNH: bảng tuần T2–CN, mỗi ngày tối đa 3 khung giờ, chọn giờ bằng bánh xe (bước 5 phút), có "Mở 24h", "Áp dụng cho cả tuần", "Chưa rõ giờ"; đóng cửa sau nửa đêm được hiểu là qua ngày hôm sau; từ web 0.15.0 quán mới để sẵn "Chưa rõ giờ" (P1 PLAN-Y11.md) |
+| D18 | Giờ mở cửa | MẶC ĐỊNH: bảng tuần T2–CN, mỗi ngày tối đa 3 khung giờ, chọn giờ bằng bánh xe (bước 5 phút), có "Mở 24h", "Áp dụng cho cả tuần", "Chưa rõ giờ"; đóng cửa sau nửa đêm được hiểu là qua ngày hôm sau; từ web 0.15.0 quán mới để sẵn "Chưa rõ giờ" (P1 PLAN-Y11.md); từ web 0.15.1 có 4 nút chọn giờ nhanh, chọn được nhiều nút (P43 PLAN-Y11.md) |
 | D19 | Lọc theo loại | MẶC ĐỊNH: chọn nhiều nhãn = hiện địa điểm có ÍT NHẤT MỘT nhãn đã chọn |
 | D20 | Giá | 2 số nguyên VNĐ (từ/đến), hiển thị `150.000 ₫ – 300.000 ₫` |
 | D21 | Dán link Maps | Chỉ điền tên nếu ô tên đang trống; chỉ điền địa chỉ nếu ô địa chỉ đang trống và link có địa chỉ (link chỉ đường); luôn điền toạ độ, link, mã địa điểm |

@@ -82,7 +82,7 @@ Không chặng nào đụng database, nên không có bước Studio. Chặng B 
 |---|---|---|
 | P1 | Form thêm quán | Giờ để trống, công tắc "Chưa rõ giờ" bật sẵn |
 | P2 | Nút chọn nhanh | 4 nút ngay dưới công tắc, có ghi giờ: "Sáng 06:00–10:00", "Trưa và tối 10:00–21:00", "Tối đến khuya 17:00–01:00", "Cả ngày 07:00–22:00". Ghi giờ trên nút để không nhầm "Cả ngày" với "Mở 24h" |
-| P3 | Bấm một nút | Tắt "Chưa rõ giờ" và điền giờ đó cho cả tuần. Đã có ngày khác giờ hoặc nghỉ thì các ngày đó giữ nguyên. Nút đang khớp với giờ chung thì có màu; bấm lại không đổi gì |
+| P3 | Bấm một nút | Tắt "Chưa rõ giờ" và điền giờ đó cho cả tuần. Đã có ngày khác giờ hoặc nghỉ thì các ngày đó giữ nguyên. Nút đang khớp với giờ chung thì có màu; bấm lại không đổi gì. (**P43–P46 thay phần chọn một nút**, từ web 0.15.1) |
 | P4 | Nút hiện ở đâu | Cả ba form (thêm, sửa, đề xuất sửa), để rà quán cũ cho nhanh. Ở form sửa và đề xuất, giờ đang có không đổi cho tới khi bấm |
 | P5 | Tự tắt "Chưa rõ giờ" mà không bấm nút nào | Khung ban đầu là 08:00–22:00 như hiện nay, hoặc giờ vừa nhập trước đó. Lúc này người dùng đã chủ động mở và thấy giờ trên màn hình |
 
@@ -142,6 +142,30 @@ Không chặng nào đụng database, nên không có bước Studio. Chặng B 
 | P40 | Đăng nhập | Bấm "Tiếp tục với Google" thì kiểm máy chủ trước. Đang nghỉ thì báo ở trang đăng nhập: "Máy chủ đang nghỉ, hãy thử lại sau." Mất mạng: "Máy bạn đang mất mạng, hãy thử lại sau." Cả hai trường hợp đều không sang Google, để không rơi vào trang lỗi của trình duyệt |
 | P41 | Bản đồ | Bản đồ lấy từ nơi khác nên vẫn chạy khi laptop tắt; trang Gần tôi không chuyển sang danh sách |
 | P42 | Các nút khác | Nút ＋, ngôi sao, nút sửa, duyệt giữ như hiện nay: chỉ ẩn hoặc khoá khi điện thoại báo mất mạng. Máy chủ nghỉ mà bấm thì có câu báo của P39 |
+
+### 1.6 Sửa sau GATE A: chọn nhiều nút giờ (web 0.15.1)
+
+GATE A đạt ngày 2026-12-27. User muốn chọn được nhiều khung giờ cùng lúc, vì P3 chỉ cho chọn một trong bốn nút. Bốn khung có đoạn chồng nhau, mà app không cho lưu các khung chồng nhau trong một ngày, nên chọn nhiều thì phải gộp giờ.
+
+| # | Hạng mục | Mặc định |
+|---|---|---|
+| P43 | Chọn nhiều nút | Bấm nút chưa có màu thì thêm khung đó, bấm nút đang có màu thì bỏ. Bốn nút kết hợp tự do. Hai khung chồng hoặc nối nhau thì gộp thành một, tách rời thì giữ thành hai khung. Áp dụng cho giờ chung, ngày khác giờ và ngày nghỉ giữ nguyên như P3 |
+| P44 | Bỏ nút cuối cùng | Về "Chưa rõ giờ". Ngày khác giờ, ngày nghỉ đã nhập được nhớ lại khi bấm nút khác hoặc tắt công tắc |
+| P45 | Giờ đang có không khớp với nút nào (quán cũ 08:00–22:00, "Mở 24h", giờ đã chỉnh tay) | Không nút nào có màu. Bấm một nút thì thay giờ đang có, như P3, để rà quán cũ chỉ cần một lần bấm. Vì vậy muốn chỉnh tay thì chọn đủ nút trước, chỉnh sau |
+| P46 | Mở form của quán có giờ đúng bằng một cách kết hợp | Các nút đó tự có màu. Có nhiều cách ra cùng một giờ thì lấy cách ít nút nhất, bằng nhau thì theo thứ tự nút trên form |
+
+Giờ nhận được khi chọn nhiều nút:
+
+| Chọn | Giờ |
+|---|---|
+| Sáng + Trưa và tối | 06:00–21:00 |
+| Sáng + Tối đến khuya | 06:00–10:00 và 17:00–01:00 |
+| Trưa và tối + Tối đến khuya | 10:00–01:00 |
+| Sáng + Trưa và tối + Tối đến khuya | 06:00–01:00 |
+| Cả ngày + Sáng | 06:00–22:00 |
+| Cả ngày + Tối đến khuya | 07:00–01:00 |
+| Cả ngày + Sáng + Tối đến khuya | 06:00–01:00 |
+| Cả ngày + Trưa và tối | 07:00–22:00, không đổi vì "Trưa và tối" nằm trong "Cả ngày"; cả hai nút vẫn có màu |
 
 ---
 
@@ -240,6 +264,14 @@ Tin chỉ dùng trường `text`, link nằm trong chữ: gửi kèm trường `
 
 Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddPlaceFab`, `PlaceListBody`, `HomeDock`, ngôi sao và các nút sửa ở `PlaceDetailPage`, `PersonalStateSheet`, phần lần đi, Cài đặt, duyệt, lịch sử. Các trang này tự có câu lỗi mới nhờ `toUserMessage`.
 
+### 3.6 P43–P46 (web 0.15.1)
+
+| File | Việc |
+|---|---|
+| `features/opening-hours/hourPresets.ts` | Thêm kiểu `HourPresetId`. Hàm thuần `presetHours(ids)`: khung của các nút, xếp theo giờ mở, gộp khung chồng hoặc nối nhau; dùng `toMinuteInterval` (`openingHours.ts`), `minutesToTime` và `formatBarMinutes` (`hoursBar.ts`), không viết lại phép đổi giờ. Hàm thuần `selectedPresetIds(ranges, pressedIds)`: `presetHours(pressedIds)` bằng `ranges` thì trả `pressedIds`; không thì trả cách kết hợp ít nút nhất cho ra đúng `ranges` (P46); không có thì rỗng. So bằng `formatRanges`, như `weekSchedule.ts`, sau khi xếp một bản sao của `ranges` theo giờ mở: khung thêm tay có thể nằm ngược thứ tự; không đổi `value`. 15 cách kết hợp tính sẵn một lần trong một hằng số của module, xếp theo số nút rồi theo thứ tự nút. Xoá `matchingPresetId` |
+| `features/opening-hours/OpeningHoursEditor.tsx` | State `pressedIds`, ban đầu rỗng: chỉ để biết người dùng đã bấm nút nào khi nhiều cách ra cùng một giờ; `value` vẫn là nguồn duy nhất về giờ. Các nút có màu = `selectedPresetIds(giờ chung, pressedIds)`, `value` là `null` thì rỗng. Bấm một nút: từ các nút đang có màu, thêm hoặc bỏ nút đó; ghi `pressedIds`; còn nút thì `onChange(applyCommonRanges(value ?? tuần gần nhất, ngày đặc biệt, presetHours(...)))`, hết nút thì `onChange(null)` (P44). `aria-label` của hàng nút: "Chọn giờ nhanh, chọn được nhiều". Cập nhật docstring |
+| `docs/PLAN.md` | Dòng D18 thêm: từ web 0.15.1 có 4 nút chọn giờ nhanh, chọn được nhiều nút (P43 PLAN-Y11.md) |
+
 ---
 
 ## 4. Test tự động
@@ -252,6 +284,10 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | H2 | `hourPresets.test.ts` | Nhãn "Tối đến khuya 17:00–01:00"; `matchingPresetId`: khớp, lệch 5 phút, hai khung, rỗng, "Mở 24h" |
 | H3 | `OpeningHoursEditor.test.tsx` (mới) | Đang chưa rõ, bấm "Sáng": cả 7 ngày 06:00–10:00. Có ngày nghỉ rồi bấm: ngày nghỉ giữ nguyên. Tắt công tắc mà không bấm nút: 08:00–22:00 |
 | H4 | `placeFormDefaults.test.ts` (mới) | Form thêm có giờ `null`; form sửa giữ giờ của quán |
+| H5 | `hourPresets.test.ts` (P43, thay H2) | `presetHours`: đủ 8 dòng của bảng ở mục 1.6; thứ tự bấm không ảnh hưởng; rỗng → rỗng; cả 15 cách kết hợp hợp lệ theo `validateWeek` |
+| H6 | `hourPresets.test.ts` (P45, P46, thay H2) | `selectedPresetIds`: khớp một nút, khớp hai nút; `pressedIds` khớp thì giữ đúng các nút đã bấm (Cả ngày + Trưa và tối; Cả ngày + Sáng + Tối đến khuya); không khớp thì lấy cách ít nút nhất, 06:00–01:00 → Sáng, Trưa và tối, Tối đến khuya; hai khung nằm ngược thứ tự vẫn nhận ra; lệch 5 phút, rỗng, "Mở 24h", 08:00–22:00 → rỗng |
+| H7 | `OpeningHoursEditor.test.tsx` (P43, P44) | Bấm Sáng rồi Tối đến khuya: hai khung, cả hai nút đang chọn (tìm chip bằng chữ, đọc `aria-pressed`: `'false'` là không chọn, khác `'false'` là chọn, vì `IonChip` ghi `true` thành chuỗi rỗng); bấm lại Sáng: còn 17:00–01:00; bấm lại nút cuối: `null`; có ngày nghỉ thì ngày nghỉ giữ nguyên, kể cả sau khi về `null` rồi bấm nút khác |
+| H8 | `OpeningHoursEditor.test.tsx` (P43, P45, P46) | Quán 08:00–22:00: không nút nào có màu, bấm Sáng thì thay thành 06:00–10:00. Quán 10:00–01:00: Trưa và tối, Tối đến khuya có màu ngay. Cả ngày rồi Trưa và tối: giờ không đổi, cả hai nút có màu |
 | V1 | `swipeLog.test.ts` (mới) | Thích, bỏ qua, thích: đúng hai quán, đúng thứ tự |
 | V2 | `swipeLog.test.ts` | Gỡ lượt cuối thì quán rời danh sách; gỡ lượt "bỏ qua" sau một lượt "thích" cùng quán thì quán trở lại |
 | V3 | `swipeLog.test.ts` | Thích A, B rồi thích lại A: vẫn là A, B, không lặp; thích rồi bỏ qua: không còn; bỏ qua rồi thích lại: đứng cuối. Trùng `eventId`: không đổi |
@@ -331,6 +367,20 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 
    Mục 5 không đạt ở một app thì vẫn tính GATE đạt, nếu cách "Sao chép" dùng được. Mất chữ ở cả Zalo và Messenger thì dừng, quay về PLAN.
 
+### 5.1b Sửa sau GATE A (web 0.15.1)
+
+1. Viết code, test; chạy kiểm cục bộ như mục 5.1, bước 1.
+2. Kiểm trong trình duyệt, chặn mọi lệnh ghi:
+
+   | # | Kiểm | Mong đợi |
+   |---|---|---|
+   | K27 | Form thêm: bấm lần lượt và bỏ từng nút, đủ 8 cách ở mục 1.6; bỏ nút cuối; thêm ngày nghỉ rồi bấm thêm nút; kéo thanh giờ sau khi chọn hai nút | P43–P45; thanh kéo và con số đúng giờ đã gộp |
+   | K28 | Form sửa một quán 08:00–22:00, một quán có giờ lấy từ nút (giả lập); lưu với hai khung | P45, P46; `opening_hours` định gửi có đúng hai khung mỗi ngày |
+   | K29 | Khổ 375 × 667 và 428 × 926, giao diện sáng và tối; bàn phím; tên cho trình đọc màn hình | Nút có màu nhìn rõ; Enter và phím cách bấm được; trạng thái chọn đọc như các hàng nút khác trong app |
+
+3. `[USER]` commit, push. Claude kiểm ci, deploy-web, Pages 0.15.1.
+4. `[USER]` thử trên iPhone: thêm quán, bấm "Sáng" rồi "Tối đến khuya", thấy hai khung giờ; bấm lại từng nút, về "Chưa rõ giờ"; bấm Huỷ. Việc này không chặn chặng B: Claude bắt đầu chặng B ngay sau bước 3, user báo lúc nào tiện, muộn nhất là ở GATE B.
+
 ### 5.2 Chặng B
 
 5. Viết code, test; chạy kiểm cục bộ.
@@ -386,6 +436,7 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | Tắt laptop thật thì cách lỗi khác với giả lập | GATE B đo thật. Lệch với thiết kế thì dừng, quay về PLAN |
 | `PlaceFormPage.tsx` đang 765 dòng, vượt mức nên có | Chỉ thêm phần nối; phần mới nằm ở file riêng |
 | Phải quay lại bản cũ | Hai chặng là hai commit riêng, chỉ đổi web. Quay lại một commit là đủ |
+| Chỉnh giờ bằng tay rồi mới bấm thêm một nút (P45) | Giờ chỉnh tay bị thay, vì app không phân biệt được với giờ sai của quán cũ. Giờ mới hiện ngay trên thanh kéo nên người dùng thấy được; bấm Huỷ thì không lưu gì |
 
 ---
 
@@ -409,6 +460,16 @@ CHẶNG A (web 0.15.0)
 12. Claude git add các file của chặng A và docs/PLAN-Y11.md (không add docs/DESIGN-IDEAS-2026-12.md); [USER] commit và push.
 13. Claude kiểm ci, deploy-web, Pages 0.15.0; đỏ thì dừng.
 14. [GATE A] [USER] Kiểm trên iPhone (mục 5.1, bước 4). Không đạt thì dừng, không sang chặng B.
+
+SỬA SAU GATE A (web 0.15.1)
+14a. (P43, P45, P46) opening-hours/hourPresets.ts: presetHours, selectedPresetIds, bỏ matchingPresetId (test H5, H6 thay H2).
+14b. (P43–P46) opening-hours/OpeningHoursEditor.tsx (test H3 giữ nguyên, thêm H7, H8).
+14c. Tài liệu: docs/PLAN.md dòng D18. Đổi phiên bản web 0.15.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+14d. Chạy lại mục 10.
+14e. Kiểm trong trình duyệt K27–K29; không ghi dữ liệu.
+14f. Claude git add các file của phần này và file kế hoạch; [USER] commit và push.
+14g. Claude kiểm ci, deploy-web, Pages 0.15.1; đỏ thì dừng.
+14h. [USER] Thử trên iPhone (mục 5.1b, bước 4); không chặn chặng B, báo muộn nhất ở GATE B.
 
 CHẶNG B (web 0.16.0)
 15. (P21–P23) duplicates/similarPlaces.ts (test D1–D5).

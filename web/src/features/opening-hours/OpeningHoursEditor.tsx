@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ToggleChip } from '../../shared/components/ToggleChip';
 import { DayRangesEditor } from './DayRangesEditor';
 import { ExceptionDayRow } from './ExceptionDayRow';
-import { HOUR_PRESETS, matchingPresetId, presetLabel } from './hourPresets';
+import {
+  HOUR_PRESETS,
+  presetHours,
+  presetLabel,
+  selectedPresetIds,
+  type HourPresetId,
+} from './hourPresets';
 import {
   createDefaultWeek,
   WEEKDAYS,
@@ -26,8 +32,8 @@ const MAX_EXCEPTION_DAYS = WEEKDAYS.length - 1;
 
 /**
  * Sửa giờ mở cửa cả tuần (mục 1.2 PLAN-Y1-Y3.md): công tắc "Chưa rõ giờ", các nút chọn giờ nhanh, một
- * giờ chung, và danh sách ngày đặc biệt (khác giờ hoặc nghỉ), mỗi lần thêm một ngày. Nút chọn nhanh chỉ
- * đặt giờ chung, ngày đặc biệt giữ nguyên (P3 PLAN-Y11.md).
+ * giờ chung, và danh sách ngày đặc biệt (khác giờ hoặc nghỉ), mỗi lần thêm một ngày. Nút chọn nhanh chọn
+ * được nhiều, chỉ đặt giờ chung, ngày đặc biệt giữ nguyên (P3, P43–P46 PLAN-Y11.md).
  *
  * `value` vẫn là tuần đủ 7 ngày và là nguồn duy nhất về giờ. Danh sách ngày đặc biệt chỉ lấy từ dữ
  * liệu lúc mở form rồi do người dùng thêm, bỏ: tính lại mỗi lần sửa thì giờ chung có thể tự đổi
@@ -48,10 +54,23 @@ export function OpeningHoursEditor({
     value ? findExceptionDays(value) : [],
   );
   const [presentActionSheet] = useIonActionSheet();
-  const selectedPresetId = value ? matchingPresetId(getCommonRanges(value, exceptionDays)) : null;
+  // Chỉ để biết đã bấm nút nào khi nhiều cách chọn cho cùng một giờ; giờ vẫn lấy từ `value`.
+  const [pressedIds, setPressedIds] = useState<readonly HourPresetId[]>([]);
+  const selectedIds = value
+    ? selectedPresetIds(getCommonRanges(value, exceptionDays), pressedIds)
+    : [];
 
-  function applyPreset(range: TimeRange): void {
-    onChange(applyCommonRanges(value ?? lastKnownWeek.current, exceptionDays, [range]));
+  /** Thêm hoặc bỏ một nút; bỏ nút cuối cùng thì về "chưa rõ giờ" (P44). */
+  function togglePreset(id: HourPresetId): void {
+    const nextIds = selectedIds.includes(id)
+      ? selectedIds.filter((selectedId) => selectedId !== id)
+      : [...selectedIds, id];
+    setPressedIds(nextIds);
+    onChange(
+      nextIds.length > 0
+        ? applyCommonRanges(value ?? lastKnownWeek.current, exceptionDays, presetHours(nextIds))
+        : null,
+    );
   }
 
   function renderWeek(week: OpeningHours): React.JSX.Element {
@@ -136,15 +155,15 @@ export function OpeningHoursEditor({
 
       <div
         role="group"
-        aria-label="Chọn giờ nhanh"
+        aria-label="Chọn giờ nhanh, chọn được nhiều"
         style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
       >
         {HOUR_PRESETS.map((preset) => (
           <ToggleChip
             key={preset.id}
             label={presetLabel(preset)}
-            selected={preset.id === selectedPresetId}
-            onToggle={() => applyPreset(preset.range)}
+            selected={selectedIds.includes(preset.id)}
+            onToggle={() => togglePreset(preset.id)}
           />
         ))}
       </div>

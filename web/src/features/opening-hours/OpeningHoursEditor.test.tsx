@@ -40,8 +40,24 @@ function renderEditor(initial: OpeningHours | null): { latest: () => OpeningHour
   return { latest: () => onChange.mock.lastCall?.[0] ?? null };
 }
 
-function wholeWeek(range: TimeRange): OpeningHours {
-  return Object.fromEntries(WEEKDAYS.map((day) => [day, [range]])) as OpeningHours;
+function wholeWeek(...ranges: TimeRange[]): OpeningHours {
+  return Object.fromEntries(WEEKDAYS.map((day) => [day, ranges])) as OpeningHours;
+}
+
+const MORNING = { open: '06:00', close: '10:00' };
+const LATE_NIGHT = { open: '17:00', close: '01:00' };
+
+/** Bấm nút giờ có tên này. */
+async function press(name: string): Promise<void> {
+  fireEvent.click(await screen.findByText(new RegExp(`^${name} \\d`)));
+}
+
+/** Tên các nút giờ đang chọn. `IonChip` ghi `true` thành chuỗi rỗng, nên chỉ so với `'false'`. */
+async function selectedNames(): Promise<string[]> {
+  await screen.findByText(/^Sáng \d/);
+  return [...screen.getByRole('group', { name: /^Chọn giờ nhanh/ }).querySelectorAll('ion-chip')]
+    .filter((chip) => chip.getAttribute('aria-pressed') !== 'false')
+    .map((chip) => chip.textContent?.replace(/ \d.*$/, '') ?? '');
 }
 
 describe('OpeningHoursEditor', () => {
@@ -67,5 +83,62 @@ describe('OpeningHoursEditor', () => {
     fireEvent.click(screen.getByLabelText('Chưa rõ giờ mở cửa'));
 
     expect(latest()).toEqual(createDefaultWeek());
+  });
+
+  it('H7. bấm hai nút thì có hai khung, bấm lại thì bỏ từng nút, bỏ hết thì chưa rõ giờ', async () => {
+    const { latest } = renderEditor(null);
+    expect(await selectedNames()).toEqual([]);
+
+    await press('Sáng');
+    await press('Tối đến khuya');
+    expect(latest()).toEqual(wholeWeek(MORNING, LATE_NIGHT));
+    expect(await selectedNames()).toEqual(['Sáng', 'Tối đến khuya']);
+
+    await press('Sáng');
+    expect(latest()).toEqual(wholeWeek(LATE_NIGHT));
+    expect(await selectedNames()).toEqual(['Tối đến khuya']);
+
+    await press('Tối đến khuya');
+    expect(latest()).toBeNull();
+    expect(await selectedNames()).toEqual([]);
+  });
+
+  it('H7. ngày nghỉ giữ nguyên khi thêm nút, kể cả sau khi đã về chưa rõ giờ', async () => {
+    const { latest } = renderEditor({ ...wholeWeek(MORNING), sun: [] });
+
+    await press('Tối đến khuya');
+    expect(latest()).toEqual({ ...wholeWeek(MORNING, LATE_NIGHT), sun: [] });
+
+    await press('Sáng');
+    await press('Tối đến khuya');
+    expect(latest()).toBeNull();
+
+    await press('Sáng');
+    expect(latest()).toEqual({ ...wholeWeek(MORNING), sun: [] });
+  });
+
+  it('H8. giờ không do nút tạo ra: không nút nào có màu, bấm một nút thì thay giờ', async () => {
+    const { latest } = renderEditor(createDefaultWeek());
+    expect(await selectedNames()).toEqual([]);
+
+    await press('Sáng');
+
+    expect(latest()).toEqual(wholeWeek(MORNING));
+  });
+
+  it('H8. mở form của quán có giờ gộp từ hai nút: hai nút đó có màu sẵn', async () => {
+    renderEditor(wholeWeek({ open: '10:00', close: '01:00' }));
+
+    expect(await selectedNames()).toEqual(['Trưa và tối', 'Tối đến khuya']);
+  });
+
+  it('H8. "Trưa và tối" nằm trong "Cả ngày": giờ không đổi, cả hai nút có màu', async () => {
+    const { latest } = renderEditor(null);
+
+    await press('Cả ngày');
+    await press('Trưa và tối');
+
+    expect(latest()).toEqual(wholeWeek({ open: '07:00', close: '22:00' }));
+    expect(await selectedNames()).toEqual(['Trưa và tối', 'Cả ngày']);
   });
 });
