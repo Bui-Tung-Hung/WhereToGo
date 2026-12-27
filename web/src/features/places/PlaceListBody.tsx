@@ -9,8 +9,9 @@ import { useFacetFilter } from '../facet-filter/useFacetFilter';
 import type { FitSplit } from '../facet-filter/useFitSplit';
 import { useScopedFit } from '../facet-filter/useScopedFit';
 import { LOCATION_PERMISSION_STEPS } from '../location/geolocation';
+import { EmptyArea } from '../place-scope/EmptyArea';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
-import { emptyScopeTitle, locationOf, scopeOrigin } from '../place-scope/placeScope';
+import { locationOf, scopeOrigin } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { PlaceCard } from './PlaceCard';
 import { sortPlaces } from './placeFilters';
@@ -69,12 +70,11 @@ export function PlaceListBody({
 }: PlaceListBodyProps): React.JSX.Element {
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
-  const { choice, scope, locationProblem, expandTo, openPicker, requestLocation } = usePlaceScope();
+  const { choice, scope, locationProblem, expandTo, requestLocation } = usePlaceScope();
   const { clearAll } = useFacetFilter();
   const { matching, unclear, nextLayer } = useScopedFit(fit);
   const origin = scopeOrigin(scope);
   const isFiltering = isFilterActive(fit.filter);
-  const clearFilterAction = { label: 'Bỏ lọc', onClick: clearAll };
 
   function sortForPage(places: readonly PlaceWithRelations[]): PlaceWithRelations[] {
     if (mode === 'nearby') {
@@ -174,7 +174,7 @@ export function PlaceListBody({
         icon={searchOutline}
         title="Không tìm thấy địa điểm"
         message="Thử đổi từ khoá tìm kiếm hoặc bộ lọc."
-        action={isFiltering ? clearFilterAction : undefined}
+        action={isFiltering ? { label: 'Bỏ lọc', onClick: clearAll } : undefined}
       />
     );
   }
@@ -216,23 +216,7 @@ export function PlaceListBody({
         </p>
       );
     }
-    return isFiltering ? (
-      <EmptyState
-        icon={locationOutline}
-        title={emptyScopeTitle(scope)}
-        message={
-          nextLayer ? 'Thử bỏ lọc, tìm xa hơn, hoặc đổi nơi xem.' : 'Thử bỏ lọc, hoặc đổi nơi xem.'
-        }
-        action={clearFilterAction}
-      />
-    ) : (
-      <EmptyState
-        icon={locationOutline}
-        title={emptyScopeTitle(scope)}
-        message={nextLayer ? 'Thử tìm xa hơn, hoặc đổi nơi xem.' : 'Thử đổi nơi xem.'}
-        action={nextLayer ? undefined : { label: 'Đổi nơi xem', onClick: openPicker }}
-      />
-    );
+    return <EmptyArea nextLayer={nextLayer} onClearFilter={isFiltering ? clearAll : null} />;
   }
 
   const withoutLocationCount = matching.withoutLocation.length + unclear.withoutLocation.length;

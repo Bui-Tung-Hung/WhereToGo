@@ -1,9 +1,9 @@
-import { albumsOutline, locationOutline, mapOutline, searchOutline } from 'ionicons/icons';
+import { albumsOutline, mapOutline, searchOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { EmptyArea } from '../place-scope/EmptyArea';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
-import { emptyScopeTitle, type NextLayer } from '../place-scope/placeScope';
-import { usePlaceScope } from '../place-scope/usePlaceScope';
+import type { NextLayer } from '../place-scope/placeScope';
 import type { EmptyDeckReason } from './swipeDeck';
 
 export interface SwipeEmptyStateProps {
@@ -19,7 +19,7 @@ export interface SwipeEmptyStateProps {
   onExpand: (layer: number) => void;
   /** Xáo lại bộ thẻ từ đầu (chỉ dùng ở `finished`). */
   onRestart: () => void;
-  /** "Bỏ lọc" (chỉ dùng ở `no-match`); `null` khi không lọc gì. */
+  /** "Bỏ lọc" (dùng ở `no-area` và `no-match`); `null` khi không lọc gì. */
   onClearFilter: (() => void) | null;
 }
 
@@ -36,7 +36,6 @@ export function SwipeEmptyState({
   onClearFilter,
 }: SwipeEmptyStateProps): React.JSX.Element {
   const navigate = useNavigate();
-  const { scope, openPicker } = usePlaceScope();
 
   function renderState(): React.JSX.Element {
     switch (kind) {
@@ -54,14 +53,7 @@ export function SwipeEmptyState({
           />
         );
       case 'no-area':
-        return (
-          <EmptyState
-            icon={locationOutline}
-            title={emptyScopeTitle(scope)}
-            message={nextLayer ? 'Thử tìm xa hơn, hoặc đổi nơi xem.' : 'Thử đổi nơi xem.'}
-            action={nextLayer ? undefined : { label: 'Đổi nơi xem', onClick: openPicker }}
-          />
-        );
+        return <EmptyArea nextLayer={nextLayer} onClearFilter={onClearFilter} />;
       case 'no-match':
         return (
           <EmptyState

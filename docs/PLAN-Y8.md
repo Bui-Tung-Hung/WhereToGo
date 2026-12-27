@@ -122,6 +122,21 @@ Không đổi:
 - Xoá quán vẫn về trang chủ. Quay về từ đó vẫn đi ngược qua trang quán vừa xoá.
 - App bị tải lại đúng lúc đang mở form sửa: Ionic không còn nhớ trang trước, nên Lưu xong vẫn dư một lần quay về. Hiếm gặp.
 
+### 1.6 Sửa sau REVIEW (web 0.14.1)
+
+REVIEW thấy 9 chỗ lệch chưa ghi (danh sách ở mục Kết quả). User chọn sửa chỗ 1, các chỗ còn lại để nguyên.
+
+| # | Việc | Mặc định |
+|---|---|---|
+| P39 | Vuốt đang lọc, cả vùng không có quán nào thì câu báo có nút "Bỏ lọc" | **Lệch:** P30 ghi cả danh sách và Vuốt có nút này trong câu báo. Danh sách có ở cả hai trường hợp: không quán nào khớp, và quán khớp hoặc chưa rõ chỉ có ở ngoài vùng. Vuốt chỉ có ở trường hợp đầu. **Nguyên nhân:** dòng `SwipeEmptyState.tsx` ở mục 3.5 chỉ ghi trường hợp đầu; hai trang lại viết riêng cùng một câu báo, nên lúc làm chặng B chỉ danh sách được sửa. **Sửa:** gom câu báo này vào một component dùng chung, Vuốt có đúng câu và nút như danh sách |
+
+Không đổi:
+- Danh sách: câu, nút và thứ tự các phần như 0.14.0.
+- Vuốt khi không lọc: như 0.14.0. Chỉ chọn nhóm thì không tính là đang lọc.
+- "Tìm xa thêm" vẫn ở ngay dưới câu báo. Đang lọc mà không còn quán ở xa thì nút là "Bỏ lọc" thay cho "Đổi nơi xem", giống danh sách; đổi nơi xem bằng thanh khu vực ở đầu trang.
+- Vuốt đã xem hết thẻ ("Đã xem hết") và danh sách chỉ có quán chưa rõ: vẫn còn quán, nên không thêm nút.
+- Trang chủ (không có bộ lọc) và phần dưới bản đồ (P30 không nêu; hàng nút lọc nằm ngay trên bản đồ).
+
 ---
 
 ## 2. Database (chặng A)
@@ -324,6 +339,21 @@ Kịch bản nằm trong scratchpad. Mỗi phép thử nằm trong một giao d�
 | `web/src/features/versions/VersionDetailPage.tsx` | Khôi phục xong gọi hàm trên với `/places/<id>/history`; bỏ `useNavigate` nếu không còn chỗ dùng |
 | `web/src/shared/hooks/useReturnToPage.ts` (P38) | Nhớ đường dẫn của trang lúc trang vừa mở (`useState`), so với đường dẫn hiện tại trong `useEffect`, ghi vào một `useRef`: `true` khi trùng, `false` khi khác hoặc khi trang bị gỡ. Hàm trả về chỉ gọi `push` khi ref là `true`. Dùng `useRef` vì hàm được gọi sau khi lưu xong, lúc đó trang có thể đã bị gỡ và giá trị trong lần vẽ cũ đã cũ. Đường dẫn lấy từ `useLocation()` của react-router, **không** lấy từ `useIonRouter().routeInfo`: lúc trang vừa mở, `routeInfo` có thể còn là của trang trước (đã thử, sai). Cập nhật chú thích |
 
+### 3.7 Sửa sau REVIEW (P39)
+
+| File | Việc |
+|---|---|
+| `web/src/features/place-scope/EmptyArea.tsx` (mới) | Component `EmptyArea`: câu báo khi khu vực đang xem không có quán nào. Props: `nextLayer: NextLayer \| null`; `onClearFilter: (() => void) \| null` (`null` khi trang không lọc gì). Dùng `EmptyState` với icon `locationOutline` và tiêu đề `emptyScopeTitle(scope)`; `scope` và `openPicker` lấy từ `usePlaceScope()`, như hai trang đang làm. Câu và nút theo bảng dưới. Không vẽ `FartherPlaces`, vì danh sách đặt phần "Chưa rõ" ở giữa. Không nhập gì từ `facet-filter`: nơi gọi tự biết mình có đang lọc hay không |
+| `web/src/features/places/PlaceListBody.tsx` | Trong `renderMatching`, thay hai khối `EmptyState` cuối bằng `<EmptyArea nextLayer={nextLayer} onClearFilter={isFiltering ? clearAll : null} />`. Bỏ hằng `clearFilterAction`, ghi thẳng nút ở chỗ duy nhất còn dùng (câu "Không tìm thấy địa điểm"). Bỏ `openPicker` và phần nhập `emptyScopeTitle` vì hết dùng |
+| `web/src/features/swipe/SwipeEmptyState.tsx` | Trường hợp `no-area` trả về `<EmptyArea nextLayer={nextLayer} onClearFilter={onClearFilter} />`. Bỏ `usePlaceScope` và phần nhập `emptyScopeTitle`, `locationOutline` vì hết dùng. Chú thích của `onClearFilter` đổi thành dùng ở `no-area` và `no-match`. Thay cho dòng của file này ở mục 3.5. `SwipePage.tsx`, `SwipeDeckView.tsx` không đổi vì đã truyền sẵn `onClearFilter` |
+
+| Đang lọc | Còn quán ở xa (`nextLayer`) | Câu | Nút |
+|---|---|---|---|
+| Không | Có | Thử tìm xa hơn, hoặc đổi nơi xem. | (không có) |
+| Không | Không | Thử đổi nơi xem. | Đổi nơi xem |
+| Có | Có | Thử bỏ lọc, tìm xa hơn, hoặc đổi nơi xem. | Bỏ lọc |
+| Có | Không | Thử bỏ lọc, hoặc đổi nơi xem. | Bỏ lọc |
+
 ---
 
 ## 4. Test hàm thuần
@@ -375,6 +405,12 @@ Vì P38 so đường dẫn của trang chứa hàm, test đặt hàm trong đún
 | L11 | `useNow.test.tsx` | Tắt thì không chạy đồng hồ; bật thì đổi sau một phút; mở lại app thì đổi ngay |
 | L12 | `FacetFilterProvider.test.tsx` | Chọn rồi đổi tài khoản, đăng xuất, đăng nhập lại → về trống (P31) |
 | L13 | `placeSuggestions.test.ts` | Cùng mức khớp tên: quán khớp trước quán chưa rõ dù xa hơn; khớp tên tốt hơn thì vẫn đứng đầu; các ca cũ giữ nguyên |
+
+### 4.3 Sửa sau REVIEW
+
+| # | File test | Ca |
+|---|---|---|
+| L14 | `EmptyArea.test.tsx` | Bốn dòng của bảng ở mục 3.7: đúng câu, đúng nút hoặc không có nút. Bấm "Bỏ lọc" gọi `onClearFilter`, bấm "Đổi nơi xem" gọi `openPicker`. Giả lập `usePlaceScope` như cách `FacetFilterProvider.test.tsx` giả lập `useAuth`. Bấm nút bằng `fireEvent.click(screen.getByText(…))` (đã thử với `EmptyState`: nút của Ionic nhận được cú bấm trong môi trường test) |
 
 ---
 
@@ -453,6 +489,19 @@ Làm xong và lên Pages rồi mới sang chặng B. Kiểm trong trình duyệt
    3. Bật "Đang mở". Bấm "Bỏ lọc".
    4. Tắt hẳn app, mở lại: không còn lọc.
 
+### 5.3 Sửa sau REVIEW (web 0.14.1)
+
+Kiểm trong trình duyệt với quán giả, khổ 428 × 926, mọi lệnh ghi bị chặn:
+
+| # | Kiểm | Mong đợi |
+|---|---|---|
+| K33 | Vuốt, đang lọc: trong vùng có quán nhưng không quán nào khớp hay chưa rõ, ngoài vùng có quán khớp. Làm riêng với một lựa chọn, với Giá, với "Đang mở", và khi ngoài vùng chỉ có quán chưa rõ. Mỗi ca dựng câu báo hai lần: (a) bấm "Bỏ lọc", (b) bấm "Tìm xa thêm" | Câu "Thử bỏ lọc, tìm xa hơn, hoặc đổi nơi xem.", nút "Bỏ lọc", dưới là "Tìm xa thêm". (a) Hàng nút về chưa chọn, bộ thẻ có đủ quán trong vùng. (b) Ra quán ở xa, vẫn đang lọc |
+| K34 | Vuốt: đang lọc, xem cả một tỉnh không có quán khớp hay chưa rõ, tỉnh khác có quán khớp (mọi quán giả đều có vị trí); không lọc, vùng trống; chỉ chọn nhóm, vùng trống | "Thử bỏ lọc, hoặc đổi nơi xem." với nút "Bỏ lọc"; hai trường hợp sau như 0.14.0, không có "Bỏ lọc" |
+| K35 | Danh sách ở Tìm kiếm và Gần tôi: bốn dòng của bảng ở mục 3.7 | Như 0.14.0 |
+| K36 | K33 ở chế độ tối và ở khổ 375 × 667 | Đọc được; hai nút nằm trọn trong màn hình (trang Vuốt không cuộn) |
+
+Không có GATE trên iPhone: chỉ thêm một nút vào câu báo có sẵn.
+
 ---
 
 ## 6. Rủi ro và cách xử lý
@@ -525,6 +574,15 @@ CHẶNG B (web 0.14.0)
 31. Claude kiểm ci, deploy-web, Pages 0.14.0; đỏ thì dừng.
 32. [GATE B] [USER] Kiểm trên iPhone (mục 5.2, bước 9).
 33. Claude ghi mục Kết quả của file này và dòng nhật ký docs/SELFHOST.md mục 13; đánh dấu Y6, Y8 đã hoàn thành trong docs/DESIGN-IDEAS-2026-12.md (không git add file đó); git add docs/PLAN-Y8.md, docs/SELFHOST.md; [USER] commit, push. Claude cập nhật ghi nhớ.
+
+SỬA SAU REVIEW (web 0.14.1)
+44. (P39) features/place-scope/EmptyArea.tsx, EmptyArea.test.tsx (test L14).
+45. (P39) places/PlaceListBody.tsx, swipe/SwipeEmptyState.tsx dùng EmptyArea (mục 3.7).
+46. Đổi phiên bản web 0.14.1 (package.json dòng 3, package-lock.json dòng 3 và 9).
+47. Chạy lại mục 13.
+48. Kiểm trong trình duyệt K33–K36 (mục 5.3), chạy lại K15 và K17; không ghi dữ liệu.
+49. Claude ghi kết quả 44–48 vào mục Kết quả; git add EmptyArea.tsx, EmptyArea.test.tsx, PlaceListBody.tsx, SwipeEmptyState.tsx, package.json, package-lock.json và file này; [USER] commit, push một lần.
+50. Claude kiểm ci, deploy-web, Pages 0.14.1, báo trong chat và cập nhật ghi nhớ. Đợt Y8 + Y6 đóng.
 ```
 
 ---
@@ -557,6 +615,13 @@ Chặng B (web 0.14.0):
 - Mục 30–31: commit `fc6ee4f` (40 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.14.0.
 - Mục 32, GATE B trên iPhone: user báo đạt.
 
+Sửa sau REVIEW (web 0.14.1):
+
+- Mục 44–46: làm đúng mục 3.7, không lệch.
+- Mục 47: các bước như mục 13 đều đạt, vitest 620 test.
+- Mục 48: K33–K36 đạt; K15, K17 chạy lại vẫn đạt. Kiểm bằng quán giả; lệnh ghi lượt vuốt bị chặn, database không đổi.
+- Rà soát chéo code không tìm ra lỗi. Chú thích của `kind` trong `SwipeEmptyState.tsx` có từ trước chưa nhắc tới quán chưa rõ, để nguyên.
+
 **Chưa đo được.**
 
 - K14, P31: đăng xuất rồi đăng nhập lại thì hết lọc. Mới có test tự động (L12), chưa bấm đăng xuất thật vì bấm xong user phải đăng nhập lại.
@@ -585,3 +650,15 @@ Chặng B:
 - Kiểu `EmptyDeckReason` chuyển từ `SwipeEmptyState.tsx` sang `swipeDeck.ts`, thêm kiểu `DeckSource`. Đầu vào `matching` của `mapPanelState` đổi tên thành `filtered`.
 - Nút "Bỏ lọc" ở hàng lọc có thêm biểu tượng ✕.
 - `theme/global.css` (ngoài bảng): hai lớp nhỏ cho câu dưới tiêu đề "Chưa rõ" và câu "Chưa có quán nào khớp hết bộ lọc ở đây."
+
+**REVIEW (2026-12-27): `IMPLEMENTATION DEVIATES FROM PLAN`, thêm 9 chỗ lệch ngoài danh sách trên.** Không chỗ nào làm sai dữ liệu hay sai kết quả lọc. User chọn sửa 1, các chỗ còn lại để nguyên.
+
+1. P30: Vuốt đang lọc, quán khớp hoặc chưa rõ chỉ có ở ngoài vùng thì câu báo không có nút "Bỏ lọc". Sửa ở P39.
+2. P12: tầng chưa chọn gì trong form có thêm chữ "Chưa chọn".
+3. P21: bấm lại mức giá đang chọn thì bỏ lọc giá.
+4. Mục 3.1: trang "Quản lý bộ lọc" khoá việc ghi cả khi chưa tải được danh sách quán, để không xoá nhầm Mục đích cuối cùng của một quán.
+5. Mục 2.1 B: `tag_categories` cho thêm quyền đọc với `service_role`, giống các bảng khác.
+6. Mục 2.3: PHẦN SAU, dòng `quan_gan_hen_ho` ghi "mong đợi 1" thay vì "bằng TRƯỚC".
+7. Mục 3: thêm `lastPurposeMessage`, `filterHint` (`facets.ts`) và `pageTags` (`facetFilter.ts`); `PlaceFormFacets` nhận `hasCategory` thay cho danh sách nhóm.
+8. Mục 4: thêm 3 ca test ngoài bảng (`hasPurpose`, các thao tác của `FacetFilterProvider`, lấy lại giờ lúc bật "Đang mở").
+9. Ngoài bảng: sửa một dòng chú thích ở `permissions.ts`, và một dòng ở `SwipePage.tsx` ngay từ chặng A.
