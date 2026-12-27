@@ -21,16 +21,52 @@ export interface DeckState {
   history: DeckEntry[];
 }
 
+/** Vì sao bộ thẻ không có thẻ nào ngay từ đầu. */
+export type EmptyDeckReason = 'no-places' | 'no-area' | 'no-match';
+
+/** Những gì cần để dựng một bộ thẻ, trang tính lại ở mỗi lần vẽ. */
+export interface DeckSource {
+  /** Đổi thì phải dựng bộ thẻ mới: seed, khu vực hoặc bộ lọc đã khác. */
+  key: string;
+  /** Id các quán khớp bộ lọc. */
+  matchingIds: readonly string[];
+  /** Id các quán chưa rõ, xếp sau mọi quán khớp (P28 PLAN-Y8.md). */
+  unclearIds: readonly string[];
+  /** Vì sao không có thẻ nào; `null` khi có thẻ. */
+  emptyReason: EmptyDeckReason | null;
+}
+
 /**
- * Tạo bộ thẻ mới: `placeIds` được sắp tăng dần rồi xáo bằng nguồn ngẫu nhiên có `seed` (P30), nên
+ * Chọn bộ thẻ để hiện tiếp (P25 PLAN-Y8.md): đang có thẻ thì giữ nguyên tới khi khoá đổi, để "Đang mở"
+ * tự tính lại không làm đổi thẻ đang vuốt. Đang trống thì lấy bộ mới nhất, để quán vừa mở cửa hiện ra.
+ *
+ * @param held - Bộ đang hiện.
+ * @param latest - Bộ vừa tính lại.
+ */
+export function holdDeck(held: DeckSource, latest: DeckSource): DeckSource {
+  if (held.key !== latest.key) {
+    return latest;
+  }
+  // Hai bên cùng trống và cùng lý do thì trả lại `held`, để nơi gọi biết là không có gì đổi.
+  const isUnchanged = held.emptyReason === null || held.emptyReason === latest.emptyReason;
+  return isUnchanged ? held : latest;
+}
+
+/**
+ * Tạo bộ thẻ mới: mỗi danh sách được sắp tăng dần rồi xáo bằng nguồn ngẫu nhiên có `seed` (P30), nên
  * cùng tập id + cùng seed luôn ra cùng thứ tự bất kể thứ tự đầu vào.
  *
  * @param seed - Số nguyên 32 bit từ `createRandomSeed()`.
+ * @param trailingIds - Các quán xáo riêng và luôn đứng sau `placeIds`.
  */
-export function createDeck(placeIds: readonly string[], seed: number): DeckState {
-  const sortedIds = [...placeIds].sort();
+export function createDeck(
+  placeIds: readonly string[],
+  seed: number,
+  trailingIds: readonly string[] = [],
+): DeckState {
+  const random = createSeededRandom(seed);
   return {
-    order: shuffle(sortedIds, createSeededRandom(seed)),
+    order: [placeIds, trailingIds].flatMap((ids) => shuffle([...ids].sort(), random)),
     position: 0,
     history: [],
   };

@@ -9,6 +9,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
 import { CategoryPlacesPage } from '../features/categories/CategoryPlacesPage';
 import { ManageCategoriesPage } from '../features/categories/ManageCategoriesPage';
+import { FacetFilterProvider } from '../features/facet-filter/FacetFilterProvider';
 import { HomePage } from '../features/home/HomePage';
 import { NearbyPage } from '../features/nearby/NearbyPage';
 import { PlaceScopeProvider } from '../features/place-scope/PlaceScopeProvider';
@@ -59,8 +60,8 @@ function authed(element: ReactNode): React.JSX.Element {
  * `/` chuyển về `#/home`; hash không khớp route nào chuyển về `/` (không bao
  * giờ ra màn hình trắng).
  *
- * `PlaceScopeProvider` nằm trong `AuthProvider` và bọc router: khu vực đang xem dùng chung cho mọi
- * trang (P6 PLAN-Y2.md).
+ * `PlaceScopeProvider` và `FacetFilterProvider` nằm trong `AuthProvider` và bọc router: khu vực đang xem
+ * và bộ lọc dùng chung cho mọi trang (P6 PLAN-Y2.md, P31 PLAN-Y8.md).
  */
 export function App(): React.JSX.Element {
   return (
@@ -71,104 +72,106 @@ export function App(): React.JSX.Element {
       >
         <AuthProvider>
           <PlaceScopeProvider>
-            <IonReactHashRouter>
-              <IonRouterOutlet>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/home" element={authed(<HomePage />)} />
-                <Route path="/swipe" element={authed(<SwipePage />)} />
-                <Route path="/search" element={authed(<PlaceListPage title="Tìm kiếm" />)} />
-                <Route
-                  path="/favorites"
-                  element={authed(
-                    <PlaceListPage
-                      title="Yêu thích"
-                      favoritesOnly
-                      emptyTitle="Chưa có địa điểm yêu thích"
-                      emptyMessage="Bấm ngôi sao ở trang vuốt thẻ hoặc trang chi tiết."
-                    />,
-                  )}
-                />
-                <Route path="/nearby" element={authed(<NearbyPage />)} />
-                <Route path="/categories/:id" element={authed(<CategoryPlacesPage />)} />
-                <Route path="/settings" element={authed(<SettingsPage />)} />
-                <Route
-                  path="/settings/tags"
-                  element={authed(
-                    <RequireRole minRole="admin">
-                      <ManageTagsPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route
-                  path="/settings/categories"
-                  element={authed(
-                    <RequireRole minRole="admin">
-                      <ManageCategoriesPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route path="/settings/my-proposals" element={authed(<MyProposalsPage />)} />
-                <Route
-                  path="/settings/review"
-                  element={authed(
-                    <RequireRole minRole="manager">
-                      <ReviewQueuePage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route
-                  path="/settings/deleted"
-                  element={authed(
-                    <RequireRole minRole="manager">
-                      <DeletedPlacesPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route
-                  path="/settings/users"
-                  element={authed(
-                    <RequireRole minRole="admin">
-                      <UsersPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route
-                  path="/settings/audit"
-                  element={authed(
-                    <RequireRole minRole="admin">
-                      <AuditLogPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route path="/places/new" element={authed(<PlaceFormPage mode="create" />)} />
-                <Route path="/places/:id" element={authed(<PlaceDetailPage />)} />
-                <Route path="/places/:id/edit" element={authed(<PlaceFormPage mode="edit" />)} />
-                <Route
-                  path="/places/:id/propose"
-                  element={authed(<PlaceFormPage mode="propose" />)}
-                />
-                <Route
-                  path="/places/:id/history"
-                  element={authed(
-                    <RequireRole minRole="manager">
-                      <PlaceHistoryPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route
-                  path="/places/:id/versions/:versionId"
-                  element={authed(
-                    <RequireRole minRole="manager">
-                      <VersionDetailPage />
-                    </RequireRole>,
-                  )}
-                />
-                <Route path="/proposals/:id" element={authed(<ProposalDetailPage />)} />
-                <Route path="/tabs/*" element={<Navigate to="/home" replace />} />
-                <Route path="/" element={<Navigate to="/home" replace />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </IonRouterOutlet>
-            </IonReactHashRouter>
+            <FacetFilterProvider>
+              <IonReactHashRouter>
+                <IonRouterOutlet>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/home" element={authed(<HomePage />)} />
+                  <Route path="/swipe" element={authed(<SwipePage />)} />
+                  <Route path="/search" element={authed(<PlaceListPage title="Tìm kiếm" />)} />
+                  <Route
+                    path="/favorites"
+                    element={authed(
+                      <PlaceListPage
+                        title="Yêu thích"
+                        favoritesOnly
+                        emptyTitle="Chưa có địa điểm yêu thích"
+                        emptyMessage="Bấm ngôi sao ở trang vuốt thẻ hoặc trang chi tiết."
+                      />,
+                    )}
+                  />
+                  <Route path="/nearby" element={authed(<NearbyPage />)} />
+                  <Route path="/categories/:id" element={authed(<CategoryPlacesPage />)} />
+                  <Route path="/settings" element={authed(<SettingsPage />)} />
+                  <Route
+                    path="/settings/tags"
+                    element={authed(
+                      <RequireRole minRole="admin">
+                        <ManageTagsPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route
+                    path="/settings/categories"
+                    element={authed(
+                      <RequireRole minRole="admin">
+                        <ManageCategoriesPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route path="/settings/my-proposals" element={authed(<MyProposalsPage />)} />
+                  <Route
+                    path="/settings/review"
+                    element={authed(
+                      <RequireRole minRole="manager">
+                        <ReviewQueuePage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route
+                    path="/settings/deleted"
+                    element={authed(
+                      <RequireRole minRole="manager">
+                        <DeletedPlacesPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route
+                    path="/settings/users"
+                    element={authed(
+                      <RequireRole minRole="admin">
+                        <UsersPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route
+                    path="/settings/audit"
+                    element={authed(
+                      <RequireRole minRole="admin">
+                        <AuditLogPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route path="/places/new" element={authed(<PlaceFormPage mode="create" />)} />
+                  <Route path="/places/:id" element={authed(<PlaceDetailPage />)} />
+                  <Route path="/places/:id/edit" element={authed(<PlaceFormPage mode="edit" />)} />
+                  <Route
+                    path="/places/:id/propose"
+                    element={authed(<PlaceFormPage mode="propose" />)}
+                  />
+                  <Route
+                    path="/places/:id/history"
+                    element={authed(
+                      <RequireRole minRole="manager">
+                        <PlaceHistoryPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route
+                    path="/places/:id/versions/:versionId"
+                    element={authed(
+                      <RequireRole minRole="manager">
+                        <VersionDetailPage />
+                      </RequireRole>,
+                    )}
+                  />
+                  <Route path="/proposals/:id" element={authed(<ProposalDetailPage />)} />
+                  <Route path="/tabs/*" element={<Navigate to="/home" replace />} />
+                  <Route path="/" element={<Navigate to="/home" replace />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </IonRouterOutlet>
+              </IonReactHashRouter>
+            </FacetFilterProvider>
           </PlaceScopeProvider>
         </AuthProvider>
       </PersistQueryClientProvider>

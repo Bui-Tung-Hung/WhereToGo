@@ -88,7 +88,7 @@ ion-modal ion-datetime {
   max-width: none;
 }
 
-/* Hàng chip cuộn ngang (TagFilterBar, CategoryFilterBar) */
+/* Hàng chip cuộn ngang (FacetFilterBar, CategoryFilterBar) */
 .wtg-chip-row {
   display: flex;
   gap: 8px;
@@ -116,6 +116,17 @@ ion-modal ion-datetime {
 
 .wtg-place-list__heading {
   margin: 12px 0 0;
+}
+
+/* Câu giải thích ngay dưới tiêu đề của một phần */
+.wtg-place-list__hint {
+  margin: -8px 0 0;
+  color: var(--ion-color-medium);
+}
+
+.wtg-place-list__no-match {
+  margin: 16px 0 0;
+  text-align: center;
 }
 
 .wtg-place-list__note {

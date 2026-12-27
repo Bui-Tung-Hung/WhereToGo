@@ -29,6 +29,9 @@ export function NearbyMapPanel({
               {state.withoutPin} quán chưa có vị trí nên không có ghim.
             </p>
           )}
+          {state.hasUnclearPin && (
+            <p className="wtg-nearby-panel__note">Ghim mờ: quán chưa rõ thông tin đang lọc.</p>
+          )}
         </>
       ) : (
         <>

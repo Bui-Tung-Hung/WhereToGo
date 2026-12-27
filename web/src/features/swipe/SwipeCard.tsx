@@ -36,6 +36,8 @@ export interface SwipeCardProps {
   place: PlaceWithRelations;
   /** Các nhóm của quán, đã sắp (`resolvePlaceCategories`). */
   categories: readonly Category[];
+  /** Quán chưa ghi đủ thông tin đang lọc (P28 PLAN-Y8.md). */
+  isUnclear: boolean;
   role: SwipeCardRole;
   /** Hướng bay khi `role === 'flying'`. */
   flyDirection: SwipeDirection | null;
@@ -54,6 +56,7 @@ export interface SwipeCardProps {
 export function SwipeCard({
   place,
   categories,
+  isUnclear,
   role,
   flyDirection,
   interactive,
@@ -176,7 +179,7 @@ export function SwipeCard({
         Bỏ qua
       </span>
       <div className="wtg-swipe-card__info">
-        {chipCategories.length > 0 && (
+        {(chipCategories.length > 0 || isUnclear) && (
           <div className="wtg-swipe-card__chips">
             {chipCategories.map((category, index) => (
               <span
@@ -186,6 +189,7 @@ export function SwipeCard({
                 {category.name}
               </span>
             ))}
+            {isUnclear && <span className="wtg-chip">Chưa rõ</span>}
           </div>
         )}
         <p className="wtg-swipe-card__name">{place.name}</p>

@@ -16,10 +16,12 @@ export interface MapPanelInput {
   /** Lỗi của lần tải gần nhất, `null` khi không lỗi; chỉ xét khi chưa có dữ liệu. */
   loadError: unknown;
   scope: ResolvedScope;
-  /** Các quán khớp bộ lọc, chưa xét khu vực. */
-  matching: readonly Locatable[];
-  /** Số ghim đang hiện trên bản đồ. */
+  /** Các quán khớp và chưa rõ, chưa xét khu vực. */
+  filtered: readonly Locatable[];
+  /** Số ghim đang hiện trên bản đồ, tính cả ghim mờ. */
   pinCount: number;
+  /** Có ghim mờ (quán chưa rõ) trên bản đồ không. */
+  hasUnclearPin: boolean;
   nextLayer: NextLayer | null;
 }
 
@@ -34,8 +36,10 @@ export type MapPanelState =
       /** Chỉ có khi khu vực không có quán nào. */
       title: string | null;
       nextLayer: NextLayer | null;
-      /** Số quán khớp bộ lọc mà chưa có vị trí, nên không có ghim. */
+      /** Số quán khớp hoặc chưa rõ mà chưa có vị trí, nên không có ghim. */
       withoutPin: number;
+      /** Phải giải thích ghim mờ (P29 PLAN-Y8.md). */
+      hasUnclearPin: boolean;
     };
 
 /** Số quán chưa có vị trí nên không vẽ được ghim. */
@@ -49,8 +53,9 @@ export function mapPanelState({
   placeCount,
   loadError,
   scope,
-  matching,
+  filtered,
   pinCount,
+  hasUnclearPin,
   nextLayer,
 }: MapPanelInput): MapPanelState {
   if (placeCount === null) {
@@ -67,15 +72,14 @@ export function mapPanelState({
   if (scope.kind === 'locating') {
     return { kind: 'busy', message: 'Đang tìm vị trí…' };
   }
-  if (matching.length === 0) {
+  if (filtered.length === 0) {
     return { kind: 'message', message: 'Không có quán nào khớp bộ lọc.' };
   }
 
-  const withoutPin = countWithoutPin(matching);
-  if (pinCount === 0) {
-    return { kind: 'places', title: emptyScopeTitle(scope), nextLayer, withoutPin };
+  const withoutPin = countWithoutPin(filtered);
+  if (pinCount > 0 && nextLayer === null && withoutPin === 0 && !hasUnclearPin) {
+    return { kind: 'hidden' };
   }
-  return nextLayer === null && withoutPin === 0
-    ? { kind: 'hidden' }
-    : { kind: 'places', title: null, nextLayer, withoutPin };
+  const title = pinCount === 0 ? emptyScopeTitle(scope) : null;
+  return { kind: 'places', title, nextLayer, withoutPin, hasUnclearPin };
 }

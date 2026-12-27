@@ -4,9 +4,7 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import { emptyScopeTitle, type NextLayer } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
-
-/** Vì sao bộ thẻ không có thẻ nào ngay từ đầu. */
-export type EmptyDeckReason = 'no-places' | 'no-area' | 'no-match';
+import type { EmptyDeckReason } from './swipeDeck';
 
 export interface SwipeEmptyStateProps {
   /**
@@ -21,6 +19,8 @@ export interface SwipeEmptyStateProps {
   onExpand: (layer: number) => void;
   /** Xáo lại bộ thẻ từ đầu (chỉ dùng ở `finished`). */
   onRestart: () => void;
+  /** "Bỏ lọc" (chỉ dùng ở `no-match`); `null` khi không lọc gì. */
+  onClearFilter: (() => void) | null;
 }
 
 /**
@@ -33,6 +33,7 @@ export function SwipeEmptyState({
   nextLayer,
   onExpand,
   onRestart,
+  onClearFilter,
 }: SwipeEmptyStateProps): React.JSX.Element {
   const navigate = useNavigate();
   const { scope, openPicker } = usePlaceScope();
@@ -67,6 +68,7 @@ export function SwipeEmptyState({
             icon={searchOutline}
             title="Không có địa điểm nào khớp bộ lọc"
             message="Thử chọn nhóm khác hoặc bớt bộ lọc."
+            action={onClearFilter ? { label: 'Bỏ lọc', onClick: onClearFilter } : undefined}
           />
         );
       case 'finished':

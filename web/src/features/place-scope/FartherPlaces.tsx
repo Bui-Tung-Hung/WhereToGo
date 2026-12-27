@@ -9,7 +9,10 @@ export interface FartherPlacesProps {
   onExpand: (layer: number) => void;
 }
 
-/** Câu "Quán gần nhất ngoài vùng này cách 14 km" và nút "Tìm xa thêm" (P5 PLAN-Y2.md). */
+/**
+ * Câu "Quán gần nhất ngoài vùng này cách 14 km" và nút "Tìm xa thêm" (P5 PLAN-Y2.md). Đang lọc thì câu
+ * ghi rõ là quán khớp (P27 PLAN-Y8.md).
+ */
 export function FartherPlaces({
   nextLayer,
   onExpand,
@@ -19,7 +22,10 @@ export function FartherPlaces({
   }
   return (
     <div className="wtg-farther">
-      <p>Quán gần nhất ngoài vùng này cách {formatDistance(nextLayer.nearestMeters)}</p>
+      <p>
+        {nextLayer.isMatch ? 'Quán khớp gần nhất' : 'Quán gần nhất'} ngoài vùng này cách{' '}
+        {formatDistance(nextLayer.nearestMeters)}
+      </p>
       <IonButton
         className="wtg-tap-target"
         fill="outline"

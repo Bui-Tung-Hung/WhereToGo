@@ -7,6 +7,8 @@ import type { PlaceWithRelations } from './types';
 /** Số quán gợi ý tối đa (P37 PLAN-Y2.md). */
 const MAX_SUGGESTIONS = 6;
 
+const NO_IDS: ReadonlySet<string> = new Set();
+
 export interface PlaceSuggestions {
   /** Các quán khớp nhất, tối đa {@link MAX_SUGGESTIONS}. */
   suggestions: PlaceWithRelations[];
@@ -30,18 +32,20 @@ function matchRank(placeName: string, tokens: readonly string[]): number {
 }
 
 /**
- * Gợi ý quán trong app khi đang gõ (P37, P38 PLAN-Y2.md).
+ * Gợi ý quán trong app khi đang gõ (P37, P38 PLAN-Y2.md; P26 PLAN-Y8.md).
  *
  * @param places - Các quán được phép gợi ý (đã qua bộ lọc của trang).
  * @param query - Chữ đang gõ; gõ nhiều từ thì quán phải khớp mọi từ, không phân biệt dấu.
  * @param origin - Tâm khu vực, để quán cùng hạng thì gần đứng trước và quán chưa có vị trí đứng sau
  *   cùng. `null` thì cùng hạng xếp mới cập nhật trước.
+ * @param unclearIds - Các quán chưa rõ có khớp bộ lọc không: cùng hạng thì đứng sau quán khớp.
  */
 export function suggestPlaces(
   places: readonly PlaceWithRelations[],
   query: string,
   tagNameById: ReadonlyMap<string, string>,
   origin: LatLng | null,
+  unclearIds: ReadonlySet<string> = NO_IDS,
 ): PlaceSuggestions {
   const tokens = tokenizeQuery(query);
   if (tokens.length === 0) {
@@ -64,6 +68,7 @@ export function suggestPlaces(
     .sort(
       (a, b) =>
         a.rank - b.rank ||
+        Number(unclearIds.has(a.place.id)) - Number(unclearIds.has(b.place.id)) ||
         a.meters - b.meters ||
         b.place.updatedAt.localeCompare(a.place.updatedAt),
     );

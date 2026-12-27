@@ -1,5 +1,4 @@
 import { haversineMeters, type LatLng } from '../../shared/geo/distance';
-import { overlapsSegment, type PriceSegment } from '../../shared/money/priceSegments';
 import { normalizeVi } from '../../shared/text/viNormalize';
 import type { PlaceStatus, PlaceWithRelations } from './types';
 
@@ -12,16 +11,12 @@ export type StatusFilter = PlaceStatus | 'all';
 export interface PlaceFilterCriteria {
   /** Từ khoá tìm kiếm thô (chưa chuẩn hoá) — rỗng nghĩa là không lọc theo từ khoá. */
   query: string;
-  /** Các id nhãn đã chọn — rỗng nghĩa là không lọc theo nhãn; nhiều nhãn là lọc kiểu HOẶC (D19). */
-  tagIds: string[];
   /** `'all'` để bỏ qua lọc trạng thái. */
   status: StatusFilter;
   /** Các id nhóm đã chọn — không truyền hoặc rỗng là không lọc theo nhóm; nhiều nhóm là kiểu HOẶC. */
   categoryIds?: string[];
   /** `true` thì chỉ giữ địa điểm đã Yêu thích (`favoritedAt` khác null). */
   favoritesOnly?: boolean;
-  /** Phân khúc giá đang lọc — không truyền hoặc `null` là không lọc theo giá (P12 PLAN-Y4.md). */
-  priceSegment?: PriceSegment | null;
 }
 
 export interface SortResult {
@@ -52,19 +47,15 @@ export function buildSearchableText(
 }
 
 /**
- * Lọc danh sách địa điểm theo từ khoá tìm kiếm, nhãn, trạng thái, nhóm, Yêu thích và tầm giá (mục
- * 6.6 PLAN.md, mục 4.6 PLAN-UI-1.md):
+ * Lọc danh sách địa điểm theo từ khoá tìm kiếm, trạng thái, nhóm và Yêu thích (mục 6.6 PLAN.md, mục
+ * 4.6 PLAN-UI-1.md). Mục đích, giá và các tầng khác lọc ở `useFitSplit` (PLAN-Y8.md).
  * - `query`: chuẩn hoá (bỏ dấu/hoa thường), tách token theo khoảng trắng;
  *   MỌI token phải xuất hiện trong chuỗi tìm kiếm của địa điểm (tên + địa
  *   chỉ + ghi chú + câu chuyện + tên nhãn).
- * - `tagIds`: rỗng thì bỏ qua; khi có, địa điểm phải mang ÍT NHẤT MỘT trong
- *   các nhãn đã chọn (D19 — kiểu HOẶC).
  * - `status`: `'all'` bỏ qua lọc; ngược lại chỉ giữ đúng trạng thái đó.
  * - `categoryIds`: không truyền hoặc rỗng thì bỏ qua; khi có, địa điểm phải thuộc ÍT NHẤT MỘT
  *   nhóm đã chọn.
  * - `favoritesOnly`: `true` thì chỉ giữ địa điểm đã Yêu thích.
- * - `priceSegment`: không truyền hoặc `null` thì bỏ qua; khi có, khoảng giá của địa điểm phải có phần
- *   chung với phân khúc.
  *
  * @param tagNameById - Tra tên nhãn theo id, dùng để so khớp `query` với tên nhãn.
  */
@@ -79,12 +70,6 @@ export function filterPlaces(
     if (criteria.status !== 'all' && place.status !== criteria.status) {
       return false;
     }
-    if (
-      criteria.tagIds.length > 0 &&
-      !place.tagIds.some((tagId) => criteria.tagIds.includes(tagId))
-    ) {
-      return false;
-    }
     const categoryIds = criteria.categoryIds ?? [];
     if (
       categoryIds.length > 0 &&
@@ -93,10 +78,6 @@ export function filterPlaces(
       return false;
     }
     if (criteria.favoritesOnly && place.favoritedAt === null) {
-      return false;
-    }
-    const price = { lower: place.priceMinVnd, upper: place.priceMaxVnd };
-    if (criteria.priceSegment && !overlapsSegment(price, criteria.priceSegment)) {
       return false;
     }
     if (tokens.length > 0) {

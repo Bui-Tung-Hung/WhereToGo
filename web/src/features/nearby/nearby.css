@@ -1,6 +1,6 @@
 /* Trang Gần tôi (PLAN-Y4.md) */
 
-/* Hàng lọc: ô giá đứng yên bên trái, các nhóm cuộn ngang bên phải */
+/* Hai hàng lọc cuộn ngang: nhóm, rồi bộ lọc */
 ion-toolbar.wtg-nearby-filters {
   --min-height: 52px;
   --padding-start: 0;
@@ -9,25 +9,8 @@ ion-toolbar.wtg-nearby-filters {
   --padding-bottom: 0;
 }
 
-.wtg-nearby-filters__row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 16px;
-}
-
-ion-select.wtg-nearby-filters__price {
-  flex-shrink: 0;
-  width: auto;
-  max-width: 45%;
-  min-height: 44px;
-  font-size: 14px;
-}
-
-.wtg-nearby-filters__row .wtg-chip-row {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 16px 4px 0;
+.wtg-nearby-filters .wtg-chip-row {
+  padding: 0 16px;
 }
 
 /* Khung bản đồ chiếm hết phần nội dung; ẩn thì vẫn giữ kích thước để bản đồ không phải dựng lại */

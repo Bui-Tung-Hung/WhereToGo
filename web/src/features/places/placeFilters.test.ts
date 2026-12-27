@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { PRICE_SEGMENTS } from '../../shared/money/priceSegments';
 import { filterPlaces, sortPlaces } from './placeFilters';
 import type { PlaceWithRelations } from './types';
 
@@ -43,33 +42,13 @@ function makePlace(overrides: Partial<PlaceWithRelations> = {}): PlaceWithRelati
 }
 
 describe('filterPlaces', () => {
-  it('G5. lọc theo tầm giá cùng các điều kiện khác; không truyền thì không lọc giá', () => {
-    const student = PRICE_SEGMENTS.find(({ id }) => id === 'student') ?? null;
-    const cheap = makePlace({ categoryIds: ['cat-an'], priceMinVnd: 30_000, priceMaxVnd: 45_000 });
-    const cheapElsewhere = makePlace({ priceMinVnd: 30_000, priceMaxVnd: 45_000 });
-    const pricey = makePlace({ categoryIds: ['cat-an'], priceMinVnd: 300_000 });
-    const unpriced = makePlace({ categoryIds: ['cat-an'] });
-    const places = [cheap, cheapElsewhere, pricey, unpriced];
-    const criteria = { query: '', tagIds: [], status: 'all' as const, categoryIds: ['cat-an'] };
-
-    expect(filterPlaces(places, { ...criteria, priceSegment: student }, new Map())).toEqual([
-      cheap,
-    ]);
-    expect(filterPlaces(places, { ...criteria, priceSegment: null }, new Map())).toEqual([
-      cheap,
-      pricey,
-      unpriced,
-    ]);
-    expect(filterPlaces(places, criteria, new Map())).toEqual([cheap, pricey, unpriced]);
-  });
-
   it('lọc theo nhóm kiểu HOẶC', () => {
     const an = makePlace({ categoryIds: ['cat-an'] });
     const uong = makePlace({ categoryIds: ['cat-uong'] });
     const choi = makePlace({ categoryIds: ['cat-choi'] });
     const result = filterPlaces(
       [an, uong, choi],
-      { query: '', tagIds: [], status: 'all', categoryIds: ['cat-an', 'cat-uong'] },
+      { query: '', status: 'all', categoryIds: ['cat-an', 'cat-uong'] },
       new Map(),
     );
     expect(result).toEqual([an, uong]);
@@ -80,7 +59,7 @@ describe('filterPlaces', () => {
     const normal = makePlace();
     const result = filterPlaces(
       [favorite, normal],
-      { query: '', tagIds: [], status: 'all', favoritesOnly: true },
+      { query: '', status: 'all', favoritesOnly: true },
       new Map(),
     );
     expect(result).toEqual([favorite]);
@@ -91,7 +70,7 @@ describe('filterPlaces', () => {
     const other = makePlace();
     const result = filterPlaces(
       [withStory, other],
-      { query: 'gia truyen', tagIds: [], status: 'all' },
+      { query: 'gia truyen', status: 'all' },
       new Map(),
     );
     expect(result).toEqual([withStory]);
@@ -99,47 +78,23 @@ describe('filterPlaces', () => {
 
   it('không truyền categoryIds và favoritesOnly thì không lọc thêm', () => {
     const places = [makePlace({ categoryIds: ['cat-an'] }), makePlace()];
-    expect(filterPlaces(places, { query: '', tagIds: [], status: 'all' }, new Map())).toEqual(
-      places,
-    );
+    expect(filterPlaces(places, { query: '', status: 'all' }, new Map())).toEqual(places);
   });
 
   it('tìm "pho" khớp "Phở Thìn"', () => {
     const phoThin = makePlace({ name: 'Phở Thìn' });
     const cafe = makePlace({ name: 'Cafe Giảng' });
 
-    const result = filterPlaces(
-      [phoThin, cafe],
-      { query: 'pho', tagIds: [], status: 'all' },
-      new Map(),
-    );
+    const result = filterPlaces([phoThin, cafe], { query: 'pho', status: 'all' }, new Map());
 
     expect(result).toEqual([phoThin]);
-  });
-
-  it('lọc nhiều nhãn theo kiểu HOẶC', () => {
-    const anUong = makePlace({ tagIds: ['tag-an-uong'] });
-    const vuiChoi = makePlace({ tagIds: ['tag-vui-choi'] });
-    const heTinh = makePlace({ tagIds: ['tag-he-thong'] });
-
-    const result = filterPlaces(
-      [anUong, vuiChoi, heTinh],
-      { query: '', tagIds: ['tag-an-uong', 'tag-vui-choi'], status: 'all' },
-      new Map(),
-    );
-
-    expect(result).toEqual([anUong, vuiChoi]);
   });
 
   it('lọc theo trạng thái', () => {
     const visited = makePlace({ status: 'visited' });
     const notVisited = makePlace({ status: 'not_visited' });
 
-    const result = filterPlaces(
-      [visited, notVisited],
-      { query: '', tagIds: [], status: 'visited' },
-      new Map(),
-    );
+    const result = filterPlaces([visited, notVisited], { query: '', status: 'visited' }, new Map());
 
     expect(result).toEqual([visited]);
   });
@@ -148,11 +103,7 @@ describe('filterPlaces', () => {
     const place = makePlace({ name: 'Quán A', tagIds: ['tag-1'] });
     const tagNameById = new Map([['tag-1', 'Hẹn hò']]);
 
-    const result = filterPlaces(
-      [place],
-      { query: 'hen ho', tagIds: [], status: 'all' },
-      tagNameById,
-    );
+    const result = filterPlaces([place], { query: 'hen ho', status: 'all' }, tagNameById);
 
     expect(result).toEqual([place]);
   });

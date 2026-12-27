@@ -19,10 +19,11 @@ import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
-import type { PriceSegment } from '../../shared/money/priceSegments';
 import { resolveCategoryIcon } from '../categories/categoryIcons';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
+import { useFitSplit } from '../facet-filter/useFitSplit';
+import { useScopedFit, type ScopedFit } from '../facet-filter/useScopedFit';
 import { addPerson, createCompanion, startingPeople } from '../group/groupPeople';
 import { GroupSheet } from '../group/GroupSheet';
 import type { MapPin } from '../map/PlacePin';
@@ -32,7 +33,6 @@ import { LocationBar } from '../place-scope/LocationBar';
 import { groupLabel, locationOf, type GroupPerson } from '../place-scope/placeScope';
 import { useHeldScope } from '../place-scope/useHeldScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
-import { useScopedPlaces } from '../place-scope/useScopedPlaces';
 import { AddPlaceFab } from '../places/AddPlaceFab';
 import { filterPlaces } from '../places/placeFilters';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
@@ -59,19 +59,25 @@ function useHasBeenShown(isShown: boolean): boolean {
   return hasBeenShown || isShown;
 }
 
-/** Các ghim của những quán có vị trí, mang biểu tượng của nhóm đầu tiên (P13). */
-function usePins(places: readonly PlaceWithRelations[]): readonly MapPin[] {
+/**
+ * Các ghim của những quán có vị trí trong khu vực, mang biểu tượng của nhóm đầu tiên (P13); quán chưa rõ
+ * thì ghim mờ (P29 PLAN-Y8.md).
+ */
+function usePins({ matching, unclear }: ScopedFit): readonly MapPin[] {
   const { data: categories } = useCategories();
-  return useMemo(
-    () =>
-      places.flatMap((place) => {
+  const matchingPlaces = matching.inside;
+  const unclearPlaces = unclear.inside;
+  return useMemo(() => {
+    function toPins(places: readonly PlaceWithRelations[], isUnclear: boolean): MapPin[] {
+      return places.flatMap((place) => {
         const position = locationOf(place);
         const [firstCategory] = resolvePlaceCategories(place, categories ?? []);
         const icon = resolveCategoryIcon(firstCategory?.icon ?? null);
-        return position ? [{ placeId: place.id, name: place.name, icon, position }] : [];
-      }),
-    [places, categories],
-  );
+        return position ? [{ placeId: place.id, name: place.name, icon, position, isUnclear }] : [];
+      });
+    }
+    return [...toPins(matchingPlaces, false), ...toPins(unclearPlaces, true)];
+  }, [matchingPlaces, unclearPlaces, categories]);
 }
 
 /** Nhóm đang sửa: danh sách nháp, và đang chấm trên bản đồ hay đang mở bảng "Ai cùng đi?". */
@@ -118,7 +124,7 @@ function useGroupDraft(): GroupDraftControls {
 
 /**
  * Trang Gần tôi (P9–P19 PLAN-Y4.md): bản đồ quán quanh khu vực đang xem, đổi qua lại với danh sách.
- * Bộ lọc nhóm và tầm giá dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
+ * Nhóm và bộ lọc dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
  * danh sách. Phần nào đã mở thì giữ nguyên và chỉ ẩn đi, nên đổi qua lại không tải lại bản đồ, không
  * mất chữ đang tìm. Nút "+ Thêm người" trên bản đồ để tìm quán ở giữa cả nhóm (P20–P28).
  */
@@ -135,7 +141,6 @@ export function NearbyPage(): React.JSX.Element {
   const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
   const [mapAttempt, setMapAttempt] = useState(0);
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [priceSegment, setPriceSegment] = useState<PriceSegment | null>(null);
   const [openPlaceId, setOpenPlaceId] = useState<string | null>(null);
   const group = useGroupDraft();
   const people = choice.center.kind === 'group' ? choice.center.people : NO_PEOPLE;
@@ -148,23 +153,18 @@ export function NearbyPage(): React.JSX.Element {
   // Bản đồ hỏng giữa lúc chấm thì về lại bảng, ở đó còn cách nhập địa chỉ.
   const isPicking = mapStatus === 'ready' && group.draft?.isPicking === true;
 
-  const matching = useMemo(
+  const categoryPlaces = useMemo(
     () =>
       filterPlaces(
         places ?? NO_PLACES,
-        {
-          query: '',
-          tagIds: [],
-          status: 'all',
-          categoryIds: categoryId ? [categoryId] : [],
-          priceSegment,
-        },
+        { query: '', status: 'all', categoryIds: categoryId ? [categoryId] : [] },
         NO_TAG_NAMES,
       ),
-    [places, categoryId, priceSegment],
+    [places, categoryId],
   );
-  const { inside, nextLayer } = useScopedPlaces(matching, scope);
-  const pins = usePins(inside);
+  const fit = useFitSplit(categoryPlaces, categoryId);
+  const scopedFit = useScopedFit(fit, scope);
+  const pins = usePins(scopedFit);
   const openPlace = places?.find((place) => place.id === openPlaceId) ?? null;
 
   function retryMap(): void {
@@ -209,12 +209,7 @@ export function NearbyPage(): React.JSX.Element {
           )}
         </IonToolbar>
         <LocationBar />
-        <NearbyFilters
-          priceSegment={priceSegment}
-          onPriceSegmentChange={setPriceSegment}
-          categoryId={categoryId}
-          onCategoryChange={setCategoryId}
-        />
+        <NearbyFilters categoryId={categoryId} onCategoryChange={setCategoryId} />
         {!isOnline && <OfflineBanner />}
       </IonHeader>
       <IonContent scrollY={!isMapShown}>
@@ -260,9 +255,10 @@ export function NearbyPage(): React.JSX.Element {
                   placeCount: places?.length ?? null,
                   loadError: placesQuery.error,
                   scope,
-                  matching,
+                  filtered: [...fit.matching, ...fit.unclear],
                   pinCount: pins.length,
-                  nextLayer,
+                  hasUnclearPin: pins.some((pin) => pin.isUnclear),
+                  nextLayer: scopedFit.nextLayer,
                 })}
                 onExpand={expandTo}
                 onRetry={() => void placesQuery.refetch()}
@@ -291,7 +287,7 @@ export function NearbyPage(): React.JSX.Element {
                 )}
               </div>
             )}
-            <PlaceListContent mode="nearby" categoryId={categoryId} priceSegment={priceSegment} />
+            <PlaceListContent mode="nearby" categoryId={categoryId} />
           </div>
         )}
 

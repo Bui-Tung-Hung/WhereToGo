@@ -17,6 +17,11 @@ import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { createRandomSeed } from '../../shared/random/shuffle';
 import { AvatarButton } from '../auth/AvatarButton';
 import { CategoryFilterBar } from '../categories/CategoryFilterBar';
+import { isFilterActive, pageFilterKey } from '../facet-filter/facetFilter';
+import { FacetFilterBar } from '../facet-filter/FacetFilterBar';
+import { useFacetFilter } from '../facet-filter/useFacetFilter';
+import { useFitSplit } from '../facet-filter/useFitSplit';
+import { useScopedFit } from '../facet-filter/useScopedFit';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { filterPlaces } from '../places/placeFilters';
 import { usePlaces } from '../places/placeQueries';
@@ -25,27 +30,37 @@ import { LocationBar } from '../place-scope/LocationBar';
 import { scopeKey } from '../place-scope/placeScope';
 import { useHeldScope } from '../place-scope/useHeldScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
-import { useScopedPlaces } from '../place-scope/useScopedPlaces';
-import { TagFilterBar } from '../tags/TagFilterBar';
+import { holdDeck, type DeckSource, type EmptyDeckReason } from './swipeDeck';
 import { SwipeDeckView } from './SwipeDeckView';
-import type { EmptyDeckReason } from './SwipeEmptyState';
 import './swipe.css';
 
 /** Dùng khi chưa tải xong, giữ một tham chiếu để không tính lại khu vực mỗi lần vẽ. */
 const NO_PLACES: readonly PlaceWithRelations[] = [];
 
-/** Các quán đã xem ở vùng hẹp hơn; chỉ có hiệu lực với đúng khu vực vừa mở rộng tới (P25). */
+/** Các quán đã xem ở vùng hẹp hơn; chỉ có hiệu lực với đúng khu vực vừa mở rộng tới và bộ lọc lúc đó. */
 interface SeenPlaces {
   scopeKey: string;
+  filterKey: string;
   ids: ReadonlySet<string>;
 }
 
+/** Bộ thẻ để hiện, giữ qua các lần vẽ theo {@link holdDeck}. */
+function useHeldDeck(latest: DeckSource): DeckSource {
+  const [held, setHeld] = useState(latest);
+  const deck = holdDeck(held, latest);
+  if (deck !== held) {
+    setHeld(deck);
+  }
+  return deck;
+}
+
 /**
- * Trang vuốt thẻ (U14–U17, mục 6.5 PLAN-UI-1.md): lọc theo nhóm và Mục đích, vuốt phải +1 / trái −1
+ * Trang vuốt thẻ (U14–U17, mục 6.5 PLAN-UI-1.md): lọc theo nhóm và bộ lọc chung, vuốt phải +1 / trái −1
  * điểm hứng thú, sao = Yêu thích. Không có thanh dưới; một lần xem kéo dài tới khi về trang chủ
  * (P35). Không loại quán "Đã đi" (U15). Bộ thẻ chỉ gồm quán trong khu vực đang xem; vuốt hết rồi bấm
  * "Tìm xa thêm" thì bộ thẻ mới chỉ gồm quán mới mở thêm (P24, P25 PLAN-Y2.md). Đang xem quán cả nước
- * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42).
+ * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42). Quán chưa rõ xếp sau quán
+ * khớp; "Đang mở" tính lại thì bộ thẻ đang vuốt vẫn giữ nguyên (P25, P28 PLAN-Y8.md).
  */
 export function SwipePage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
@@ -54,7 +69,6 @@ export function SwipePage(): React.JSX.Element {
 
   const [seed, setSeed] = useState(() => createRandomSeed());
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tagIds, setTagIds] = useState<string[]>([]);
   const [infoPlaceId, setInfoPlaceId] = useState<string | null>(null);
   const [seenPlaces, setSeenPlaces] = useState<SeenPlaces | null>(null);
 
@@ -63,32 +77,53 @@ export function SwipePage(): React.JSX.Element {
     [places],
   );
 
-  const matchingPlaces = useMemo(
+  const { clearAll } = useFacetFilter();
+  const categoryPlaces = useMemo(
     () =>
       filterPlaces(
         places ?? NO_PLACES,
-        { query: '', tagIds, status: 'all', categoryIds: categoryId ? [categoryId] : [] },
+        { query: '', status: 'all', categoryIds: categoryId ? [categoryId] : [] },
         new Map(),
       ),
-    [places, tagIds, categoryId],
+    [places, categoryId],
   );
+  const fit = useFitSplit(categoryPlaces, categoryId);
+  const unclearIds = useMemo(() => new Set(fit.unclear.map((place) => place.id)), [fit.unclear]);
 
   const { expandTo } = usePlaceScope();
   const scope = useHeldScope();
-  const { inside, nextLayer } = useScopedPlaces(matchingPlaces, scope);
+  const { matching, unclear, nextLayer } = useScopedFit(fit, scope);
   const currentScopeKey = scopeKey(scope);
-  const seenIds = seenPlaces?.scopeKey === currentScopeKey ? seenPlaces.ids : null;
-  const initialPlaceIds = useMemo(
-    () => inside.filter((place) => !seenIds?.has(place.id)).map((place) => place.id),
-    [inside, seenIds],
-  );
+  const filterKey = `${categoryId ?? 'all'}|${pageFilterKey(fit.filter)}`;
 
+  // Đổi bộ lọc là quên hẳn các quán đã xem, nên đổi rồi đổi lại thì bộ thẻ có đủ quán.
+  if (seenPlaces !== null && seenPlaces.filterKey !== filterKey) {
+    setSeenPlaces(null);
+  }
+  const seenIds =
+    seenPlaces?.scopeKey === currentScopeKey && seenPlaces.filterKey === filterKey
+      ? seenPlaces.ids
+      : null;
+
+  /** Id các quán chưa xem. */
+  function unseenIds(candidates: readonly PlaceWithRelations[]): string[] {
+    return candidates.filter((place) => !seenIds?.has(place.id)).map((place) => place.id);
+  }
+
+  const matchingDeckIds = unseenIds(matching.inside);
+  const unclearDeckIds = unseenIds(unclear.inside);
   let emptyReason: EmptyDeckReason | null = null;
   if (places?.length === 0) {
     emptyReason = 'no-places';
-  } else if (initialPlaceIds.length === 0) {
-    emptyReason = matchingPlaces.length > 0 ? 'no-area' : 'no-match';
+  } else if (matchingDeckIds.length === 0 && unclearDeckIds.length === 0) {
+    emptyReason = fit.matching.length > 0 || fit.unclear.length > 0 ? 'no-area' : 'no-match';
   }
+  const deck = useHeldDeck({
+    key: `${seed}|${currentScopeKey}|${filterKey}`,
+    matchingIds: matchingDeckIds,
+    unclearIds: unclearDeckIds,
+    emptyReason,
+  });
 
   function restart(): void {
     setSeenPlaces(null);
@@ -99,14 +134,13 @@ export function SwipePage(): React.JSX.Element {
     if (scope.kind === 'near') {
       setSeenPlaces({
         scopeKey: scopeKey({ ...scope, layer }),
-        ids: new Set(inside.map((place) => place.id)),
+        filterKey,
+        ids: new Set([...matching.inside, ...unclear.inside].map((place) => place.id)),
       });
       expandTo(layer);
     }
   }
 
-  // Đổi seed, khu vực hoặc bộ lọc = bộ thẻ mới (khoá đổi → SwipeDeckView dựng lại từ đầu).
-  const deckKey = `${seed}|${currentScopeKey}|${categoryId ?? 'all'}|${[...tagIds].sort().join(',')}`;
   const infoPlace = infoPlaceId ? (placesById.get(infoPlaceId) ?? null) : null;
 
   function renderDeck(): React.JSX.Element {
@@ -147,15 +181,17 @@ export function SwipePage(): React.JSX.Element {
 
     return (
       <SwipeDeckView
-        key={deckKey}
-        initialPlaceIds={initialPlaceIds}
+        // Khoá đổi thì SwipeDeckView dựng lại từ đầu; đang trống mà có quán thì cũng phải dựng lại.
+        key={`${deck.key}|${deck.emptyReason === null ? 'cards' : 'empty'}`}
+        source={deck}
         seed={seed}
         placesById={placesById}
-        emptyReason={emptyReason}
+        unclearIds={unclearIds}
         isOnline={isOnline}
         nextLayer={nextLayer}
         onExpand={handleExpand}
         onRestart={restart}
+        onClearFilter={isFilterActive(fit.filter) ? clearAll : null}
         onOpenInfo={setInfoPlaceId}
       />
     );
@@ -185,20 +221,8 @@ export function SwipePage(): React.JSX.Element {
         <div className="wtg-swipe-layout">
           <div className="wtg-swipe-filters">
             {!isOnline && <OfflineBanner />}
-            <CategoryFilterBar
-              selected={categoryId}
-              onChange={(nextCategoryId) => {
-                setSeenPlaces(null);
-                setCategoryId(nextCategoryId);
-              }}
-            />
-            <TagFilterBar
-              selected={tagIds}
-              onChange={(nextTagIds) => {
-                setSeenPlaces(null);
-                setTagIds(nextTagIds);
-              }}
-            />
+            <CategoryFilterBar selected={categoryId} onChange={setCategoryId} />
+            <FacetFilterBar categoryId={categoryId} />
           </div>
           {renderDeck()}
         </div>

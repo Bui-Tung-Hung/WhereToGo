@@ -185,8 +185,25 @@
   outline-offset: 2px;
 }
 
-.wtg-map-marker--raised {
+/* Quán chưa rõ thông tin đang lọc (P29 PLAN-Y8.md) */
+.wtg-map-pin--unclear {
+  opacity: 0.5;
+}
+
+/*
+ * Thứ tự chồng: ghim mờ, rồi ghim thường và các dấu khác, rồi ghim đang chọn. Không dựa vào thứ tự
+ * trong danh sách, vì mỗi ghim chỉ được gắn vào bản đồ một lần.
+ */
+.wtg-map .maplibregl-marker {
   z-index: 1;
+}
+
+.wtg-map .maplibregl-marker:has(> .wtg-map-pin--unclear) {
+  z-index: 0;
+}
+
+.wtg-map .wtg-map-marker--raised {
+  z-index: 2;
 }
 
 /* Chấm xanh: chỗ người dùng đứng */

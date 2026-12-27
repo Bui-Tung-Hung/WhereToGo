@@ -11,6 +11,7 @@ import {
   remainingCount,
   revertEntry,
   upcomingIds,
+  type DeckSource,
   type SwipeDirection,
 } from './swipeDeck';
 import { deltaForDirection } from './swipeMotion';
@@ -22,8 +23,8 @@ const SUCCESS_TOAST_MS = 1500;
 const ERROR_TOAST_MS = 2500;
 
 export interface SwipeDeckControllerOptions {
-  /** Id các quán của bộ thẻ, lấy một lần khi tạo (đổi bộ lọc thì nơi gọi dựng controller mới). */
-  initialPlaceIds: readonly string[];
+  /** Các quán của bộ thẻ, lấy một lần khi tạo (đổi bộ lọc thì nơi gọi dựng controller mới). */
+  source: DeckSource;
   /** Seed xáo bộ thẻ (P30). */
   seed: number;
   /** Bản mới nhất của mọi quán; quán không còn ở đây thì bị bỏ khỏi bộ thẻ. */
@@ -51,12 +52,12 @@ export interface SwipeDeckController {
  * lượt đang ghi; ghi lượt vuốt / Hoàn tác / Yêu thích và báo kết quả bằng toast.
  */
 export function useSwipeDeckController({
-  initialPlaceIds,
+  source,
   seed,
   placesById,
   isOnline,
 }: SwipeDeckControllerOptions): SwipeDeckController {
-  const [deck, setDeck] = useState(() => createDeck(initialPlaceIds, seed));
+  const [deck, setDeck] = useState(() => createDeck(source.matchingIds, seed, source.unclearIds));
   const [flying, setFlying] = useState<{ placeId: string; direction: SwipeDirection } | null>(null);
   const [pendingEventId, setPendingEventId] = useState<string | null>(null);
   const record = useRecordSwipe();

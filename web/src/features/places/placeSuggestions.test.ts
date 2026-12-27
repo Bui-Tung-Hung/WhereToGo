@@ -42,8 +42,10 @@ function namesFor(
   places: readonly PlaceWithRelations[],
   query: string,
   origin: typeof BEN_THANH | null = BEN_THANH,
+  unclearIds?: ReadonlySet<string>,
 ): string[] {
-  return suggestPlaces(places, query, new Map([['tag-1', 'Hẹn hò']]), origin).suggestions.map(
+  const tagNames = new Map([['tag-1', 'Hẹn hò']]);
+  return suggestPlaces(places, query, tagNames, origin, unclearIds).suggestions.map(
     (place) => place.name,
   );
 }
@@ -95,5 +97,19 @@ describe('suggestPlaces', () => {
     const older = makePlace('Bún A', { latitude: 10.78, longitude: 106.7 });
     const newer = makePlace('Bún B', { updatedAt: '2026-12-01T00:00:00.000Z' });
     expect(namesFor([older, newer], 'bún', null)).toEqual(['Bún B', 'Bún A']);
+  });
+
+  it('L13. cùng hạng thì quán khớp đứng trước quán chưa rõ dù xa hơn; hạng tốt hơn vẫn đứng đầu', () => {
+    const unclearNear = makePlace('Bún Gần', { latitude: 10.78, longitude: 106.7 });
+    const matchingFar = makePlace('Bún Xa', { latitude: 21.0285, longitude: 105.8542 });
+    const matchingInside = makePlace('Hàng abún', { latitude: 10.773, longitude: 106.698 });
+    expect(
+      namesFor(
+        [matchingInside, unclearNear, matchingFar],
+        'bún',
+        BEN_THANH,
+        new Set([unclearNear.id]),
+      ),
+    ).toEqual(['Bún Xa', 'Bún Gần', 'Hàng abún']);
   });
 });

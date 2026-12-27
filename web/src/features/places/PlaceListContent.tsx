@@ -12,11 +12,12 @@ import {
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { submitOnEnter } from '../../shared/keyboard/submitOnEnter';
-import type { PriceSegment } from '../../shared/money/priceSegments';
+import { isFilterActive } from '../facet-filter/facetFilter';
+import { FacetFilterBar } from '../facet-filter/FacetFilterBar';
+import { useFitSplit } from '../facet-filter/useFitSplit';
 import { scopeOrigin } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { purposeNames } from '../tags/facets';
-import { TagFilterBar } from '../tags/TagFilterBar';
 import { useTags } from '../tags/tagQueries';
 import { PlaceListBody } from './PlaceListBody';
 import { filterPlaces, type StatusFilter } from './placeFilters';
@@ -29,8 +30,6 @@ export interface PlaceListContentProps {
   mode: 'explore' | 'nearby';
   /** Chỉ hiện địa điểm thuộc nhóm này; không truyền hoặc `null` là mọi nhóm. */
   categoryId?: string | null;
-  /** Chỉ hiện địa điểm có khoảng giá chạm phân khúc này (P12 PLAN-Y4.md). */
-  priceSegment?: PriceSegment | null;
   /** Chỉ hiện địa điểm đã Yêu thích. */
   favoritesOnly?: boolean;
   /** Tiêu đề trạng thái rỗng khi chưa lọc gì thêm mà danh sách vẫn trống. */
@@ -49,15 +48,15 @@ const STATUS_SEGMENTS: { value: StatusFilter; label: string }[] = [
 const SEARCH_DEBOUNCE_MS = 200;
 
 /**
- * Phần nội dung của các trang danh sách quán: ô tìm, Mục đích, trạng thái, sắp xếp và danh sách (mục 6.6
- * PLAN.md). Bộ lọc của trang (`categoryId`, `priceSegment`, `favoritesOnly`) đọc thẳng từ props mỗi
- * lần vẽ. Chỉ hiện quán trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới
- * ô tìm là danh sách gợi ý (P37); rời ô tìm thì hiện lại bộ lọc và danh sách đầy đủ.
+ * Phần nội dung của các trang danh sách quán: ô tìm, hàng nút lọc, trạng thái, sắp xếp và danh sách (mục
+ * 6.6 PLAN.md). Trang Gần tôi có hàng nút lọc ở đầu trang nên ở đây không vẽ lại. Bộ lọc của trang
+ * (`categoryId`, `favoritesOnly`) đọc thẳng từ props mỗi lần vẽ. Chỉ hiện quán trong khu vực đang xem
+ * (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là danh sách gợi ý (P37); rời ô tìm thì
+ * hiện lại bộ lọc và danh sách đầy đủ.
  */
 export function PlaceListContent({
   mode,
   categoryId = null,
-  priceSegment = null,
   favoritesOnly,
   emptyTitle,
   emptyMessage,
@@ -68,7 +67,6 @@ export function PlaceListContent({
   const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
 
   const [query, setQuery] = useState('');
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<'recent' | 'rating'>('recent');
 
@@ -89,18 +87,23 @@ export function PlaceListContent({
         places,
         {
           query,
-          tagIds: selectedTagIds,
           status,
           categoryIds: categoryId ? [categoryId] : [],
           favoritesOnly,
-          priceSegment,
         },
         tagNameById,
       ),
-    [places, query, selectedTagIds, status, categoryId, favoritesOnly, priceSegment, tagNameById],
+    [places, query, status, categoryId, favoritesOnly, tagNameById],
   );
+  const fit = useFitSplit(filtered, categoryId);
 
-  const { suggestions, total } = suggestPlaces(filtered, query, tagNameById, origin);
+  const { suggestions, total } = suggestPlaces(
+    [...fit.matching, ...fit.unclear],
+    query,
+    tagNameById,
+    origin,
+    new Set(fit.unclear.map((place) => place.id)),
+  );
   const isSuggesting = isSearchFocused && suggestions.length > 0;
 
   /** Rời ô tìm: cất bàn phím và hiện danh sách đầy đủ. */
@@ -116,9 +119,9 @@ export function PlaceListContent({
     leaveSearch();
   }
 
-  const hasPageFilter = mode === 'nearby' && (categoryId !== null || priceSegment !== null);
+  const hasPageFilter = mode === 'nearby' && categoryId !== null;
   const hasExtraFilter =
-    query !== '' || selectedTagIds.length > 0 || status !== 'all' || hasPageFilter;
+    query !== '' || isFilterActive(fit.filter) || status !== 'all' || hasPageFilter;
 
   return (
     <div className="wtg-page" style={{ paddingBottom: 0 }}>
@@ -151,7 +154,7 @@ export function PlaceListContent({
 
       {!isSuggesting && (
         <>
-          <TagFilterBar selected={selectedTagIds} onChange={setSelectedTagIds} />
+          {mode === 'explore' && <FacetFilterBar categoryId={categoryId} />}
           <IonSegment
             value={status}
             onIonChange={(event: SegmentCustomEvent) =>
@@ -185,7 +188,7 @@ export function PlaceListContent({
             <PlaceListBody
               mode={mode}
               sortMode={sortMode}
-              filtered={filtered}
+              fit={fit}
               isSearching={query.trim() !== ''}
               hasExtraFilter={hasExtraFilter}
               hasAnyPlace={places.length > 0}

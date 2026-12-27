@@ -70,6 +70,8 @@ export interface ScopeSplit<T> {
 export interface NextLayer {
   layer: number;
   nearestMeters: number;
+  /** `true` khi trang đang lọc và quán gần nhất này khớp bộ lọc (P27 PLAN-Y8.md). */
+  isMatch?: boolean;
 }
 
 /** Lựa chọn lúc mở app: gần tôi, 3 km (P2). */

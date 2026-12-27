@@ -4,11 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { haversineMeters, type LatLng } from '../../shared/geo/distance';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { isFilterActive } from '../facet-filter/facetFilter';
+import { useFacetFilter } from '../facet-filter/useFacetFilter';
+import type { FitSplit } from '../facet-filter/useFitSplit';
+import { useScopedFit } from '../facet-filter/useScopedFit';
 import { LOCATION_PERMISSION_STEPS } from '../location/geolocation';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import { emptyScopeTitle, locationOf, scopeOrigin } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
-import { useScopedPlaces } from '../place-scope/useScopedPlaces';
 import { PlaceCard } from './PlaceCard';
 import { sortPlaces } from './placeFilters';
 import type { PlaceWithRelations } from './types';
@@ -17,11 +20,11 @@ export interface PlaceListBodyProps {
   /** `nearby` sắp theo khoảng cách tới tâm khu vực; `explore` sắp theo `sortMode`. */
   mode: 'explore' | 'nearby';
   sortMode: 'recent' | 'rating';
-  /** Các quán khớp bộ lọc của trang, chưa xét khu vực; giữ nguyên tham chiếu giữa các lần vẽ. */
-  filtered: readonly PlaceWithRelations[];
+  /** Quán khớp và quán chưa rõ, chưa xét khu vực. */
+  fit: FitSplit;
   /** Đang gõ ở ô tìm: bỏ qua khu vực (P23). */
   isSearching: boolean;
-  /** Người dùng đang gõ tìm hoặc đang lọc thêm theo Mục đích, trạng thái. */
+  /** Người dùng đang gõ tìm hoặc đang lọc thêm. */
   hasExtraFilter: boolean;
   /** Có quán nào không, chưa tính bộ lọc. */
   hasAnyPlace: boolean;
@@ -50,11 +53,13 @@ function sortNearestFirst(
  * - bình thường: chỉ quán trong khu vực, cuối danh sách có "Tìm xa thêm" và số quán bị ẩn vì chưa
  *   có vị trí;
  * - đang gõ tìm: quán trong khu vực trước, rồi tới tiêu đề "Ở xa hơn" và các quán còn lại.
+ *
+ * Quán chưa ghi đủ thông tin đang lọc nằm riêng ở phần "Chưa rõ", sau mọi quán khớp (P26 PLAN-Y8.md).
  */
 export function PlaceListBody({
   mode,
   sortMode,
-  filtered,
+  fit,
   isSearching,
   hasExtraFilter,
   hasAnyPlace,
@@ -65,8 +70,11 @@ export function PlaceListBody({
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const { choice, scope, locationProblem, expandTo, openPicker, requestLocation } = usePlaceScope();
-  const { inside, outside, withoutLocation, nextLayer } = useScopedPlaces(filtered);
+  const { clearAll } = useFacetFilter();
+  const { matching, unclear, nextLayer } = useScopedFit(fit);
   const origin = scopeOrigin(scope);
+  const isFiltering = isFilterActive(fit.filter);
+  const clearFilterAction = { label: 'Bỏ lọc', onClick: clearAll };
 
   function sortForPage(places: readonly PlaceWithRelations[]): PlaceWithRelations[] {
     if (mode === 'nearby') {
@@ -87,6 +95,24 @@ export function PlaceListBody({
         />
       );
     });
+  }
+
+  /** Gần trước, xa sau; không có tâm khu vực thì mới cập nhật trước. */
+  function sortOutsiders(places: readonly PlaceWithRelations[]): PlaceWithRelations[] {
+    return origin ? sortNearestFirst(places, origin) : sortPlaces(places, 'recent').sorted;
+  }
+
+  /** Phần "Chưa rõ"; không có quán nào thì không hiện. */
+  function renderUnclear(places: readonly PlaceWithRelations[]): React.JSX.Element | null {
+    return places.length === 0 ? null : (
+      <>
+        <h2 className="wtg-group-title wtg-place-list__heading">Chưa rõ</h2>
+        <p className="wtg-caption wtg-place-list__hint">
+          Các quán này chưa ghi đủ thông tin bạn đang lọc.
+        </p>
+        {renderCards(places)}
+      </>
+    );
   }
 
   if (!hasAnyPlace) {
@@ -140,7 +166,7 @@ export function PlaceListBody({
     );
   }
 
-  if (filtered.length === 0) {
+  if (fit.matching.length === 0 && fit.unclear.length === 0) {
     return !hasExtraFilter && emptyTitle ? (
       <EmptyState icon={searchOutline} title={emptyTitle} message={emptyMessage ?? ''} />
     ) : (
@@ -148,47 +174,76 @@ export function PlaceListBody({
         icon={searchOutline}
         title="Không tìm thấy địa điểm"
         message="Thử đổi từ khoá tìm kiếm hoặc bộ lọc."
+        action={isFiltering ? clearFilterAction : undefined}
       />
     );
   }
 
   if (isSearching) {
     // Đang chờ vị trí thì chưa biết quán nào gần, cứ hiện hết theo thứ tự của trang.
-    const nearResults = scope.kind === 'locating' ? filtered : inside;
-    const farResults = [...outside, ...withoutLocation];
+    const isLocating = scope.kind === 'locating';
+    const nearResults = isLocating ? fit.matching : matching.inside;
+    const farResults = [...matching.outside, ...matching.withoutLocation];
+    const unclearResults = isLocating
+      ? sortForPage(fit.unclear)
+      : [
+          ...sortForPage(unclear.inside),
+          ...sortOutsiders([...unclear.outside, ...unclear.withoutLocation]),
+        ];
     return (
       <div className="wtg-place-list">
         {renderCards(sortForPage(nearResults))}
         {farResults.length > 0 && (
           <>
             <h2 className="wtg-group-title wtg-place-list__heading">Ở xa hơn</h2>
-            {renderCards(
-              origin
-                ? sortNearestFirst(farResults, origin)
-                : sortPlaces(farResults, 'recent').sorted,
-            )}
+            {renderCards(sortOutsiders(farResults))}
           </>
         )}
+        {renderUnclear(unclearResults)}
       </div>
     );
   }
 
+  /** Phần đầu danh sách: quán khớp trong khu vực, hoặc câu báo khi không có. */
+  function renderMatching(): React.JSX.Element | React.JSX.Element[] {
+    if (matching.inside.length > 0) {
+      return renderCards(sortForPage(matching.inside));
+    }
+    if (unclear.inside.length > 0) {
+      return (
+        <p className="wtg-heading wtg-place-list__no-match">
+          Chưa có quán nào khớp hết bộ lọc ở đây.
+        </p>
+      );
+    }
+    return isFiltering ? (
+      <EmptyState
+        icon={locationOutline}
+        title={emptyScopeTitle(scope)}
+        message={
+          nextLayer ? 'Thử bỏ lọc, tìm xa hơn, hoặc đổi nơi xem.' : 'Thử bỏ lọc, hoặc đổi nơi xem.'
+        }
+        action={clearFilterAction}
+      />
+    ) : (
+      <EmptyState
+        icon={locationOutline}
+        title={emptyScopeTitle(scope)}
+        message={nextLayer ? 'Thử tìm xa hơn, hoặc đổi nơi xem.' : 'Thử đổi nơi xem.'}
+        action={nextLayer ? undefined : { label: 'Đổi nơi xem', onClick: openPicker }}
+      />
+    );
+  }
+
+  const withoutLocationCount = matching.withoutLocation.length + unclear.withoutLocation.length;
   return (
     <div className="wtg-place-list">
-      {inside.length === 0 ? (
-        <EmptyState
-          icon={locationOutline}
-          title={emptyScopeTitle(scope)}
-          message={nextLayer ? 'Thử tìm xa hơn, hoặc đổi nơi xem.' : 'Thử đổi nơi xem.'}
-          action={nextLayer ? undefined : { label: 'Đổi nơi xem', onClick: openPicker }}
-        />
-      ) : (
-        renderCards(sortForPage(inside))
-      )}
+      {renderMatching()}
+      {renderUnclear(sortForPage(unclear.inside))}
       <FartherPlaces nextLayer={nextLayer} onExpand={expandTo} />
-      {withoutLocation.length > 0 && (
+      {withoutLocationCount > 0 && (
         <p className="wtg-caption wtg-place-list__note">
-          {withoutLocation.length} quán chưa có vị trí nên không hiện ở đây. Gõ tên để tìm.
+          {withoutLocationCount} quán chưa có vị trí nên không hiện ở đây. Gõ tên để tìm.
         </p>
       )}
     </div>

@@ -16,8 +16,9 @@ function makeInput(overrides: Partial<MapPanelInput> = {}): MapPanelInput {
     placeCount: 2,
     loadError: null,
     scope: NEAR,
-    matching: [PINNED, PINNED],
+    filtered: [PINNED, PINNED],
     pinCount: 2,
+    hasUnclearPin: false,
     nextLayer: null,
     ...overrides,
   };
@@ -51,7 +52,7 @@ describe('mapPanelState', () => {
   it('V4. kho chưa có quán nào, kể cả khi đang tìm vị trí', () => {
     const input = makeInput({
       placeCount: 0,
-      matching: [],
+      filtered: [],
       pinCount: 0,
       scope: { kind: 'locating' },
     });
@@ -64,7 +65,7 @@ describe('mapPanelState', () => {
   });
 
   it('V6. bộ lọc không khớp quán nào', () => {
-    expect(mapPanelState(makeInput({ matching: [], pinCount: 0 }))).toEqual({
+    expect(mapPanelState(makeInput({ filtered: [], pinCount: 0 }))).toEqual({
       kind: 'message',
       message: 'Không có quán nào khớp bộ lọc.',
     });
@@ -72,7 +73,7 @@ describe('mapPanelState', () => {
 
   it('V7. khu vực không có quán khớp', () => {
     const input = makeInput({
-      matching: [PINNED, UNPINNED],
+      filtered: [PINNED, UNPINNED],
       pinCount: 0,
       nextLayer: NEXT_LAYER,
     });
@@ -81,16 +82,18 @@ describe('mapPanelState', () => {
       title: 'Chưa có quán nào quanh đây',
       nextLayer: NEXT_LAYER,
       withoutPin: 1,
+      hasUnclearPin: false,
     });
   });
 
   it('V7. xem cả nước mà mọi quán đều thiếu vị trí', () => {
-    const input = makeInput({ scope: EVERYWHERE, matching: [UNPINNED, UNPINNED], pinCount: 0 });
+    const input = makeInput({ scope: EVERYWHERE, filtered: [UNPINNED, UNPINNED], pinCount: 0 });
     expect(mapPanelState(input)).toEqual({
       kind: 'places',
       title: 'Chưa có quán nào',
       nextLayer: null,
       withoutPin: 2,
+      hasUnclearPin: false,
     });
   });
 
@@ -100,21 +103,44 @@ describe('mapPanelState', () => {
       title: null,
       nextLayer: NEXT_LAYER,
       withoutPin: 0,
+      hasUnclearPin: false,
     });
   });
 
   it('V8. xem cả nước mà có quán thiếu vị trí', () => {
-    const input = makeInput({ scope: EVERYWHERE, matching: [PINNED, UNPINNED], pinCount: 1 });
+    const input = makeInput({ scope: EVERYWHERE, filtered: [PINNED, UNPINNED], pinCount: 1 });
     expect(mapPanelState(input)).toEqual({
       kind: 'places',
       title: null,
       nextLayer: null,
       withoutPin: 1,
+      hasUnclearPin: false,
     });
   });
 
   it('V8. không có gì để nói thì ẩn', () => {
     expect(mapPanelState(makeInput())).toEqual({ kind: 'hidden' });
+  });
+
+  it('L9. có ghim mờ thì giải thích ghim mờ, dù ngoài ra không có gì để nói', () => {
+    expect(mapPanelState(makeInput({ hasUnclearPin: true }))).toEqual({
+      kind: 'places',
+      title: null,
+      nextLayer: null,
+      withoutPin: 0,
+      hasUnclearPin: true,
+    });
+  });
+
+  it('L9. chỉ có quán chưa rõ, và đều ở ngoài khu vực', () => {
+    const input = makeInput({ filtered: [PINNED], pinCount: 0, nextLayer: NEXT_LAYER });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'places',
+      title: 'Chưa có quán nào quanh đây',
+      nextLayer: NEXT_LAYER,
+      withoutPin: 0,
+      hasUnclearPin: false,
+    });
   });
 });
 
