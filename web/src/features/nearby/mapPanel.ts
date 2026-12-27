@@ -1,4 +1,6 @@
 import { toUserMessage } from '../../lib/errors';
+import type { ConnectionStatus } from '../connection/checkConnection';
+import { NO_SAVED_PLACES_TEXT, NO_SAVED_PLACES_TITLE } from '../connection/connectionText';
 import {
   emptyScopeTitle,
   locationOf,
@@ -10,7 +12,7 @@ import type { Place } from '../places/types';
 type Locatable = Pick<Place, 'latitude' | 'longitude'>;
 
 export interface MapPanelInput {
-  isOnline: boolean;
+  connectionStatus: ConnectionStatus;
   /** Số quán trong kho; `null` khi chưa có dữ liệu. */
   placeCount: number | null;
   /** Lỗi của lần tải gần nhất, `null` khi không lỗi; chỉ xét khi chưa có dữ liệu. */
@@ -47,9 +49,12 @@ export function countWithoutPin(places: readonly Locatable[]): number {
   return places.filter((place) => locationOf(place) === null).length;
 }
 
-/** Chọn câu và nút cho phần dưới bản đồ (P17 và bảng V ở mục 4.1 PLAN-Y4.md). */
+/**
+ * Chọn câu và nút cho phần dưới bản đồ (P17 và bảng V ở mục 4.1 PLAN-Y4.md). Máy chủ nghỉ mà chưa có dữ liệu
+ * thì báo ngay, không chờ lần tải đang dở (P33 PLAN-Y11.md).
+ */
 export function mapPanelState({
-  isOnline,
+  connectionStatus,
   placeCount,
   loadError,
   scope,
@@ -59,8 +64,11 @@ export function mapPanelState({
   nextLayer,
 }: MapPanelInput): MapPanelState {
   if (placeCount === null) {
-    if (!isOnline) {
+    if (connectionStatus === 'offline') {
       return { kind: 'message', message: 'Đang offline. Chưa có dữ liệu đã lưu trên máy này.' };
+    }
+    if (connectionStatus === 'server_down') {
+      return { kind: 'error', message: `${NO_SAVED_PLACES_TITLE}. ${NO_SAVED_PLACES_TEXT}` };
     }
     return loadError === null
       ? { kind: 'busy', message: 'Đang tải quán…' }

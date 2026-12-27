@@ -10,8 +10,7 @@ import {
   IonToolbar,
   type RefresherCustomEvent,
 } from '@ionic/react';
-import { OfflineBanner } from '../../shared/components/OfflineBanner';
-import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
 import { LocationBar } from '../place-scope/LocationBar';
 import { AddPlaceFab } from './AddPlaceFab';
 import { PlaceListContent } from './PlaceListContent';
@@ -42,7 +41,6 @@ export function PlaceListPage({
   emptyTitle,
   emptyMessage,
 }: PlaceListPageProps): React.JSX.Element {
-  const isOnline = useOnlineStatus();
   const refresh = useRefreshPlaces();
 
   return (
@@ -70,7 +68,7 @@ export function PlaceListPage({
           <IonRefresherContent />
         </IonRefresher>
 
-        {!isOnline && <OfflineBanner />}
+        <ConnectionBanner />
 
         <PlaceListContent
           mode="explore"

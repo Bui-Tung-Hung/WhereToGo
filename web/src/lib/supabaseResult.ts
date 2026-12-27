@@ -1,26 +1,41 @@
 import type { PostgrestError } from '@supabase/supabase-js';
-import { mapPostgrestError } from './errors';
+import { mapPostgrestError, ServerUnreachableError, type AppError } from './errors';
+import { isUnreachableStatus } from './serverReachability';
+
+/** Đổi lỗi của supabase-js sang lỗi của app; `status` là mã HTTP của câu trả lời, nếu có. */
+function toAppError(error: PostgrestError, status: number | undefined): AppError {
+  return status !== undefined && isUnreachableStatus(status)
+    ? new ServerUnreachableError(error)
+    : mapPostgrestError(error);
+}
 
 /**
- * Đọc `{ data, error }` của supabase-js, ném `ApiError` (qua `mapPostgrestError`) nếu có lỗi.
- * Dùng chung cho mọi repository (trước đây mỗi repository chép một bản riêng).
+ * Đọc câu trả lời của supabase-js, dùng chung cho mọi repository.
+ *
+ * @throws {ServerUnreachableError} Khi không gọi được máy chủ (P39 PLAN-Y11.md).
+ * @throws {ApiError} Khi database báo lỗi (qua `mapPostgrestError`).
  */
 export async function unwrap<T>(
-  promise: PromiseLike<{ data: T | null; error: PostgrestError | null }>,
+  promise: PromiseLike<{ data: T | null; error: PostgrestError | null; status?: number }>,
 ): Promise<T> {
-  const { data, error } = await promise;
+  const { data, error, status } = await promise;
   if (error) {
-    throw mapPostgrestError(error);
+    throw toAppError(error, status);
   }
   return data as T;
 }
 
-/** Chỉ kiểm tra lỗi của một lời gọi supabase-js không trả dữ liệu (ví dụ `delete`). */
+/**
+ * Chỉ kiểm tra lỗi của một lời gọi supabase-js không trả dữ liệu (ví dụ `delete`).
+ *
+ * @throws {ServerUnreachableError} Khi không gọi được máy chủ (P39 PLAN-Y11.md).
+ * @throws {ApiError} Khi database báo lỗi (qua `mapPostgrestError`).
+ */
 export async function assertNoError(
-  promise: PromiseLike<{ error: PostgrestError | null }>,
+  promise: PromiseLike<{ error: PostgrestError | null; status?: number }>,
 ): Promise<void> {
-  const { error } = await promise;
+  const { error, status } = await promise;
   if (error) {
-    throw mapPostgrestError(error);
+    throw toAppError(error, status);
   }
 }

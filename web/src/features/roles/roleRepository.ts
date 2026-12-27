@@ -14,12 +14,13 @@ function isRole(value: unknown): value is Role {
 
 /**
  * Vai trò của user đang đăng nhập, đọc bằng RPC `my_role` (không có dòng trong `user_roles`
- * thì database trả `'user'`). Giá trị lạ được log cảnh báo và coi là `'user'`.
+ * thì database trả `'user'`). Giá trị lạ được log cảnh báo và coi là `'user'`. Gọi bằng `GET` để có hạn
+ * chờ như mọi việc đọc (P35 PLAN-Y11.md).
  *
  * @throws {ApiError} Khi RPC trả lỗi.
  */
 export async function fetchMyRole(): Promise<Role> {
-  const role = await unwrap<unknown>(supabase.rpc('my_role'));
+  const role = await unwrap<unknown>(supabase.rpc('my_role', {}, { get: true }));
   if (isRole(role)) {
     return role;
   }

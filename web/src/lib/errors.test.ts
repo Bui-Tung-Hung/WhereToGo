@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, PhotoStorageError, toUserMessage } from './errors';
+import { ApiError, PhotoStorageError, ServerUnreachableError, toUserMessage } from './errors';
 
 describe('toUserMessage', () => {
+  it('E2. không gọi được máy chủ: nói máy chủ có thể đang nghỉ', () => {
+    expect(toUserMessage(new ServerUnreachableError())).toBe(
+      'Không kết nối được máy chủ. Máy chủ có thể đang nghỉ, hãy thử lại sau ít phút.',
+    );
+  });
+
   it('PT429: báo đã đạt giới hạn trong 24 giờ', () => {
     expect(toUserMessage(new ApiError(429, 'PT429'))).toBe(
       'Bạn đã đạt giới hạn trong 24 giờ, hãy thử lại sau.',

@@ -1,8 +1,8 @@
 import { IonButton, IonIcon, useIonAlert, useIonToast } from '@ionic/react';
 import { linkOutline } from 'ionicons/icons';
-import { toUserMessage } from '../../lib/errors';
 import { extractFromMapsLink } from './mapsLinkService';
 import type { ParsedMapsLink } from './parseGoogleMapsUrl';
+import { useMapsLinkErrorText } from './useMapsLinkErrorText';
 
 export interface PasteMapsLinkButtonProps {
   onParsed: (result: ParsedMapsLink) => void;
@@ -20,6 +20,7 @@ const TOAST_DURATION_MS = 2500;
 export function PasteMapsLinkButton({ onParsed }: PasteMapsLinkButtonProps): React.JSX.Element {
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
+  const mapsLinkErrorText = useMapsLinkErrorText();
 
   async function processText(text: string): Promise<void> {
     try {
@@ -32,7 +33,7 @@ export function PasteMapsLinkButton({ onParsed }: PasteMapsLinkButtonProps): Rea
       });
     } catch (error) {
       await presentToast({
-        message: toUserMessage(error),
+        message: await mapsLinkErrorText(error),
         duration: TOAST_DURATION_MS,
         color: 'danger',
       });

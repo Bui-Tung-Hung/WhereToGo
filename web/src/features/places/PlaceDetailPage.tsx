@@ -23,16 +23,17 @@ import {
 } from 'ionicons/icons';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toUserMessage } from '../../lib/errors';
+import { ServerUnreachableError, toUserMessage } from '../../lib/errors';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { StarRatingView } from '../../shared/components/StarRatingView';
 import { StatusChip } from '../../shared/components/StatusChip';
-import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { formatVndRange } from '../../shared/money/vnd';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { useAuth } from '../auth/useAuth';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
+import { useConnection } from '../connection/useConnection';
 import { OpeningHoursView } from '../opening-hours/OpeningHoursView';
 import { PhotoGallery } from '../photos/PhotoGallery';
 import { PlaceProposalActions } from '../proposals/PlaceProposalActions';
@@ -65,12 +66,14 @@ const ERROR_TOAST_MS = 2500;
  * mạng — P13 PLAN-Y11.md) và nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người
  * sửa được quán) hoặc "Sửa đánh giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán
  * đã xoá mềm (chỉ manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md).
- * Chưa biết vai trò thì coi là `user`.
+ * Chưa biết vai trò thì coi là `user`. Không gọi được máy chủ mà máy này chưa có quán thì nói đúng như vậy,
+ * không nói quán đã bị xoá (mục 3.5 PLAN-Y11.md).
  */
 export function PlaceDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
+  const { status: connectionStatus, recheck } = useConnection();
   const placeQuery = usePlace(id ?? '');
   const { data: tags = [] } = useTags();
   const { data: categories = [] } = useCategories();
@@ -106,6 +109,11 @@ export function PlaceDetailPage(): React.JSX.Element {
     );
   }
 
+  /** Máy chủ nghỉ thì kiểm lại máy chủ; chạy rồi thì app tự tải lại mọi thứ. */
+  function retryLoad(): void {
+    void (connectionStatus === 'server_down' ? recheck() : placeQuery.refetch());
+  }
+
   if (placeQuery.isLoading) {
     return (
       <IonPage>
@@ -134,11 +142,20 @@ export function PlaceDetailPage(): React.JSX.Element {
           </IonToolbar>
         </IonHeader>
         <IonContent className="ion-padding">
-          <EmptyState
-            icon={alertCircleOutline}
-            title="Không tìm thấy địa điểm"
-            message="Địa điểm này có thể đã bị xoá."
-          />
+          {placeQuery.error instanceof ServerUnreachableError ? (
+            <EmptyState
+              icon={alertCircleOutline}
+              title="Không tải được địa điểm"
+              message={toUserMessage(placeQuery.error)}
+              action={{ label: 'Thử lại', onClick: retryLoad }}
+            />
+          ) : (
+            <EmptyState
+              icon={alertCircleOutline}
+              title="Không tìm thấy địa điểm"
+              message="Địa điểm này có thể đã bị xoá."
+            />
+          )}
         </IonContent>
       </IonPage>
     );
@@ -192,7 +209,7 @@ export function PlaceDetailPage(): React.JSX.Element {
         </IonToolbar>
       </IonHeader>
       <IonContent>
-        {!isOnline && <OfflineBanner />}
+        <ConnectionBanner />
         <div className="wtg-page" style={{ paddingBottom: 96 }}>
           <PhotoGallery photos={place.photos} />
 

@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { del, get, set } from 'idb-keyval';
-import { ApiError, AuthRequiredError } from '../lib/errors';
+import { ApiError, AuthRequiredError, ServerUnreachableError } from '../lib/errors';
 
 /** Thời gian giữ cache trong bộ nhớ trước khi bị dọn (7 ngày, mục 6.7 PLAN.md). */
 const GC_TIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,11 +16,12 @@ const MAX_RETRY_COUNT = 2;
 const PERSIST_CACHE_KEY = 'wtg-query-cache';
 
 /**
- * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, hoặc lỗi 4xx từ
- * API (dữ liệu/yêu cầu sai, thử lại vô ích).
+ * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, lỗi 4xx từ API
+ * (dữ liệu/yêu cầu sai, thử lại vô ích), hoặc không gọi được máy chủ
+ * (`ConnectionProvider` tự kiểm và tải lại khi máy chủ chạy — P36 PLAN-Y11.md).
  */
 function isRetryableError(error: unknown): boolean {
-  if (error instanceof AuthRequiredError) {
+  if (error instanceof AuthRequiredError || error instanceof ServerUnreachableError) {
     return false;
   }
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
@@ -35,12 +36,21 @@ function retry(failureCount: number, error: unknown): boolean {
 }
 
 /**
+ * Có ghi truy vấn này xuống máy không (P34 PLAN-Y11.md): còn dữ liệu là giữ, kể cả khi lần tải lại gần nhất
+ * bị lỗi. Mặc định của thư viện chỉ giữ truy vấn đang tốt, nên một lần tải lỗi là mất bản đã lưu.
+ */
+export function shouldKeepQuery(query: Query): boolean {
+  return query.state.data !== undefined;
+}
+
+/**
  * Tạo `QueryClient` dùng chung cho toàn app (mục 6.7 PLAN.md):
  * - `gcTime` 7 ngày, `staleTime` 30 giây.
  * - `networkMode: 'offlineFirst'` — vẫn trả dữ liệu cache khi offline thay
  *   vì chặn request.
  * - `retry` tối đa {@link MAX_RETRY_COUNT} lần, không thử lại khi hết phiên
- *   đăng nhập (`AuthRequiredError`), hoặc lỗi 4xx.
+ *   đăng nhập (`AuthRequiredError`), lỗi 4xx, hoặc không gọi được máy chủ
+ *   (`ServerUnreachableError`).
  * - `refetchOnWindowFocus: true`.
  *
  * @returns `QueryClient` mới, chưa gắn persister.

@@ -1,3 +1,4 @@
+import { ApiError } from '../../lib/errors';
 import { supabase } from '../../lib/supabaseClient';
 import { assertNoError, unwrap } from '../../lib/supabaseResult';
 import type { OpeningHours } from '../opening-hours/openingHours';
@@ -59,6 +60,9 @@ const PLACE_COLUMNS =
 const PERSONAL_STATE_COLUMNS = 'rating, notes, status, interest_score, favorited_at';
 
 const PLACE_WITH_RELATIONS_COLUMNS = `${PLACE_COLUMNS}, place_user_state(${PERSONAL_STATE_COLUMNS}), place_categories(category_id), place_tags(tag_id), photos(id, storage_path, position, created_at), visits(visited_on)`;
+
+/** Khoá chính của bảng `places`, có trong thông báo lỗi khi mã quán đã tồn tại. */
+const PLACES_PRIMARY_KEY = 'places_pkey';
 
 /** Phần riêng khi người đang đăng nhập chưa có dòng `place_user_state` cho quán (P9). */
 const DEFAULT_PERSONAL_STATE: PersonalStateRow = {
@@ -160,7 +164,7 @@ export async function getPlace(id: string): Promise<PlaceWithRelations> {
  * @param placeId Id quán do web tự sinh (để tải ảnh lên trước, P7 PLAN-SELFHOST-2B.md).
  * @throws {ApiError} Khi hàm database báo lỗi (mã lỗi P14 PLAN-SELFHOST-2B.md).
  */
-export async function createPlaceRecord(placeId: string, payload: PlacePayload): Promise<void> {
+async function createPlaceRecord(placeId: string, payload: PlacePayload): Promise<void> {
   await assertNoError(supabase.rpc('create_place', { p_place_id: placeId, p_payload: payload }));
 }
 
@@ -174,6 +178,43 @@ export async function createPlaceRecord(placeId: string, payload: PlacePayload):
  */
 export async function updatePlaceRecord(placeId: string, payload: PlacePayload): Promise<void> {
   await assertNoError(supabase.rpc('update_place', { p_place_id: placeId, p_payload: payload }));
+}
+
+/** Kết quả của `saveNewPlaceRecord`; `kept_approved`: giữ bản đã được duyệt, không ghi gì. */
+export type NewPlaceSaveResult = 'saved' | 'kept_approved';
+
+/**
+ * Lưu quán mới sao cho lưu lại cùng một mã không tạo ra quán thứ hai (P26 PLAN-Y11.md). Mã đã tồn tại
+ * nghĩa là lần lưu trước đã tạo được quán mà app không nhận được câu trả lời, nên lần này sửa quán đó cho
+ * khớp với form. Người tạo không còn quyền sửa nghĩa là quản lý đã duyệt nó.
+ *
+ * @throws {ApiError} Khi hàm database báo lỗi khác (mã lỗi P14 PLAN-SELFHOST-2B.md).
+ */
+export async function saveNewPlaceRecord(
+  placeId: string,
+  payload: PlacePayload,
+): Promise<NewPlaceSaveResult> {
+  try {
+    await createPlaceRecord(placeId, payload);
+    return 'saved';
+  } catch (error) {
+    const isAlreadyCreated =
+      error instanceof ApiError &&
+      error.code === '23505' &&
+      error.message.includes(PLACES_PRIMARY_KEY);
+    if (!isAlreadyCreated) {
+      throw error;
+    }
+  }
+  try {
+    await updatePlaceRecord(placeId, payload);
+    return 'saved';
+  } catch (error) {
+    if (error instanceof ApiError && error.code === '42501') {
+      return 'kept_approved';
+    }
+    throw error;
+  }
 }
 
 /**

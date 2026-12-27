@@ -7,15 +7,9 @@ import {
   type RefresherCustomEvent,
 } from '@ionic/react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  addCircleOutline,
-  alertCircleOutline,
-  cloudOfflineOutline,
-  mapOutline,
-} from 'ionicons/icons';
+import { addCircleOutline, mapOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toUserMessage } from '../../lib/errors';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { useCategories } from '../categories/categoryQueries';
@@ -25,8 +19,11 @@ import {
   resolvePlaceCategories,
   sortCategoriesForHome,
 } from '../categories/categoryRules';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
+import { useConnection } from '../connection/useConnection';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { usePlaces } from '../places/placeQueries';
+import { PlacesLoadState } from '../places/PlacesLoadState';
 import { QUERY_KEYS } from '../places/queryKeys';
 import type { PlaceWithRelations } from '../places/types';
 import { emptyScopeTitle } from '../place-scope/placeScope';
@@ -49,15 +46,16 @@ const NO_PLACES: readonly PlaceWithRelations[] = [];
 /**
  * Trang chủ (U1–U5, mục 6.3 PLAN-UI-1.md): thẻ "Hôm nay thử quán này", một thẻ cho mỗi nhóm
  * (nhiều địa điểm nhất trước — M2), thẻ Gần tôi; thanh dưới có Tìm kiếm, ＋, Vuốt chọn quán. Mọi thẻ
- * chỉ tính quán trong khu vực đang xem (P18 PLAN-Y2.md).
+ * chỉ tính quán trong khu vực đang xem (P18 PLAN-Y2.md). Máy chủ nghỉ thì có dòng báo; điện thoại mất mạng
+ * thì chỉ có biểu tượng ở header (P32 PLAN-Y11.md).
  */
 export function HomePage(): React.JSX.Element {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
-  const placesQuery = usePlaces();
+  const { status: connectionStatus } = useConnection();
+  const { data: places } = usePlaces();
   const { data: categories = [] } = useCategories();
-  const places = placesQuery.data;
 
   // Giữ id (không giữ object) để bảng luôn thấy bản mới nhất của quán; chỉ về null khi đã đóng hẳn.
   const [sheetPlaceId, setSheetPlaceId] = useState<string | null>(null);
@@ -94,30 +92,7 @@ export function HomePage(): React.JSX.Element {
 
   function renderContent(): React.JSX.Element {
     if (places === undefined) {
-      if (!isOnline) {
-        return (
-          <EmptyState
-            icon={cloudOfflineOutline}
-            title="Đang offline"
-            message="Chưa có dữ liệu đã lưu trên máy này."
-          />
-        );
-      }
-      if (placesQuery.isPending) {
-        return (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-            <IonSpinner aria-label="Đang tải" />
-          </div>
-        );
-      }
-      return (
-        <EmptyState
-          icon={alertCircleOutline}
-          title="Không tải được dữ liệu"
-          message={toUserMessage(placesQuery.error)}
-          action={{ label: 'Thử lại', onClick: () => void placesQuery.refetch() }}
-        />
-      );
+      return <PlacesLoadState />;
     }
 
     if (places.length === 0) {
@@ -195,6 +170,11 @@ export function HomePage(): React.JSX.Element {
         >
           <IonRefresherContent />
         </IonRefresher>
+        {connectionStatus === 'server_down' && (
+          <div style={{ marginBottom: 14 }}>
+            <ConnectionBanner />
+          </div>
+        )}
         {renderContent()}
       </IonContent>
       <HomeDock />

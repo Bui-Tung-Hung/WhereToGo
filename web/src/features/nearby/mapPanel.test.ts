@@ -12,7 +12,7 @@ const NEXT_LAYER: NextLayer = { layer: 4, nearestMeters: 14_000 };
 /** Có mạng, hai quán đều có ghim trong khu vực gần tôi; mỗi ca chỉ ghi phần khác đi. */
 function makeInput(overrides: Partial<MapPanelInput> = {}): MapPanelInput {
   return {
-    isOnline: true,
+    connectionStatus: 'online',
     placeCount: 2,
     loadError: null,
     scope: NEAR,
@@ -27,12 +27,34 @@ function makeInput(overrides: Partial<MapPanelInput> = {}): MapPanelInput {
 /** Bảng V, mục 4.1 PLAN-Y4.md. */
 describe('mapPanelState', () => {
   it('V1. chưa có dữ liệu, mất mạng', () => {
-    const input = makeInput({ placeCount: null, isOnline: false, loadError: new NetworkError() });
+    const input = makeInput({
+      placeCount: null,
+      connectionStatus: 'offline',
+      loadError: new NetworkError(),
+    });
     expect(mapPanelState(input)).toEqual({
       kind: 'message',
       message: 'Đang offline. Chưa có dữ liệu đã lưu trên máy này.',
     });
   });
+
+  it('N1. chưa có dữ liệu, máy chủ nghỉ: báo ngay, có nút thử lại', () => {
+    const input = makeInput({ placeCount: null, connectionStatus: 'server_down' });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'error',
+      message:
+        'Máy chủ đang nghỉ. Máy này chưa lưu danh sách quán nào. App tự thử lại khi máy chủ chạy.',
+    });
+  });
+
+  it.each(['server_down', 'offline'] as const)(
+    'N1. đã có dữ liệu thì tình trạng %s không đổi gì',
+    (connectionStatus) => {
+      expect(mapPanelState(makeInput({ connectionStatus }))).toEqual({ kind: 'hidden' });
+      const input = makeInput({ connectionStatus, filtered: [], pinCount: 0 });
+      expect(mapPanelState(input)).toEqual(mapPanelState({ ...input, connectionStatus: 'online' }));
+    },
+  );
 
   it('V2. chưa có dữ liệu, đang tải', () => {
     expect(mapPanelState(makeInput({ placeCount: null }))).toEqual({

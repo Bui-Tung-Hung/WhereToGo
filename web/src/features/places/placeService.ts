@@ -3,8 +3,8 @@ import { getCurrentUserId } from '../auth/authService';
 import { withUploadedPhotos, type PhotoUploadFailure } from '../photos/photoService';
 import { buildPlacePayload, keptPayloadPhotos } from './placePayload';
 import {
-  createPlaceRecord,
   getPlace,
+  saveNewPlaceRecord,
   softDeletePlace,
   updatePlaceFavorite,
   updatePlaceRecord,
@@ -20,6 +20,11 @@ export interface SavePlaceResult {
   placeId: string;
   /** Ảnh không thêm được (D23) — địa điểm vẫn được lưu, nơi gọi tự báo số ảnh lỗi bằng toast. */
   photoErrors: PhotoUploadFailure[];
+  /**
+   * `true` khi quán đã được tạo từ lần lưu trước và quản lý đã duyệt: phần chung giữ nguyên bản đã duyệt,
+   * chỉ phần riêng được lưu (P26 PLAN-Y11.md).
+   */
+  keptApproved?: boolean;
 }
 
 /** Phần riêng (trạng thái, sao, ghi chú) trong form địa điểm. */
@@ -28,25 +33,31 @@ function toPersonalState(input: PlaceInput): PersonalStateInput {
 }
 
 /**
- * Tạo một địa điểm mới (P2, P7 PLAN-SELFHOST-2B.md): web tự sinh id quán → tải ảnh lên Storage →
- * gọi `create_place` (một giao dịch: quán, nhóm, nhãn, ảnh, phiên bản 1, nhật ký) → ghi phần
- * riêng (trạng thái, sao, ghi chú của form). Ảnh lỗi không làm hỏng việc tạo địa điểm (D23).
- * Quán do manager/admin tạo được duyệt ngay, còn lại chờ duyệt (P7 PLAN-SELFHOST-2A.md).
+ * Tạo một địa điểm mới (P2, P7 PLAN-SELFHOST-2B.md): tải ảnh lên Storage → gọi `create_place` (một
+ * giao dịch: quán, nhóm, nhãn, ảnh, phiên bản 1, nhật ký) → ghi phần riêng (trạng thái, sao, ghi chú
+ * của form). Ảnh lỗi không làm hỏng việc tạo địa điểm (D23). Quán do manager/admin tạo được duyệt
+ * ngay, còn lại chờ duyệt (P7 PLAN-SELFHOST-2A.md).
  *
+ * @param placeId Id quán do web tự sinh. Lưu lại sau lỗi thì đưa đúng id cũ, để không tạo quán thứ hai
+ *   (P26 PLAN-Y11.md).
  * @throws {OfflineError} Khi đang offline (D13).
  */
 export async function createPlace(
+  placeId: string,
   input: PlaceInput,
   photos: readonly File[],
   onProgress?: PhotoUploadProgress,
 ): Promise<SavePlaceResult> {
   assertOnline();
-  const placeId = crypto.randomUUID();
-  const { photoErrors } = await withUploadedPhotos(placeId, [], photos, onProgress, (allPhotos) =>
-    createPlaceRecord(placeId, buildPlacePayload(input, allPhotos)),
+  const { result, photoErrors } = await withUploadedPhotos(
+    placeId,
+    [],
+    photos,
+    onProgress,
+    (allPhotos) => saveNewPlaceRecord(placeId, buildPlacePayload(input, allPhotos)),
   );
   await upsertPersonalState(await getCurrentUserId(), placeId, toPersonalState(input));
-  return { placeId, photoErrors };
+  return { placeId, photoErrors, keptApproved: result === 'kept_approved' };
 }
 
 /**

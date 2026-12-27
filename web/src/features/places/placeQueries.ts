@@ -41,6 +41,8 @@ export function usePlace(id: string) {
 
 /** Tham số cho `useCreatePlace`. */
 export interface CreatePlaceVariables {
+  /** Id quán do form giữ, để lưu lại sau lỗi không tạo quán thứ hai (P26 PLAN-Y11.md). */
+  placeId: string;
   input: PlaceInput;
   photos: File[];
   onProgress?: PhotoUploadProgress;
@@ -50,7 +52,8 @@ export interface CreatePlaceVariables {
 export function useCreatePlace() {
   const queryClient = useQueryClient();
   return useMutation<SavePlaceResult, unknown, CreatePlaceVariables>({
-    mutationFn: ({ input, photos, onProgress }) => createPlace(input, photos, onProgress),
+    mutationFn: ({ placeId, input, photos, onProgress }) =>
+      createPlace(placeId, input, photos, onProgress),
     onSuccess: () => invalidatePlaceData(queryClient),
   });
 }

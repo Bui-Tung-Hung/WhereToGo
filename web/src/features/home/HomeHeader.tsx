@@ -1,8 +1,8 @@
 import { IonButton, IonButtons, IonHeader, IonIcon, IonTitle, IonToolbar } from '@ionic/react';
 import { heartOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
-import { OfflineIndicator } from '../../shared/components/OfflineIndicator';
 import { AvatarButton } from '../auth/AvatarButton';
+import { OfflineIndicator } from '../connection/OfflineIndicator';
 import { LocationBar } from '../place-scope/LocationBar';
 
 /**

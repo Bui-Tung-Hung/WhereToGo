@@ -15,13 +15,14 @@ import {
 import { addOutline, peopleOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import type { LatLng } from '../../shared/geo/distance';
-import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
 import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { resolveCategoryIcon } from '../categories/categoryIcons';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
+import { useConnection } from '../connection/useConnection';
 import { useFitSplit } from '../facet-filter/useFitSplit';
 import { useScopedFit, type ScopedFit } from '../facet-filter/useScopedFit';
 import { addPerson, createCompanion, startingPeople } from '../group/groupPeople';
@@ -126,10 +127,12 @@ function useGroupDraft(): GroupDraftControls {
  * Trang Gần tôi (P9–P19 PLAN-Y4.md): bản đồ quán quanh khu vực đang xem, đổi qua lại với danh sách.
  * Nhóm và bộ lọc dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
  * danh sách. Phần nào đã mở thì giữ nguyên và chỉ ẩn đi, nên đổi qua lại không tải lại bản đồ, không
- * mất chữ đang tìm. Nút "+ Thêm người" trên bản đồ để tìm quán ở giữa cả nhóm (P20–P28).
+ * mất chữ đang tìm. Máy chủ nghỉ thì vẫn mở ở bản đồ, vì bản đồ lấy từ nơi khác (P41 PLAN-Y11.md). Nút
+ * "+ Thêm người" trên bản đồ để tìm quán ở giữa cả nhóm (P20–P28).
  */
 export function NearbyPage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
+  const { status: connectionStatus, recheck } = useConnection();
   const isDark = useMediaQuery('(prefers-color-scheme: dark)');
   const refresh = useRefreshPlaces();
   const placesQuery = usePlaces();
@@ -173,6 +176,11 @@ export function NearbyPage(): React.JSX.Element {
     setView('map');
   }
 
+  /** Máy chủ nghỉ thì kiểm lại máy chủ; chạy rồi thì app tự tải lại mọi thứ. */
+  function retryPlaces(): void {
+    void (connectionStatus === 'server_down' ? recheck() : placesQuery.refetch());
+  }
+
   /** Có mạng thì trang mở ở bản đồ, mất mạng thì mở ở danh sách (P9). */
   function showFirstView(): void {
     group.close();
@@ -210,7 +218,7 @@ export function NearbyPage(): React.JSX.Element {
         </IonToolbar>
         <LocationBar />
         <NearbyFilters categoryId={categoryId} onCategoryChange={setCategoryId} />
-        {!isOnline && <OfflineBanner />}
+        <ConnectionBanner />
       </IonHeader>
       <IonContent scrollY={!isMapShown}>
         {isMapStarted && (
@@ -251,7 +259,7 @@ export function NearbyPage(): React.JSX.Element {
             {!isPicking && (
               <NearbyMapPanel
                 state={mapPanelState({
-                  isOnline,
+                  connectionStatus,
                   placeCount: places?.length ?? null,
                   loadError: placesQuery.error,
                   scope,
@@ -261,7 +269,7 @@ export function NearbyPage(): React.JSX.Element {
                   nextLayer: scopedFit.nextLayer,
                 })}
                 onExpand={expandTo}
-                onRetry={() => void placesQuery.refetch()}
+                onRetry={retryPlaces}
               />
             )}
           </div>

@@ -1,6 +1,6 @@
 import { PostgrestError } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from './errors';
+import { ApiError, ServerUnreachableError } from './errors';
 import { assertNoError, unwrap } from './supabaseResult';
 
 const POSTGREST_ERROR = new PostgrestError({
@@ -19,6 +19,22 @@ describe('unwrap', () => {
     const promise = unwrap(Promise.resolve({ data: null, error: POSTGREST_ERROR }));
     await expect(promise).rejects.toBeInstanceOf(ApiError);
     await expect(promise).rejects.toMatchObject({ code: '23505' });
+  });
+});
+
+describe('không gọi được máy chủ', () => {
+  it.each([0, 502, 503, 504])('E1. status %i → ServerUnreachableError', async (status) => {
+    const response = { data: null, error: POSTGREST_ERROR, status };
+    await expect(unwrap(Promise.resolve(response))).rejects.toBeInstanceOf(ServerUnreachableError);
+    await expect(assertNoError(Promise.resolve(response))).rejects.toBeInstanceOf(
+      ServerUnreachableError,
+    );
+  });
+
+  it.each([undefined, 400, 500])('E1. status %s → lỗi của database như cũ', async (status) => {
+    const response = { data: null, error: POSTGREST_ERROR, status };
+    await expect(unwrap(Promise.resolve(response))).rejects.toMatchObject({ code: '23505' });
+    await expect(assertNoError(Promise.resolve(response))).rejects.toMatchObject({ code: '23505' });
   });
 });
 

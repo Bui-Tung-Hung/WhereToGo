@@ -1,7 +1,7 @@
 import { del } from 'idb-keyval';
-import type { Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { clearActiveQueryClient } from '../../app/queryClient';
-import { AuthRequiredError } from '../../lib/errors';
+import { AuthRequiredError, ServerUnreachableError } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { supabase } from '../../lib/supabaseClient';
 import { clearThumbnails } from '../photos/thumbnailCache';
@@ -62,16 +62,27 @@ export async function signOut(): Promise<void> {
 }
 
 /**
+ * Phiên đăng nhập hiện tại, xin lại quyền nếu đã quá hạn. Phiên quá hạn mà máy chủ nghỉ thì KHÔNG phải là
+ * hết phiên (P39 PLAN-Y11.md).
+ */
+async function requireSession(): Promise<Session> {
+  const { data, error } = await supabase.auth.getSession();
+  if (data.session) {
+    return data.session;
+  }
+  throw isAuthRetryableFetchError(error)
+    ? new ServerUnreachableError(error)
+    : new AuthRequiredError();
+}
+
+/**
  * Access token Supabase hiện tại, dùng để gọi server API.
  *
  * @throws {AuthRequiredError} Khi chưa đăng nhập.
+ * @throws {ServerUnreachableError} Khi phiên đã quá hạn mà không gọi được máy chủ để xin lại.
  */
 export async function getSupabaseAccessToken(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    throw new AuthRequiredError();
-  }
-  return data.session.access_token;
+  return (await requireSession()).access_token;
 }
 
 /**
@@ -79,11 +90,8 @@ export async function getSupabaseAccessToken(): Promise<string> {
  * (`<user_id>/<place_id>/<photo_id>.jpg`).
  *
  * @throws {AuthRequiredError} Khi chưa đăng nhập.
+ * @throws {ServerUnreachableError} Khi phiên đã quá hạn mà không gọi được máy chủ để xin lại.
  */
 export async function getCurrentUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    throw new AuthRequiredError();
-  }
-  return data.session.user.id;
+  return (await requireSession()).user.id;
 }

@@ -1,11 +1,11 @@
 import { IonIcon } from '@ionic/react';
 import { cloudOfflineOutline } from 'ionicons/icons';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useConnection } from './useConnection';
 
-/** Biểu tượng nhỏ báo đang offline (U34); khi online không hiện gì. */
+/** Biểu tượng nhỏ báo điện thoại mất mạng (U34); lúc khác, kể cả khi máy chủ nghỉ, không hiện gì. */
 export function OfflineIndicator(): React.JSX.Element | null {
-  const isOnline = useOnlineStatus();
-  if (isOnline) {
+  const { status } = useConnection();
+  if (status !== 'offline') {
     return null;
   }
   return (

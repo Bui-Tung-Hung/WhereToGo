@@ -22,6 +22,7 @@ import { useTags } from '../tags/tagQueries';
 import { PlaceListBody } from './PlaceListBody';
 import { filterPlaces, type StatusFilter } from './placeFilters';
 import { usePlaces } from './placeQueries';
+import { PlacesLoadState } from './PlacesLoadState';
 import { suggestPlaces } from './placeSuggestions';
 import { PlaceSuggestionList } from './PlaceSuggestionList';
 
@@ -52,7 +53,8 @@ const SEARCH_DEBOUNCE_MS = 200;
  * 6.6 PLAN.md). Trang Gần tôi có hàng nút lọc ở đầu trang nên ở đây không vẽ lại. Bộ lọc của trang
  * (`categoryId`, `favoritesOnly`) đọc thẳng từ props mỗi lần vẽ. Chỉ hiện quán trong khu vực đang xem
  * (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là danh sách gợi ý (P37); rời ô tìm thì
- * hiện lại bộ lọc và danh sách đầy đủ.
+ * hiện lại bộ lọc và danh sách đầy đủ. Máy này chưa có danh sách quán nào thì chỗ của danh sách ghi lý do
+ * (`PlacesLoadState`, P33 PLAN-Y11.md).
  */
 export function PlaceListContent({
   mode,
@@ -185,17 +187,21 @@ export function PlaceListContent({
           )}
 
           <div style={{ marginTop: 16 }}>
-            <PlaceListBody
-              mode={mode}
-              sortMode={sortMode}
-              fit={fit}
-              isSearching={query.trim() !== ''}
-              hasExtraFilter={hasExtraFilter}
-              hasAnyPlace={places.length > 0}
-              purposeNameById={purposeNameById}
-              emptyTitle={emptyTitle}
-              emptyMessage={emptyMessage}
-            />
+            {placesQuery.data === undefined ? (
+              <PlacesLoadState />
+            ) : (
+              <PlaceListBody
+                mode={mode}
+                sortMode={sortMode}
+                fit={fit}
+                isSearching={query.trim() !== ''}
+                hasExtraFilter={hasExtraFilter}
+                hasAnyPlace={places.length > 0}
+                purposeNameById={purposeNameById}
+                emptyTitle={emptyTitle}
+                emptyMessage={emptyMessage}
+              />
+            )}
           </div>
         </>
       )}

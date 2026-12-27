@@ -28,6 +28,16 @@ export class NetworkError extends AppError {
   }
 }
 
+/**
+ * Không gọi được máy chủ: máy chủ nghỉ, không trả lời kịp, hoặc điện thoại không ra được Internet (P39
+ * PLAN-Y11.md). Muốn biết là trường hợp nào thì kiểm bằng `useConnection().recheck()`.
+ */
+export class ServerUnreachableError extends AppError {
+  constructor(cause?: unknown) {
+    super('server_unreachable', 'Server is unreachable', cause);
+  }
+}
+
 /** Server trả lỗi HTTP (4xx/5xx) kèm mã lỗi nghiệp vụ riêng của API. */
 export class ApiError extends AppError {
   readonly status: number;
@@ -116,6 +126,9 @@ export function toUserMessage(error: unknown): string {
   }
   if (error instanceof NetworkError) {
     return 'Không có kết nối mạng, vui lòng thử lại.';
+  }
+  if (error instanceof ServerUnreachableError) {
+    return 'Không kết nối được máy chủ. Máy chủ có thể đang nghỉ, hãy thử lại sau ít phút.';
   }
   if (error instanceof OfflineError) {
     return 'Bạn đang offline, không thể thực hiện thao tác này.';

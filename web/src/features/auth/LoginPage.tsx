@@ -3,17 +3,30 @@ import { useState } from 'react';
 import { toUserMessage } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { PRIVACY_POLICY_URL } from '../../lib/privacyPolicy';
+import { SIGN_IN_BLOCKED_TEXT } from '../connection/connectionText';
+import { useConnection } from '../connection/useConnection';
 import { getAuthRedirectErrorMessage } from './authRedirectError';
 import { signInWithGoogle } from './authService';
 
-/** Trang đăng nhập — điểm vào duy nhất khi chưa có session (mục 6.6 PLAN.md). */
+/**
+ * Trang đăng nhập — điểm vào duy nhất khi chưa có session (mục 6.6 PLAN.md). Kiểm máy chủ trước khi sang
+ * Google: máy chủ nghỉ hoặc mất mạng thì báo ngay ở đây, không để rơi vào trang lỗi của trình duyệt (P40
+ * PLAN-Y11.md).
+ */
 export function LoginPage(): React.JSX.Element {
   const [errorMessage, setErrorMessage] = useState<string | null>(getAuthRedirectErrorMessage);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const { recheck } = useConnection();
 
   async function handleSignIn(): Promise<void> {
     setErrorMessage(null);
     setIsSigningIn(true);
+    const status = await recheck();
+    if (status !== 'online') {
+      setErrorMessage(SIGN_IN_BLOCKED_TEXT[status]);
+      setIsSigningIn(false);
+      return;
+    }
     try {
       await signInWithGoogle();
       // Thành công thì trình duyệt điều hướng sang Google ngay, không cần

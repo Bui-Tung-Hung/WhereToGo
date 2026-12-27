@@ -37,9 +37,14 @@ import { useReturnToPage } from '../../shared/hooks/useReturnToPage';
 import { hasSameIds } from '../../shared/lists/idLists';
 import { useAuth } from '../auth/useAuth';
 import { CategoryPicker } from '../categories/CategoryPicker';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
+import { SAVE_BLOCKED_TEXT } from '../connection/connectionText';
+import { useConnection } from '../connection/useConnection';
+import { NewPlaceDuplicateHint } from '../duplicates/NewPlaceDuplicateHint';
 import { extractFromMapsLink } from '../maps-link/mapsLinkService';
 import type { ParsedMapsLink } from '../maps-link/parseGoogleMapsUrl';
 import { PasteMapsLinkButton } from '../maps-link/PasteMapsLinkButton';
+import { useMapsLinkErrorText } from '../maps-link/useMapsLinkErrorText';
 import { OpeningHoursEditor } from '../opening-hours/OpeningHoursEditor';
 import { useMyProposals, useSubmitEditProposal } from '../proposals/proposalQueries';
 import { getPlaceProposalActions } from '../proposals/proposalState';
@@ -106,6 +111,9 @@ export interface PlaceFormPageProps {
  * - Vị trí: quán mới và quán đang có vị trí thì bắt buộc; quán cũ chưa có thì không (P31, P32
  *   PLAN-Y2.md). Mục đích cũng vậy (P8 PLAN-Y8.md).
  * - Bấm Lưu mà có lỗi thì trang cuộn tới lỗi trên cùng (P14 PLAN-Y8.md).
+ * - Thêm quán: nhắc khi giống quán đã có (P24 PLAN-Y11.md). Lưu lại sau lỗi thì dùng lại mã quán của lần
+ *   trước, nên không ra hai quán (P26).
+ * - Đang mất mạng hoặc máy chủ nghỉ thì kiểm lại trước khi lưu, vẫn không được thì báo và giữ form (P38).
  */
 export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const { id } = useParams<{ id?: string }>();
@@ -113,6 +121,8 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const navigate = useNavigate();
   const returnToPage = useReturnToPage();
   const isOnline = useOnlineStatus();
+  const { status: connectionStatus, recheck } = useConnection();
+  const mapsLinkErrorText = useMapsLinkErrorText();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
   const { user } = useAuth();
@@ -134,6 +144,9 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
 
   const photos = usePlaceFormPhotos();
   const { setInitialPhotos, newPhotoFiles, removedPhotos } = photos;
+  /** Mã của quán đang thêm, giữ nguyên tới khi lưu xong (P26 PLAN-Y11.md). */
+  const [newPlaceId, setNewPlaceId] = useState(() => crypto.randomUUID());
+  const [isCheckingServer, setIsCheckingServer] = useState(false);
   const [proposalNote, setProposalNote] = useState('');
   const [noCoordsHint, setNoCoordsHint] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ index: number; total: number } | null>(
@@ -204,7 +217,17 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const hasUnsavedChanges = formState.isDirty || photos.hasPhotoChanges;
   const isSaving = createPlace.isPending || updatePlace.isPending || submitProposal.isPending;
   const showPersonalFields = mode !== 'propose';
+  const isBusy = isSaving || isCheckingServer;
   const savingText = mode === 'propose' ? 'Đang gửi…' : 'Đang lưu…';
+
+  function loadingText(): string {
+    if (isCheckingServer && !isSaving) {
+      return 'Đang kiểm tra máy chủ…';
+    }
+    return uploadProgress
+      ? `${savingText} Đang tải ảnh ${uploadProgress.index + 1}/${uploadProgress.total}`
+      : savingText;
+  }
 
   function confirmDiscardIfNeeded(onConfirm: () => void): void {
     if (!hasUnsavedChanges) {
@@ -270,7 +293,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
       applyParsedLink(parsed);
     } catch (error) {
       void presentToast({
-        message: toUserMessage(error),
+        message: await mapsLinkErrorText(error),
         duration: TOAST_DURATION_MS,
         color: 'danger',
       });
@@ -298,7 +321,14 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     if (mode === 'edit' && id) {
       return updatePlace.mutateAsync({ id, ...changes });
     }
-    return createPlace.mutateAsync({ input, photos: newPhotoFiles, onProgress });
+    const result = await createPlace.mutateAsync({
+      placeId: newPlaceId,
+      input,
+      photos: newPhotoFiles,
+      onProgress,
+    });
+    setNewPlaceId(crypto.randomUUID());
+    return result;
   }
 
   /** Đổi nhóm thì các Mục đích hợp lệ đổi theo, nên kiểm lại nếu đã bấm Lưu. */
@@ -324,7 +354,29 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     );
   }
 
+  /**
+   * Nhận dữ liệu đã hợp lệ của form. Đang biết là mất mạng hoặc máy chủ nghỉ thì kiểm lại trước, vẫn không
+   * được thì báo và không tải ảnh lên (P38 PLAN-Y11.md). Nút Lưu khoá liền từ lúc kiểm tới lúc lưu xong.
+   */
   async function onSubmit(values: PlaceFormValues): Promise<void> {
+    setIsCheckingServer(connectionStatus !== 'online');
+    try {
+      const status = connectionStatus === 'online' ? 'online' : await recheck();
+      if (status !== 'online') {
+        void presentAlert({
+          header: 'Chưa lưu được',
+          message: SAVE_BLOCKED_TEXT[status],
+          buttons: ['Đóng'],
+        });
+        return;
+      }
+      await submitValues(values);
+    } finally {
+      setIsCheckingServer(false);
+    }
+  }
+
+  async function submitValues(values: PlaceFormValues): Promise<void> {
     const knownTags = allTags ?? [];
     const shownTags = formTags(knownTags, values.categoryIds, openedFacets);
     const input = { ...values, tagIds: dropHiddenTagIds(values.tagIds, shownTags, knownTags) };
@@ -348,6 +400,14 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
           message: `${result.photoErrors.length} ảnh không thêm được.`,
           duration: TOAST_DURATION_MS,
           color: 'warning',
+        });
+      }
+      if (result.keptApproved) {
+        void presentAlert({
+          header: FORM_TITLES.create,
+          message:
+            'Quán này đã được lưu và duyệt từ lần trước. Muốn đổi gì thì mở quán để đề xuất sửa.',
+          buttons: ['Đóng'],
         });
       }
       if (mode === 'propose') {
@@ -485,7 +545,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
             <IonButton
               className="wtg-tap-target"
               strong
-              disabled={!isOnline || isSaving}
+              disabled={!isOnline || isBusy}
               onClick={() => void handleSubmit(onSubmit)()}
             >
               {mode === 'propose' ? 'Gửi' : 'Lưu'}
@@ -494,6 +554,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         </IonToolbar>
       </IonHeader>
       <IonContent>
+        <ConnectionBanner />
         <div className="wtg-page" ref={formRef}>
           <div className="wtg-group">
             <p className="wtg-group-title">Google Maps</p>
@@ -568,6 +629,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
             errorMessage={formState.errors.latitude?.message}
             onChange={handleLocationChange}
           />
+          {mode === 'create' && <NewPlaceDuplicateHint control={control} placeId={newPlaceId} />}
 
           <PlaceFormPhotos
             existingPhotos={photos.existingPhotos}
@@ -752,14 +814,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         </div>
       </IonContent>
 
-      <IonLoading
-        isOpen={isSaving}
-        message={
-          uploadProgress
-            ? `${savingText} Đang tải ảnh ${uploadProgress.index + 1}/${uploadProgress.total}`
-            : savingText
-        }
-      />
+      <IonLoading isOpen={isBusy} message={loadingText()} />
     </IonPage>
   );
 }

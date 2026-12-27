@@ -342,7 +342,7 @@ Các lệnh chạy trong `~/wheretogo/supabase-project`:
 | Chạy lại sau khi dừng hẳn | `sh run.sh start` |
 
 - Tắt máy bình thường thì **KHÔNG** cần lệnh gì: bật máy là Supabase và Tailscale tự chạy.
-- Khi laptop tắt, app trên iPhone vẫn mở được dữ liệu đã lưu tạm, nhưng không tải được dữ liệu mới và ảnh chưa từng xem.
+- Khi laptop tắt, app trên iPhone vẫn mở được dữ liệu đã lưu tạm (tối đa 7 ngày), nhưng không tải được dữ liệu mới và ảnh chưa từng xem, không lưu được gì. App ghi "Máy chủ đang nghỉ. Chỉ xem được quán đã lưu trên máy này." Laptop chạy lại thì dòng này tự mất trong khoảng 30 giây, chậm nhất khoảng 1 phút rưỡi, và app tự tải lại dữ liệu.
 - Bản sao lưu nằm ở `~/wheretogo/backups` (chủ sở hữu là root, xem bằng `sudo ls -la ~/wheretogo/backups`). Giữ 14 bản mới nhất.
 - Xem lịch sao lưu: `systemctl list-timers wheretogo-backup.timer`. Xem kết quả lần chạy gần nhất: `journalctl -u wheretogo-backup.service -n 30 --no-pager`.
 - Mỗi lần mở app (đã đăng nhập), app tự xoá file ảnh mồ côi của chính bạn: file trên Storage không có dòng `photos`, tạo trước đó hơn 1 giờ. File kiểu này thường do iPhone không nhận được câu trả lời lúc tải ảnh lên (P33).

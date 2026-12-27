@@ -8,16 +8,13 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { alertCircleOutline, cloudOfflineOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
-import { toUserMessage } from '../../lib/errors';
-import { EmptyState } from '../../shared/components/EmptyState';
-import { OfflineBanner } from '../../shared/components/OfflineBanner';
-import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { createRandomSeed } from '../../shared/random/shuffle';
 import { AvatarButton } from '../auth/AvatarButton';
 import { CategoryFilterBar } from '../categories/CategoryFilterBar';
+import { ConnectionBanner } from '../connection/ConnectionBanner';
+import { useConnection } from '../connection/useConnection';
 import { isFilterActive, pageFilterKey } from '../facet-filter/facetFilter';
 import { FacetFilterBar } from '../facet-filter/FacetFilterBar';
 import { useFacetFilter } from '../facet-filter/useFacetFilter';
@@ -26,6 +23,7 @@ import { useScopedFit } from '../facet-filter/useScopedFit';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { filterPlaces } from '../places/placeFilters';
 import { usePlaces } from '../places/placeQueries';
+import { PlacesLoadState } from '../places/PlacesLoadState';
 import type { PlaceWithRelations } from '../places/types';
 import { LocationBar } from '../place-scope/LocationBar';
 import { scopeKey } from '../place-scope/placeScope';
@@ -65,11 +63,11 @@ function useHeldDeck(latest: DeckSource): DeckSource {
  * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42). Quán chưa rõ xếp sau quán
  * khớp; "Đang mở" tính lại thì bộ thẻ đang vuốt vẫn giữ nguyên (P25, P28 PLAN-Y8.md). Các quán vừa thích
  * được giữ qua mọi lần đổi bộ lọc và khu vực, tới khi về trang chủ hoặc xem lại từ đầu (P6 PLAN-Y11.md).
+ * Máy chủ nghỉ thì khoá vuốt như khi mất mạng, vì lượt vuốt không lưu được (P37 PLAN-Y11.md).
  */
 export function SwipePage(): React.JSX.Element {
-  const isOnline = useOnlineStatus();
-  const placesQuery = usePlaces();
-  const places = placesQuery.data;
+  const { status: connectionStatus } = useConnection();
+  const { data: places } = usePlaces();
 
   const [seed, setSeed] = useState(() => createRandomSeed());
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -154,30 +152,7 @@ export function SwipePage(): React.JSX.Element {
 
   function renderDeck(): React.JSX.Element {
     if (places === undefined) {
-      if (!isOnline) {
-        return (
-          <EmptyState
-            icon={cloudOfflineOutline}
-            title="Đang offline"
-            message="Chưa có dữ liệu đã lưu trên máy này."
-          />
-        );
-      }
-      if (placesQuery.isPending) {
-        return (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-            <IonSpinner aria-label="Đang tải" />
-          </div>
-        );
-      }
-      return (
-        <EmptyState
-          icon={alertCircleOutline}
-          title="Không tải được dữ liệu"
-          message={toUserMessage(placesQuery.error)}
-          action={{ label: 'Thử lại', onClick: () => void placesQuery.refetch() }}
-        />
-      );
+      return <PlacesLoadState />;
     }
 
     if (scope.kind === 'locating') {
@@ -196,7 +171,7 @@ export function SwipePage(): React.JSX.Element {
         seed={seed}
         placesById={placesById}
         unclearIds={unclearIds}
-        isOnline={isOnline}
+        isOnline={connectionStatus === 'online'}
         nextLayer={nextLayer}
         onExpand={handleExpand}
         onRestart={restart}
@@ -233,7 +208,7 @@ export function SwipePage(): React.JSX.Element {
       <IonContent scrollY={false}>
         <div className="wtg-swipe-layout">
           <div className="wtg-swipe-filters">
-            {!isOnline && <OfflineBanner />}
+            <ConnectionBanner />
             <CategoryFilterBar selected={categoryId} onChange={setCategoryId} />
             <FacetFilterBar categoryId={categoryId} />
           </div>

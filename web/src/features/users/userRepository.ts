@@ -32,12 +32,13 @@ function toRole(value: string): Role {
 
 /**
  * Mọi tài khoản, cũ nhất trước (RPC `list_users`, P11 PLAN-SELFHOST-2C.md). Chỉ admin. Vai trò
- * lạ được log cảnh báo và coi là `'user'`, như `fetchMyRole`.
+ * lạ được log cảnh báo và coi là `'user'`, như `fetchMyRole`. Gọi bằng `GET` để có hạn chờ như mọi việc
+ * đọc (P35 PLAN-Y11.md).
  *
  * @throws {ApiError} Khi hàm database báo lỗi (42501 khi không phải admin).
  */
 export async function listUsers(): Promise<AppUser[]> {
-  const rows = await unwrap<UserRow[]>(supabase.rpc('list_users'));
+  const rows = await unwrap<UserRow[]>(supabase.rpc('list_users', {}, { get: true }));
   return (rows ?? []).map((row) => ({
     id: row.user_id,
     label: row.label,
@@ -73,13 +74,13 @@ export async function setUserBlockedRecord(userId: string, blocked: boolean): Pr
 
 /**
  * Tên người theo id (RPC `list_user_labels`, P13 PLAN-SELFHOST-2C.md). Chỉ manager/admin, tối đa
- * 200 id mỗi lần.
+ * 200 id mỗi lần. Gọi bằng `GET` để có hạn chờ như mọi việc đọc (P35 PLAN-Y11.md).
  *
  * @throws {ApiError} Khi hàm database báo lỗi (42501 khi không đủ quyền, 22023 khi quá 200 id).
  */
 export async function listUserLabels(ids: readonly string[]): Promise<UserLabels> {
   const rows = await unwrap<UserLabelRow[]>(
-    supabase.rpc('list_user_labels', { p_user_ids: [...ids] }),
+    supabase.rpc('list_user_labels', { p_user_ids: [...ids] }, { get: true }),
   );
   return Object.fromEntries((rows ?? []).map((row) => [row.user_id, row.label]));
 }

@@ -1,6 +1,7 @@
 import { IonButton, useIonAlert, useIonToast } from '@ionic/react';
 import { toUserMessage } from '../../lib/errors';
 import { useNoteAlert } from '../../shared/hooks/useNoteAlert';
+import { SimilarPlacesHint } from '../duplicates/SimilarPlacesHint';
 import type { PlaceWithRelations } from '../places/types';
 import type { Role } from '../roles/roleRepository';
 import { getReviewPanelState } from './reviewPanelState';
@@ -27,7 +28,8 @@ export interface PlaceReviewPanelProps {
 /**
  * Khung "Duyệt quán" ở trang chi tiết (P1, P8, P9 PLAN-SELFHOST-2B.md): báo quán đã xoá, đang chờ
  * duyệt hoặc bị từ chối (kèm lý do), và các nút Khôi phục / Duyệt / Từ chối / Gửi duyệt lại theo
- * quyền (`getReviewPanelState`). Quán đã duyệt thì không vẽ gì. Nút chỉ hiện khi online.
+ * quyền (`getReviewPanelState`). Quán đã duyệt thì không vẽ gì. Nút chỉ hiện khi online. Người duyệt được
+ * nhắc khi quán đang chờ giống một quán đã có (P25 PLAN-Y11.md).
  */
 export function PlaceReviewPanel(props: PlaceReviewPanelProps): React.JSX.Element | null {
   const { place, role, currentUserId, isOnline } = props;
@@ -98,6 +100,7 @@ export function PlaceReviewPanel(props: PlaceReviewPanelProps): React.JSX.Elemen
       {state.kind === 'pending' && state.canDecide && (
         <>
           <p className="wtg-caption">Quán đang chờ duyệt.</p>
+          <SimilarPlacesHint candidate={place} />
           {isOnline && (
             <div style={{ display: 'flex', gap: 8 }}>
               <IonButton
