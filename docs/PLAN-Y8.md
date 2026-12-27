@@ -531,4 +531,57 @@ CHẶNG B (web 0.14.0)
 
 ## Kết quả
 
-(Chưa thực hiện.)
+**Kết quả kiểm (2026-12-26 đến 2026-12-27).**
+
+Chặng A (web 0.13.0):
+
+- Mục 13: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (579 test), build, check:size đều đạt.
+- Mục 14: chạy thử migration qua SSH trong một giao dịch rồi ROLLBACK: 16 mục của PHẦN SAU và T1–T9 đều đúng, sau đó database vẫn như cũ.
+- Mục 15, GATE 1: bản sao lưu `2026-12-26_222438` có `backup_done`; user chạy `2_migration.sql` trong Studio ngày 2026-12-26. File này bị bấm Run thêm một lần nên Studio báo `column "facet" already exists`; lần hai bị huỷ trọn, không đổi gì. Claude tự chạy PHẦN SAU (16 mục đúng) và T1–T9 (đúng, đã ROLLBACK).
+- Mục 16: K1–K10b đạt trong trình duyệt, chặn mọi lệnh ghi.
+- Rà soát chéo code tìm ra ba lỗi, đã sửa trước khi commit: dấu * ở "Mục đích" hiện cả khi nhóm không có mục đích nào; trang quản lý cho xoá lựa chọn khi danh sách quán chưa tải xong; `docs/SETUP.md` thiếu bước tạo 4 nhóm cho database mới.
+- Mục 17–18: commit `344f34c` (48 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.13.0.
+- Mục 19, GATE A trên iPhone: user báo đạt, đã điền Mục đích cho cả 9 quán cũ. Trong đó 8 quán chọn đủ 6 mục, nên lọc theo các mục này chưa phân biệt được chúng.
+
+Sửa sau GATE A (web 0.13.1):
+
+- User báo sửa quán, bấm Lưu, rồi phải quay về hai lần. Lỗi có từ trước đợt này, sửa ở P36, P37. Lúc soát P36 tìm ra lỗi rời form khi app còn đang lưu, sửa ở P38. Làm đúng mục 3.6, không lệch.
+- Mục 37, 42: các bước như mục 13 đều đạt, vitest 584 test. Mục 38, 43: K25–K32 đạt.
+- Mục 39–40: commit `19fee58` (7 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.13.1. Phép thử trên iPhone được gửi cùng các bước của GATE B, user không báo lỗi gì.
+
+Chặng B (web 0.14.0):
+
+- Mục 28: các bước như mục 13 đều đạt, vitest 616 test.
+- Mục 29: K11–K24 đạt trong trình duyệt, trừ hai phần ở "Chưa đo được". Kiểm ở khổ 428 × 926, sáng và tối, với quán giả; chặn mọi lệnh ghi, database không đổi. Bản đóng gói đã kiểm Gần tôi (K1 của `PLAN-Y4.md`), Vuốt và Tìm kiếm khi đang lọc.
+- Rà soát chéo code không tìm ra lỗi nào trái kế hoạch. Có một ca hẹp, để nguyên: đang lọc "Đang mở" ở trang Vuốt, một quán trong vùng mở cửa đúng lúc đang vuốt, rồi bấm "Tìm xa thêm" thì quán đó bị tính là đã xem. "Xem lại từ đầu" hoặc đổi bộ lọc thì nó hiện ra. Cách tính "đã xem" này có từ trước và mục 3.5 giữ nguyên.
+- Mục 30–31: commit `fc6ee4f` (40 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.14.0.
+- Mục 32, GATE B trên iPhone: user báo đạt.
+
+**Chưa đo được.**
+
+- K14, P31: đăng xuất rồi đăng nhập lại thì hết lọc. Mới có test tự động (L12), chưa bấm đăng xuất thật vì bấm xong user phải đăng nhập lại.
+- K24, phần ẩn app 30 giây lúc bản đồ đang tải (K9 của `PLAN-Y4.md`): không chạy lại, vì chặng B không đổi phần tải bản đồ.
+
+**Lỗi có sẵn, tìm ra khi kiểm, chưa sửa.**
+
+- Bấm Xoá ở trang quản lý mà máy chủ báo lỗi trong khoảng 0,35 giây thì hộp báo lỗi không hiện. Dữ liệu không sai.
+- Rời form thêm quán lúc app đang lưu rồi bấm ＋ lại ngay: form còn nội dung vừa lưu, bấm Lưu lần nữa thì thêm trùng một quán.
+- Xoá quán xong, quay về vẫn đi qua trang quán vừa xoá. App bị tải lại đúng lúc đang ở form sửa thì Lưu xong vẫn dư một lần quay về.
+
+**Lệch so với kế hoạch (để REVIEW).**
+
+Chặng A:
+
+- `PlaceFormPage.tsx` dài thêm khoảng 45 dòng, trong khi mục 6 ghi là sẽ ngắn đi.
+- `proposalState.ts` (ngoài bảng): nút Duyệt chỉ hiện khi danh sách lựa chọn đã tải xong.
+- Thêm câu "Nhóm này chưa có mục đích nào để chọn." cho trường hợp kế hoạch chưa ghi chữ.
+- T1–T9 chạy thêm một lần trong lượt chạy thử ở mục 14, trước GATE 1.
+- `theme/global.css` (ngoài bảng): lớp `wtg-row-detail`; tên tầng trong form và tên lựa chọn ở trang quản lý đổi cách viết để đậm hơn, vì chữ quá mờ ở chế độ tối.
+
+Chặng B:
+
+- Danh sách đang lọc mà cả vùng không có quán nào: nút trong câu báo là "Bỏ lọc", thay cho "Đổi nơi xem"; câu ghi "Thử bỏ lọc, tìm xa hơn, hoặc đổi nơi xem."
+- `FacetFilterProvider` xoá hẳn lựa chọn lúc đổi tài khoản, thay vì chỉ coi là hết hiệu lực như `PlaceScopeProvider`, để đăng nhập lại cùng tài khoản cũng bắt đầu từ trống.
+- Kiểu `EmptyDeckReason` chuyển từ `SwipeEmptyState.tsx` sang `swipeDeck.ts`, thêm kiểu `DeckSource`. Đầu vào `matching` của `mapPanelState` đổi tên thành `filtered`.
+- Nút "Bỏ lọc" ở hàng lọc có thêm biểu tượng ✕.
+- `theme/global.css` (ngoài bảng): hai lớp nhỏ cho câu dưới tiêu đề "Chưa rõ" và câu "Chưa có quán nào khớp hết bộ lọc ở đây."
