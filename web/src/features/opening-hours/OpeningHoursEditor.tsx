@@ -1,8 +1,10 @@
 import { IonButton, IonIcon, IonItem, IonLabel, IonToggle, useIonActionSheet } from '@ionic/react';
 import { addOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
+import { ToggleChip } from '../../shared/components/ToggleChip';
 import { DayRangesEditor } from './DayRangesEditor';
 import { ExceptionDayRow } from './ExceptionDayRow';
+import { HOUR_PRESETS, matchingPresetId, presetLabel } from './hourPresets';
 import {
   createDefaultWeek,
   WEEKDAYS,
@@ -23,8 +25,9 @@ export interface OpeningHoursEditorProps {
 const MAX_EXCEPTION_DAYS = WEEKDAYS.length - 1;
 
 /**
- * Sửa giờ mở cửa cả tuần (mục 1.2 PLAN-Y1-Y3.md): công tắc "Chưa rõ giờ", một giờ chung, và danh
- * sách ngày đặc biệt (khác giờ hoặc nghỉ), mỗi lần thêm một ngày.
+ * Sửa giờ mở cửa cả tuần (mục 1.2 PLAN-Y1-Y3.md): công tắc "Chưa rõ giờ", các nút chọn giờ nhanh, một
+ * giờ chung, và danh sách ngày đặc biệt (khác giờ hoặc nghỉ), mỗi lần thêm một ngày. Nút chọn nhanh chỉ
+ * đặt giờ chung, ngày đặc biệt giữ nguyên (P3 PLAN-Y11.md).
  *
  * `value` vẫn là tuần đủ 7 ngày và là nguồn duy nhất về giờ. Danh sách ngày đặc biệt chỉ lấy từ dữ
  * liệu lúc mở form rồi do người dùng thêm, bỏ: tính lại mỗi lần sửa thì giờ chung có thể tự đổi
@@ -45,6 +48,11 @@ export function OpeningHoursEditor({
     value ? findExceptionDays(value) : [],
   );
   const [presentActionSheet] = useIonActionSheet();
+  const selectedPresetId = value ? matchingPresetId(getCommonRanges(value, exceptionDays)) : null;
+
+  function applyPreset(range: TimeRange): void {
+    onChange(applyCommonRanges(value ?? lastKnownWeek.current, exceptionDays, [range]));
+  }
 
   function renderWeek(week: OpeningHours): React.JSX.Element {
     const commonRanges = getCommonRanges(week, exceptionDays);
@@ -125,6 +133,21 @@ export function OpeningHoursEditor({
           aria-label="Chưa rõ giờ mở cửa"
         />
       </IonItem>
+
+      <div
+        role="group"
+        aria-label="Chọn giờ nhanh"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}
+      >
+        {HOUR_PRESETS.map((preset) => (
+          <ToggleChip
+            key={preset.id}
+            label={presetLabel(preset)}
+            selected={preset.id === selectedPresetId}
+            onToggle={() => applyPreset(preset.range)}
+          />
+        ))}
+      </div>
 
       {value && renderWeek(value)}
     </div>

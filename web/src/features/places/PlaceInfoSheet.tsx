@@ -1,5 +1,5 @@
 import { IonContent, IonIcon, IonModal } from '@ionic/react';
-import { closeOutline, navigateOutline, starOutline } from 'ionicons/icons';
+import { closeOutline, navigateOutline, shareOutline, starOutline } from 'ionicons/icons';
 import { useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDistance } from '../../shared/geo/distance';
@@ -7,6 +7,8 @@ import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { groupDistances } from '../group/groupPeople';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
+import { canSharePlace } from '../share/placeShareText';
+import { useSharePlaces } from '../share/useSharePlaces';
 import { purposeNames } from '../tags/facets';
 import { useTags } from '../tags/tagQueries';
 import { buildGoogleMapsLink } from './buildGoogleMapsLink';
@@ -39,8 +41,8 @@ function useGroupText(place: PlaceWithRelations | null): string {
 
 /**
  * Bảng trượt lên dùng chung cho trang chủ và trang vuốt thẻ (M5, mục 6.4 PLAN-UI-1.md): thông
- * tin nhanh của một địa điểm, nút "Chỉ đường" (mở Google Maps tại quán — U13) và "Xem đầy đủ"
- * (trang chi tiết). Mốc cuối của sheet là 1 (P17); nội dung cuộn được trong `IonContent`.
+ * tin nhanh của một địa điểm, nút "Chỉ đường" (mở Google Maps tại quán — U13), "Xem đầy đủ" (trang chi
+ * tiết) và "Gửi" cho bạn bè (P13 PLAN-Y11.md, chỉ quán đã duyệt). Mốc cuối của sheet là 1 (P17); nội dung cuộn được trong `IonContent`.
  */
 export function PlaceInfoSheet({
   place,
@@ -49,6 +51,7 @@ export function PlaceInfoSheet({
 }: PlaceInfoSheetProps): React.JSX.Element {
   const modalRef = useRef<HTMLIonModalElement>(null);
   const navigate = useNavigate();
+  const sharePlaces = useSharePlaces();
   const { data: categories = [] } = useCategories();
   const { data: tags = [] } = useTags();
   const isOpen = place !== null;
@@ -127,6 +130,16 @@ export function PlaceInfoSheet({
               >
                 Xem đầy đủ
               </button>
+              {canSharePlace(place) && (
+                <button
+                  type="button"
+                  className="wtg-info-button wtg-info-button--fit"
+                  onClick={() => void sharePlaces([place])}
+                >
+                  <IonIcon icon={shareOutline} aria-hidden="true" />
+                  Gửi
+                </button>
+              )}
             </div>
 
             <PlaceStoryBlock story={place.story} />

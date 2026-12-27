@@ -189,7 +189,7 @@ ion-modal.wtg-info-sheet ion-content {
   color: var(--wtg-danger-text);
 }
 
-/* Hai nút "Chỉ đường" / "Xem đầy đủ" */
+/* Các nút "Chỉ đường" / "Xem đầy đủ" / "Gửi" */
 .wtg-info-actions {
   display: flex;
   gap: 12px;
@@ -216,6 +216,12 @@ ion-modal.wtg-info-sheet ion-content {
   border-color: transparent;
   background: var(--wtg-accent);
   color: var(--wtg-on-accent);
+}
+
+/* Chỉ rộng bằng nội dung, các nút còn lại chia phần dư */
+.wtg-info-button--fit {
+  flex: none;
+  padding: 0 14px;
 }
 
 /* Khối "Câu chuyện" */

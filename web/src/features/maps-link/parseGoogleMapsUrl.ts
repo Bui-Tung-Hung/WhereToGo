@@ -46,6 +46,11 @@ const GEOCODE_LNG_TAG = 0x1d;
 /** Tag 64-bit (ftid/cid) trong `geocode`, được bỏ qua. */
 const GEOCODE_FIXED64_TAGS = new Set([0x29, 0x31]);
 
+/** Mã `0x…:0x…` trong phần `data=` của path. */
+const HEX_REF_PATTERN = /!1s(0x[0-9a-f]+:0x[0-9a-f]+)/gi;
+/** Ghim không phải quán: nửa sau của mã bằng 0. */
+const EMPTY_REF_PATTERN = /:0x0+$/i;
+
 function tryParseUrl(url: string): URL | null {
   try {
     return new URL(url);
@@ -327,6 +332,29 @@ function extractPlaceRef(url: URL): string | undefined {
   }
 
   return undefined;
+}
+
+/** Các mã `0x…:0x…` khác nhau có trong link (`!1s…` và query `ftid`). */
+function findHexRefs(url: URL): Set<string> {
+  const refs = Array.from(url.href.matchAll(HEX_REF_PATTERN), (match) => match[1] ?? '');
+  const ftid = url.searchParams.get('ftid');
+  return new Set((ftid ? [...refs, ftid] : refs).map((ref) => ref.toLowerCase()));
+}
+
+/**
+ * Mã Google của quán mà một link đã lưu trỏ tới (P16, P21 PLAN-Y11.md).
+ *
+ * @returns `null` khi link trống, sai, không có mã, hoặc không chắc mã nào là của quán: link chỉ đường
+ *   (`/maps/dir/`) và link có hai mã khác nhau có thể bắt đầu bằng mã của nơi xuất phát. Mã rỗng
+ *   `0x0:0x0` của một ghim không phải quán cũng là `null`.
+ */
+export function placeRefFromLink(url: string | null): string | null {
+  const parsed = url ? tryParseUrl(url) : null;
+  if (!parsed || parsed.pathname.startsWith('/maps/dir/') || findHexRefs(parsed).size > 1) {
+    return null;
+  }
+  const ref = extractPlaceRef(parsed);
+  return ref && !EMPTY_REF_PATTERN.test(ref) ? ref : null;
 }
 
 /**

@@ -1,8 +1,10 @@
-import { createDefaultWeek } from '../opening-hours/openingHours';
 import type { PlaceFormValues } from './placeSchema';
 import type { PlaceWithRelations } from './types';
 
-/** Giá trị mặc định khi tạo địa điểm mới (D18: mặc định giờ 08:00–22:00 mọi ngày). */
+/**
+ * Giá trị mặc định khi tạo địa điểm mới. Giờ mở cửa để `null` ("Chưa rõ giờ"), để không ai lưu nhầm một
+ * giờ đoán sẵn (P1 PLAN-Y11.md).
+ */
 export function buildCreateDefaults(): PlaceFormValues {
   return {
     name: '',
@@ -17,7 +19,7 @@ export function buildCreateDefaults(): PlaceFormValues {
     notes: null,
     story: null,
     status: 'not_visited',
-    openingHours: createDefaultWeek(),
+    openingHours: null,
     tagIds: [],
     categoryIds: [],
   };

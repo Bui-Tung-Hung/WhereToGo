@@ -41,7 +41,7 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
 /** Số khung giờ tối đa cho mỗi ngày (D18). */
 export const MAX_RANGES_PER_DAY = 3;
 
-/** Giờ mặc định khi tạo một khung/ngày mới. */
+/** Giờ ban đầu của một khung hoặc một ngày mới mà người dùng chưa chọn giờ. */
 export const DEFAULT_RANGE: TimeRange = { open: '08:00', close: '22:00' };
 
 /** Khung "mở 24h", dùng bởi nút "Mở 24h". */
@@ -100,8 +100,8 @@ export function minutesToTime(totalMinutes: number): string {
 }
 
 /**
- * Giờ mở cửa mặc định khi tạo địa điểm mới: mọi ngày trong tuần cùng một
- * khung `08:00–22:00` (D18).
+ * Tuần ban đầu khi người dùng tự tắt "Chưa rõ giờ" mà chưa chọn giờ nào: mọi ngày cùng một khung
+ * `08:00–22:00` (P5 PLAN-Y11.md).
  */
 export function createDefaultWeek(): OpeningHours {
   const week = {} as OpeningHours;

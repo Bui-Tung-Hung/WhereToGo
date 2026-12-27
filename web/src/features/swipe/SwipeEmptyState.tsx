@@ -1,9 +1,12 @@
+import { IonButton } from '@ionic/react';
 import { albumsOutline, mapOutline, searchOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { EmptyArea } from '../place-scope/EmptyArea';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import type { NextLayer } from '../place-scope/placeScope';
+import type { PlaceWithRelations } from '../places/types';
+import { LikedPlaceList } from './LikedPlaceList';
 import type { EmptyDeckReason } from './swipeDeck';
 
 export interface SwipeEmptyStateProps {
@@ -21,11 +24,16 @@ export interface SwipeEmptyStateProps {
   onRestart: () => void;
   /** "Bỏ lọc" (dùng ở `no-area` và `no-match`); `null` khi không lọc gì. */
   onClearFilter: (() => void) | null;
+  /** Các quán vừa thích; có quán thì `finished` hiện danh sách này. */
+  likedPlaces: readonly PlaceWithRelations[];
+  /** Mở bảng trượt lên của một quán. */
+  onOpenInfo: (placeId: string) => void;
 }
 
 /**
  * Trạng thái rỗng của trang vuốt thẻ, đặt vào chỗ của chồng thẻ (mục 6.5 PLAN-UI-1.md), kèm "Tìm xa
- * thêm" khi còn quán ở ngoài khu vực (P25 PLAN-Y2.md).
+ * thêm" khi còn quán ở ngoài khu vực (P25 PLAN-Y2.md). Hết thẻ mà đã thích quán nào thì hiện danh sách
+ * các quán đó (P11 PLAN-Y11.md).
  */
 export function SwipeEmptyState({
   kind,
@@ -34,6 +42,8 @@ export function SwipeEmptyState({
   onExpand,
   onRestart,
   onClearFilter,
+  likedPlaces,
+  onOpenInfo,
 }: SwipeEmptyStateProps): React.JSX.Element {
   const navigate = useNavigate();
 
@@ -73,6 +83,20 @@ export function SwipeEmptyState({
           />
         );
     }
+  }
+
+  if (kind === 'finished' && likedPlaces.length > 0) {
+    return (
+      <div className="wtg-swipe-finished">
+        <h2 className="wtg-heading">Đã xem hết</h2>
+        <p className="wtg-swipe-finished__intro">Bạn đã thích {likedPlaces.length} quán:</p>
+        <LikedPlaceList places={likedPlaces} onOpenInfo={onOpenInfo} />
+        <IonButton className="wtg-tap-target" expand="block" fill="outline" onClick={onRestart}>
+          Xem lại từ đầu
+        </IonButton>
+        <FartherPlaces nextLayer={nextLayer} onExpand={onExpand} />
+      </div>
+    );
   }
 
   return (

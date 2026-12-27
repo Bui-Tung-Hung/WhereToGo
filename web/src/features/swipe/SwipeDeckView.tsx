@@ -4,8 +4,9 @@ import type { PlaceWithRelations } from '../places/types';
 import type { NextLayer } from '../place-scope/placeScope';
 import { SwipeActions } from './SwipeActions';
 import { SwipeCard, type SwipeCardRole } from './SwipeCard';
-import type { DeckSource } from './swipeDeck';
+import type { DeckEntry, DeckSource } from './swipeDeck';
 import { SwipeEmptyState, type SwipeEmptyStateProps } from './SwipeEmptyState';
+import { SwipeStatusLine } from './SwipeStatusLine';
 import { SwipeTeaser } from './SwipeTeaser';
 import { useSwipeDeckController } from './useSwipeDeckController';
 
@@ -29,11 +30,19 @@ export interface SwipeDeckViewProps {
   onClearFilter: (() => void) | null;
   /** Mở bảng trượt lên của một quán. */
   onOpenInfo: (placeId: string) => void;
+  /** Các quán vừa thích trong lần mở trang này. */
+  likedPlaces: readonly PlaceWithRelations[];
+  /** Mở danh sách quán vừa thích. */
+  onOpenLiked: () => void;
+  /** Vừa vuốt một thẻ. */
+  onSwiped: (entry: DeckEntry) => void;
+  /** Một lượt đã được hoàn tác hoặc không ghi được. */
+  onReverted: (eventId: string) => void;
 }
 
 /**
- * Một bộ thẻ (một lần xem — P35): dòng "Còn N địa điểm", chồng thẻ, thẻ xem trước, hàng nút
- * (mục 6.5 PLAN-UI-1.md).
+ * Một bộ thẻ (một lần xem — P35): dòng "Còn N địa điểm" và "Đã thích N quán", chồng thẻ, thẻ xem trước,
+ * hàng nút (mục 6.5 PLAN-UI-1.md, P9 PLAN-Y11.md).
  */
 export function SwipeDeckView({
   source,
@@ -46,8 +55,19 @@ export function SwipeDeckView({
   onRestart,
   onClearFilter,
   onOpenInfo,
+  likedPlaces,
+  onOpenLiked,
+  onSwiped,
+  onReverted,
 }: SwipeDeckViewProps): React.JSX.Element {
-  const controller = useSwipeDeckController({ source, seed, placesById, isOnline });
+  const controller = useSwipeDeckController({
+    source,
+    seed,
+    placesById,
+    isOnline,
+    onSwiped,
+    onReverted,
+  });
   const { data: categories = [] } = useCategories();
 
   function renderEmptyState(kind: SwipeEmptyStateProps['kind']): React.JSX.Element {
@@ -59,12 +79,23 @@ export function SwipeDeckView({
         onExpand={onExpand}
         onRestart={onRestart}
         onClearFilter={onClearFilter}
+        likedPlaces={likedPlaces}
+        onOpenInfo={onOpenInfo}
       />
     );
   }
 
   if (source.emptyReason !== null) {
-    return renderEmptyState(source.emptyReason);
+    return (
+      <>
+        <SwipeStatusLine
+          remaining={null}
+          likedCount={likedPlaces.length}
+          onOpenLiked={onOpenLiked}
+        />
+        {renderEmptyState(source.emptyReason)}
+      </>
+    );
   }
 
   const { upcoming, flying, remaining, canUndo, busy } = controller;
@@ -81,9 +112,11 @@ export function SwipeDeckView({
 
   return (
     <div className="wtg-swipe-deck-view">
-      <p className="wtg-swipe-remaining" aria-live="polite">
-        Còn {remaining} địa điểm
-      </p>
+      <SwipeStatusLine
+        remaining={remaining}
+        likedCount={likedPlaces.length}
+        onOpenLiked={isFinished ? null : onOpenLiked}
+      />
       {isFinished ? (
         renderEmptyState('finished')
       ) : (

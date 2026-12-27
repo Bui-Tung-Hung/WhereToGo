@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidMapsLinkError } from '../../lib/errors';
-import { isShortMapsLink, isSupportedMapsUrl, parseGoogleMapsUrl } from './parseGoogleMapsUrl';
+import {
+  isShortMapsLink,
+  isSupportedMapsUrl,
+  parseGoogleMapsUrl,
+  placeRefFromLink,
+} from './parseGoogleMapsUrl';
 
 /** Cùng danh sách với phép thử T1 của database (PLAN-SELFHOST-2E.md mục 2.3). */
 const SUPPORTED_URLS = [
@@ -179,5 +184,44 @@ describe('parseGoogleMapsUrl', () => {
     expect(result.latitude).toBeUndefined();
     expect(result.longitude).toBeUndefined();
     expect(result.placeRef).toBe('0x31752900786ca413:0x41c26f1e7c95fb3e');
+  });
+});
+
+describe('placeRefFromLink', () => {
+  const PLACE_URL = 'https://www.google.com/maps/place/Ph%E1%BB%9F/@21.01,105.84,17z/data=!4m6!3m5';
+
+  it('R3. đọc mã kiểu !1s và kiểu ftid', () => {
+    expect(placeRefFromLink(`${PLACE_URL}!1s0x3135ab:0x5e7c!8m2!3d21.01!4d105.85`)).toBe(
+      '0x3135ab:0x5e7c',
+    );
+    expect(
+      placeRefFromLink('https://maps.google.com/maps?q=Ph%E1%BB%9F&ftid=0x3135ab:0x5e7c'),
+    ).toBe('0x3135ab:0x5e7c');
+  });
+
+  it('R3. cùng một mã lặp lại vẫn tính là một mã', () => {
+    expect(placeRefFromLink(`${PLACE_URL}!1s0x3135ab:0x5e7c!2m1!1s0x3135AB:0x5E7C`)).toBe(
+      '0x3135ab:0x5e7c',
+    );
+  });
+
+  it('R3. link chỉ đường và link có hai mã khác nhau thì null', () => {
+    expect(
+      placeRefFromLink('https://www.google.com/maps/dir/A/B/data=!4m5!1m1!1s0x1:0x2!1m1!1s0x3:0x4'),
+    ).toBeNull();
+    expect(placeRefFromLink(`${PLACE_URL}!1s0x1:0x2!1s0x3:0x4`)).toBeNull();
+    expect(placeRefFromLink(`${PLACE_URL}!1s0x1:0x2?ftid=0x3:0x4`)).toBeNull();
+  });
+
+  it('R3. link không có mã, link rút gọn, chữ thường, null thì null', () => {
+    expect(placeRefFromLink('https://www.google.com/maps?q=10.7769,106.7009')).toBeNull();
+    expect(placeRefFromLink('https://maps.app.goo.gl/AbCd123')).toBeNull();
+    expect(placeRefFromLink('Phở Thìn')).toBeNull();
+    expect(placeRefFromLink('')).toBeNull();
+    expect(placeRefFromLink(null)).toBeNull();
+  });
+
+  it('R3. mã rỗng của một ghim không phải quán thì null', () => {
+    expect(placeRefFromLink(`${PLACE_URL}!1s0x0:0x0!8m2!3d21.01!4d105.85`)).toBeNull();
   });
 });

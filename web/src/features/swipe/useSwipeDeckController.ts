@@ -11,6 +11,7 @@ import {
   remainingCount,
   revertEntry,
   upcomingIds,
+  type DeckEntry,
   type DeckSource,
   type SwipeDirection,
 } from './swipeDeck';
@@ -30,6 +31,10 @@ export interface SwipeDeckControllerOptions {
   /** Bản mới nhất của mọi quán; quán không còn ở đây thì bị bỏ khỏi bộ thẻ. */
   placesById: ReadonlyMap<string, PlaceWithRelations>;
   isOnline: boolean;
+  /** Vừa vuốt một thẻ. */
+  onSwiped: (entry: DeckEntry) => void;
+  /** Một lượt đã được hoàn tác hoặc không ghi được. */
+  onReverted: (eventId: string) => void;
 }
 
 export interface SwipeDeckController {
@@ -49,19 +54,22 @@ export interface SwipeDeckController {
 
 /**
  * Điều phối một lần xem của trang vuốt thẻ (P35, mục 4.9 PLAN-UI-1.md): giữ bộ thẻ, thẻ đang bay,
- * lượt đang ghi; ghi lượt vuốt / Hoàn tác / Yêu thích và báo kết quả bằng toast.
+ * lượt đang ghi; ghi lượt vuốt / Hoàn tác / Yêu thích. Hoàn tác, Yêu thích và lỗi được báo bằng toast;
+ * vuốt xong thì không báo (P12 PLAN-Y11.md).
  */
 export function useSwipeDeckController({
   source,
   seed,
   placesById,
   isOnline,
+  onSwiped,
+  onReverted,
 }: SwipeDeckControllerOptions): SwipeDeckController {
   const [deck, setDeck] = useState(() => createDeck(source.matchingIds, seed, source.unclearIds));
   const [flying, setFlying] = useState<{ placeId: string; direction: SwipeDirection } | null>(null);
   const [pendingEventId, setPendingEventId] = useState<string | null>(null);
-  const record = useRecordSwipe();
-  const undoMutation = useUndoSwipe();
+  const record = useRecordSwipe(onReverted);
+  const undoMutation = useUndoSwipe(onReverted);
   const favorite = useSetFavorite();
   const [presentToast] = useIonToast();
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -101,16 +109,15 @@ export function useSwipeDeckController({
       return;
     }
     const eventId = crypto.randomUUID();
-    const delta = deltaForDirection(direction);
     setDeck((state) => applySwipe(state, top.id, direction, eventId));
+    onSwiped({ placeId: top.id, direction, eventId });
     if (!prefersReducedMotion) {
       setFlying({ placeId: top.id, direction });
     }
     setPendingEventId(eventId);
     record.mutate(
-      { eventId, placeId: top.id, delta },
+      { eventId, placeId: top.id, delta: deltaForDirection(direction) },
       {
-        onSuccess: () => showToast(delta > 0 ? '+1 điểm hứng thú' : '−1 điểm hứng thú'),
         onError: (error) => {
           setDeck((state) => revertEntry(state, eventId));
           showToast(toUserMessage(error), true);

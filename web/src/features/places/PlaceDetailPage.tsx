@@ -17,6 +17,7 @@ import {
   alertCircleOutline,
   createOutline,
   navigateOutline,
+  shareOutline,
   star,
   starOutline,
 } from 'ionicons/icons';
@@ -38,6 +39,8 @@ import { PlaceProposalActions } from '../proposals/PlaceProposalActions';
 import { PlaceReviewPanel } from '../review/PlaceReviewPanel';
 import { canEditPlace, hasRole } from '../roles/permissions';
 import { useMyRole } from '../roles/roleQueries';
+import { canSharePlace } from '../share/placeShareText';
+import { useSharePlaces } from '../share/useSharePlaces';
 import { useTags } from '../tags/tagQueries';
 import { AddVisitSheet } from '../visits/AddVisitSheet';
 import { VisitLog } from '../visits/VisitLog';
@@ -58,10 +61,11 @@ const ERROR_TOAST_MS = 2500;
  * thái/sao → khung "Duyệt quán" (P1 PLAN-SELFHOST-2B.md) → nhóm → đặc điểm → thông tin (địa chỉ/giá/
  * khoảng cách) → giờ mở cửa → câu chuyện → ghi chú của bạn → các lần đi → "Góp ý cho quán"
  * (người không sửa thẳng được, P6 và P7 PLAN-SELFHOST-2C.md) → "Quản lý" (manager/admin: "Lịch sử
- * phiên bản", P9 PLAN-SELFHOST-2C.md); header có nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người sửa được quán) hoặc "Sửa đánh
- * giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán đã xoá mềm (chỉ
- * manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md). Chưa biết
- * vai trò thì coi là `user`.
+ * phiên bản", P9 PLAN-SELFHOST-2C.md); header có nút gửi cho bạn bè (quán đã duyệt, hiện cả khi mất
+ * mạng — P13 PLAN-Y11.md) và nút Yêu thích; thanh dưới cố định gồm "Mở Google Maps" và "Sửa" (người
+ * sửa được quán) hoặc "Sửa đánh giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán
+ * đã xoá mềm (chỉ manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md).
+ * Chưa biết vai trò thì coi là `user`.
  */
 export function PlaceDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -71,6 +75,7 @@ export function PlaceDetailPage(): React.JSX.Element {
   const { data: tags = [] } = useTags();
   const { data: categories = [] } = useCategories();
   const setFavorite = useSetFavorite();
+  const sharePlaces = useSharePlaces();
   const [presentToast] = useIonToast();
   const [isAddVisitOpen, setIsAddVisitOpen] = useState(false);
   const [isPersonalStateOpen, setIsPersonalStateOpen] = useState(false);
@@ -154,8 +159,22 @@ export function PlaceDetailPage(): React.JSX.Element {
             <IonBackButton defaultHref="/home" text="" />
           </IonButtons>
           <IonTitle>{place.name}</IonTitle>
-          {isOnline && (
-            <IonButtons slot="end">
+          <IonButtons slot="end">
+            {canSharePlace(place) && (
+              <IonButton
+                className="wtg-tap-target"
+                aria-label="Gửi quán cho bạn bè"
+                onClick={() => void sharePlaces([place])}
+              >
+                <IonIcon
+                  slot="icon-only"
+                  icon={shareOutline}
+                  aria-hidden="true"
+                  style={{ fontSize: 24 }}
+                />
+              </IonButton>
+            )}
+            {isOnline && (
               <IonButton
                 className="wtg-tap-target"
                 aria-label={isFavorite ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}
@@ -168,8 +187,8 @@ export function PlaceDetailPage(): React.JSX.Element {
                   style={{ fontSize: 24 }}
                 />
               </IonButton>
-            </IonButtons>
-          )}
+            )}
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent>

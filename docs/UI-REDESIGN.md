@@ -130,7 +130,7 @@ Trang chủ (kiểu Clubhouse)
 |---|---|
 | U14 | Mỗi thẻ là một quán. Tiêu đề thẻ là tên quán |
 | U15 | Có bộ lọc nhóm. Không bỏ những nơi đã đi |
-| U16 | Vuốt phải: điểm hứng thú **+1** (lưu DB). Vuốt trái: **−1** và bỏ qua trong lần xem này. Nút sao: bật/tắt Yêu thích (bấm lần nữa để bỏ) |
+| U16 | Vuốt phải: điểm hứng thú **+1** (lưu DB). Vuốt trái: **−1** và bỏ qua trong lần xem này. Nút sao: bật/tắt Yêu thích (bấm lần nữa để bỏ). Từ web 0.15.0 không hiện dòng báo điểm sau mỗi lần vuốt (P12 PLAN-Y11.md) |
 | U17 | Không có thanh dưới. Chỉ có nút quay lại và avatar (mở Cài đặt) |
 | U18 | Bấm nút thông tin hoặc thẻ tóm tắt: bảng chi tiết kéo từ dưới lên (theo `dish_discovery_swipe_details_sheet`). Bỏ nốt vị, nguyên liệu, dietary. Giữ **câu chuyện** |
 

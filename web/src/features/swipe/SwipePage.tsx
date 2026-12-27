@@ -14,6 +14,7 @@ import { toUserMessage } from '../../lib/errors';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { OfflineBanner } from '../../shared/components/OfflineBanner';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { createRandomSeed } from '../../shared/random/shuffle';
 import { AvatarButton } from '../auth/AvatarButton';
 import { CategoryFilterBar } from '../categories/CategoryFilterBar';
@@ -30,8 +31,10 @@ import { LocationBar } from '../place-scope/LocationBar';
 import { scopeKey } from '../place-scope/placeScope';
 import { useHeldScope } from '../place-scope/useHeldScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
+import { LikedPlacesSheet } from './LikedPlacesSheet';
 import { holdDeck, type DeckSource, type EmptyDeckReason } from './swipeDeck';
 import { SwipeDeckView } from './SwipeDeckView';
+import { useLikedPlaces } from './useLikedPlaces';
 import './swipe.css';
 
 /** Dùng khi chưa tải xong, giữ một tham chiếu để không tính lại khu vực mỗi lần vẽ. */
@@ -60,7 +63,8 @@ function useHeldDeck(latest: DeckSource): DeckSource {
  * (P35). Không loại quán "Đã đi" (U15). Bộ thẻ chỉ gồm quán trong khu vực đang xem; vuốt hết rồi bấm
  * "Tìm xa thêm" thì bộ thẻ mới chỉ gồm quán mới mở thêm (P24, P25 PLAN-Y2.md). Đang xem quán cả nước
  * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42). Quán chưa rõ xếp sau quán
- * khớp; "Đang mở" tính lại thì bộ thẻ đang vuốt vẫn giữ nguyên (P25, P28 PLAN-Y8.md).
+ * khớp; "Đang mở" tính lại thì bộ thẻ đang vuốt vẫn giữ nguyên (P25, P28 PLAN-Y8.md). Các quán vừa thích
+ * được giữ qua mọi lần đổi bộ lọc và khu vực, tới khi về trang chủ hoặc xem lại từ đầu (P6 PLAN-Y11.md).
  */
 export function SwipePage(): React.JSX.Element {
   const isOnline = useOnlineStatus();
@@ -71,11 +75,15 @@ export function SwipePage(): React.JSX.Element {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [infoPlaceId, setInfoPlaceId] = useState<string | null>(null);
   const [seenPlaces, setSeenPlaces] = useState<SeenPlaces | null>(null);
+  const [isLikedOpen, setIsLikedOpen] = useState(false);
 
   const placesById = useMemo(
     () => new Map((places ?? []).map((place) => [place.id, place])),
     [places],
   );
+  const liked = useLikedPlaces(placesById);
+  // Bấm ‹ về trang chủ thì Ionic chỉ ẩn trang này, nên lần mở sau phải tự xoá danh sách của lần trước.
+  useOnPageOpen(liked.clear);
 
   const { clearAll } = useFacetFilter();
   const categoryPlaces = useMemo(
@@ -128,6 +136,7 @@ export function SwipePage(): React.JSX.Element {
   function restart(): void {
     setSeenPlaces(null);
     setSeed(createRandomSeed());
+    liked.clear();
   }
 
   function handleExpand(layer: number): void {
@@ -193,6 +202,10 @@ export function SwipePage(): React.JSX.Element {
         onRestart={restart}
         onClearFilter={isFilterActive(fit.filter) ? clearAll : null}
         onOpenInfo={setInfoPlaceId}
+        likedPlaces={liked.likedPlaces}
+        onOpenLiked={() => setIsLikedOpen(true)}
+        onSwiped={liked.recordSwipe}
+        onReverted={liked.revertSwipe}
       />
     );
   }
@@ -227,6 +240,12 @@ export function SwipePage(): React.JSX.Element {
           {renderDeck()}
         </div>
       </IonContent>
+      <LikedPlacesSheet
+        isOpen={isLikedOpen}
+        places={liked.likedPlaces}
+        onDidDismiss={() => setIsLikedOpen(false)}
+        onOpenInfo={setInfoPlaceId}
+      />
       <PlaceInfoSheet place={infoPlace} onDidDismiss={() => setInfoPlaceId(null)} theme="swipe" />
     </IonPage>
   );

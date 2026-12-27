@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGoogleMapsLink, type PlaceForMapsLink } from './buildGoogleMapsLink';
+import { buildGoogleMapsLink, exactMapsLink, type PlaceForMapsLink } from './buildGoogleMapsLink';
 
 function makePlace(overrides: Partial<PlaceForMapsLink> = {}): PlaceForMapsLink {
   return {
@@ -44,5 +44,22 @@ describe('buildGoogleMapsLink', () => {
 
   it('trả về null khi không có gì để dùng', () => {
     expect(buildGoogleMapsLink(makePlace())).toBeNull();
+  });
+});
+
+describe('exactMapsLink', () => {
+  it('S7. link đã lưu trước, rồi vị trí', () => {
+    const location = { latitude: 21.016943, longitude: 105.852277 };
+
+    expect(
+      exactMapsLink(makePlace({ googleMapsUrl: 'https://maps.app.goo.gl/AbCd123', ...location })),
+    ).toBe('https://maps.app.goo.gl/AbCd123');
+    expect(exactMapsLink(makePlace(location))).toBe(
+      'https://www.google.com/maps/search/?api=1&query=21.016943,105.852277',
+    );
+  });
+
+  it('S7. không tìm theo tên', () => {
+    expect(exactMapsLink(makePlace({ name: 'Phở Thìn', address: '13 Lò Đúc' }))).toBeNull();
   });
 });
