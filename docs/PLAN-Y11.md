@@ -558,4 +558,54 @@ SỬA SAU GATE B LẦN 1 (web 0.16.1)
 
 ## Kết quả
 
-(Điền khi thực hiện.)
+**Kết quả kiểm (2026-12-27 đến 2026-12-28).**
+
+Chặng A (web 0.15.0):
+
+- Mục 10: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (674 test), build, check:size đều đạt.
+- Mục 11: K1–K12 đạt trong trình duyệt, chặn mọi lệnh ghi. Vị trí, 12 quán thêm và bảng chia sẻ là giả lập. Khi kiểm tìm ra hai lỗi, đã sửa trước khi commit: về trang chủ rồi mở lại Vuốt thì danh sách vừa thích còn nguyên (trái P6); tên quán trong danh sách bị cắt phần dưới của chữ.
+- Mục 12–13: commit `cbc458b` (41 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.15.0.
+- Mục 14, GATE A trên iPhone: user báo đạt, đề nghị cho chọn nhiều khung giờ cùng lúc.
+
+Sửa sau GATE A (web 0.15.1):
+
+- Mục 14a–14c: làm đúng mục 1.6 và 3.6, không lệch.
+- Mục 14d–14e: các bước như mục 10 đều đạt, vitest 693 test; K27–K29 đạt.
+- Mục 14f–14g: commit `934b94c` (8 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.15.1.
+
+Chặng B (web 0.16.0):
+
+- Mục 26: các bước như mục 10 đều đạt, vitest 782 test.
+- Mục 27: K13–K26 đạt, trừ một chỗ của K18 ở "Khác với kế hoạch". Chặn mọi lệnh ghi, database không đổi.
+- Mục 28–29: commit `2670a6f` (57 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.16.0.
+- Mục 30, GATE B lần 1 (2026-12-28): **không đạt**. Dòng "Máy chủ đang nghỉ" hiện đúng, nhưng app không còn quán đã lưu. Nguyên nhân và cách sửa ở mục 1.7.
+- Đo từ máy Windows lúc laptop tắt: máy chủ không từ chối mà im lặng tới hết hạn chờ, cả 4 địa chỉ công khai lẫn đường Tailscale; trang web vẫn tải bình thường. Laptop bật lại thì tự vào mạng, máy chủ trả lời được trong chưa đầy một phút.
+
+Sửa sau GATE B lần 1 (web 0.16.1):
+
+- Mục 30a: nhật ký khớp nguyên nhân. Từ lúc có bản 0.16.0 tới lúc laptop tắt, iPhone không gửi yêu cầu nào tới máy chủ.
+- Mục 30b–30d: làm đúng mục 3.7, không lệch. Các bước như mục 10 đều đạt, vitest 785 test. Cố ý làm sai ba kiểu (dấu theo phiên bản app; thêm trường mà không khai báo; khai báo mà không đổi dấu) đều bị typecheck hoặc test bắt.
+- Mục 30e: K30–K32 đạt.
+- Mục 30f–30g: commit `ed3b387` (8 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.16.1.
+- Kiểm thêm trước GATE B lần 2: lấy bản 0.16.0 và 0.16.1 thật từ GitHub Pages, chạy lần lượt trên máy Windows với máy chủ giả lập im lặng. Lên 0.16.1 rồi mở lại vẫn đủ 9 quán.
+- Mục 30h, GATE B lần 2 trên iPhone, laptop tắt thật (2026-12-28): user báo bước 1–5 đúng hết: app lên 0.16.1 vẫn còn quán, có dòng báo, không vuốt được, mở lại vẫn còn quán, bấm Lưu thì báo máy chủ nghỉ và giữ form. Máy chủ ngừng khoảng 2 phút rưỡi trong lần thử này. Bật laptop lại, user báo bước 6–8 cũng đúng: dòng báo tự mất, dán link quán đã có thì thấy lời nhắc trùng, chọn hai nút giờ ra hai khung giờ (mục 14h), chế độ máy bay thì ghi "Đang offline". GATE B đạt.
+
+**Khác với kế hoạch.**
+
+- P29, K18: app đang mở sẵn mà laptop mới tắt, và máy chủ im lặng, thì dòng báo hiện sau khoảng 18 giây kể từ lần tải kế tiếp (10 giây hạn đọc cộng 8 giây kiểm); kế hoạch ghi chậm nhất 13 giây. Khi mở app hoặc quay lại app thì 8–9 giây. Đã báo user, không sửa.
+
+**Lựa chọn nhỏ khi làm.**
+
+- Link có mã Google rỗng (`…:0x0`) coi như không có mã.
+- Danh sách vừa thích tự xoá mỗi lần mở trang Vuốt, bằng `useOnPageOpen`.
+- Câu của P38 khi điện thoại mất mạng có thêm "khi có mạng lại thì bấm Lưu"; hộp báo có tiêu đề "Chưa lưu được". Câu của P26 hiện trong hộp báo có tiêu đề "Địa điểm mới".
+- Tình trạng máy chủ được kiểm lại cả khi điện thoại báo mất mạng. Bấm "Thử lại" lúc máy chủ nghỉ thì app kiểm máy chủ trước.
+- Lời nhắc quán trùng nằm trong khung `wtg-group`; ở trang chủ, dòng báo cách phần dưới 14 px.
+
+**Chưa đo được.**
+
+- Tắt laptop hơn 1 giờ rồi mở lại app ở lần 2. Lần 1 đã có ca tương tự: phiên đăng nhập trên iPhone quá hạn từ hôm trước, app vẫn ghi "Máy chủ đang nghỉ", không báo hết phiên đăng nhập.
+
+**Lỗi có sẵn, tìm ra khi kiểm, chưa sửa.**
+
+- Lượt vuốt bị lỗi ngay lúc thẻ đang bay thì dấu "HỨNG THÚ" còn dính trên thẻ tới lần kéo sau (`SwipeCard.tsx`). Chỉ sai hình hiển thị.
