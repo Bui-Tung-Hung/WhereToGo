@@ -662,7 +662,7 @@ Cách áp dụng: `[USER]` dán lần lượt 4 file (3 file trên và `20260929
     - `retry`: tối đa 2 lần, KHÔNG retry với lỗi 4xx / `AuthRequiredError` / `GoogleReauthRequiredError`.
     - `refetchOnWindowFocus: true`.
   - `createPersister()`: `createAsyncStoragePersister` với storage bọc `idb-keyval` (`get`/`set`/`del`), key `wtg-query-cache`.
-- `App.tsx`: `PersistQueryClientProvider` với `maxAge` 7 ngày, `buster` = phiên bản app.
+- `App.tsx`: `PersistQueryClientProvider` với `maxAge` 7 ngày, `buster` = `SAVED_DATA_VERSION`, chỉ đổi khi dữ liệu đã lưu đổi trường (P47 PLAN-Y11.md; trước web 0.16.1 là phiên bản app).
 - Khi offline:
   - `OfflineBanner` hiển thị.
   - Nút ＋, "Lưu", "Thêm lần đi", "Xoá" bị ẩn hoặc khoá.

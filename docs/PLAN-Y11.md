@@ -54,7 +54,7 @@ Không chặng nào đụng database, nên không có bước Studio. Chặng B 
 | Nhắc trùng với quán người khác đang chờ duyệt | Danh sách quán trong app không có các quán đó, kể cả với quản lý. Hai người cùng gửi một quán: duyệt quán đầu xong, mở quán sau để duyệt thì có lời nhắc |
 | Gộp hai quán trùng | Người quản lý từ chối hoặc xoá bớt như hiện nay |
 | Tải trước ảnh để xem lúc laptop tắt | Ảnh đã xem vẫn hiện; ảnh chưa xem thì hiện biểu tượng như hiện nay |
-| Giữ dữ liệu đã lưu qua lần đổi phiên bản web | Đổi phiên bản là app bỏ dữ liệu cũ, để tránh lệch cấu trúc. Vừa cập nhật app xong mà laptop tắt thì chưa có gì để xem |
+| Giữ dữ liệu đã lưu qua lần đổi phiên bản web | Đổi phiên bản là app bỏ dữ liệu cũ, để tránh lệch cấu trúc. Vừa cập nhật app xong mà laptop tắt thì chưa có gì để xem. **Đã đưa vào làm sau GATE B lần 1, xem mục 1.7** |
 
 ### 0.4 Đã kiểm khi lập kế hoạch (2026-12-27, chỉ đọc)
 
@@ -167,6 +167,22 @@ Giờ nhận được khi chọn nhiều nút:
 | Cả ngày + Sáng + Tối đến khuya | 06:00–01:00 |
 | Cả ngày + Trưa và tối | 07:00–22:00, không đổi vì "Trưa và tối" nằm trong "Cả ngày"; cả hai nút vẫn có màu |
 
+### 1.7 Sửa sau GATE B: giữ quán đã lưu khi app lên phiên bản mới (web 0.16.1)
+
+GATE B lần 1 (2026-12-28) không đạt ở bước 4: dòng "Máy chủ đang nghỉ" hiện đúng nhưng app ghi "Máy này chưa lưu danh sách quán nào".
+
+Nguyên nhân: từ bản đầu tiên, dữ liệu lưu trên máy được đánh dấu bằng phiên bản app (`buster: __APP_VERSION__`, `App.tsx`). Khác phiên bản thì lần mở app đầu tiên xoá hết dữ liệu cũ, rồi mới tải lại. App tự cập nhật từ GitHub Pages kể cả khi laptop tắt, nên cập nhật đúng lúc đó là mất danh sách. Đã tái hiện trên máy Windows lúc laptop tắt thật: dữ liệu mang dấu 0.15.1 thì ra đúng màn hình trên; mang dấu 0.16.0 thì đủ 9 quán, kể cả khi phiên đăng nhập đã quá hạn và khi mở lại lần nữa.
+
+Mục 0.3 đã ghi giới hạn này và để ngoài đợt. GATE B cho thấy nó làm hỏng đúng việc U24 muốn có, và app cập nhật thường xuyên nên sẽ còn gặp lại.
+
+Dấu này có lý do: dữ liệu cũ thiếu trường mới có thể làm app hỏng khi vẽ. Nhưng trong 25 phiên bản chỉ khoảng 7 bản đổi trường của dữ liệu đã lưu, lần cuối là 0.13.0.
+
+| # | Hạng mục | Mặc định |
+|---|---|---|
+| P47 | Dấu của dữ liệu đã lưu | Một hằng số riêng, chỉ đổi khi dữ liệu lưu trên máy đổi trường hoặc đổi kiểu, không đổi theo phiên bản app. Giá trị đầu tiên là `0.16.0`, để máy đang ở 0.16.0 lên 0.16.1 không mất dữ liệu |
+| P48 | Máy đang ở bản 0.15.1 trở về trước | Lên 0.16.1 thì mất danh sách đã lưu thêm một lần cuối, có lại khi mở app lúc máy chủ chạy. Bản sau này có đổi trường cũng vậy; khi đó kế hoạch của bản ấy phải ghi rõ |
+| P49 | Quên đổi dấu khi thêm trường | Test SV1 nhắc: thêm, bớt, đổi tên trường của dữ liệu đã lưu thì typecheck và test đỏ cho tới khi ghi danh sách trường mới dưới một dấu mới. Không được sửa chuỗi của dấu cũ; câu báo lỗi và chú thích của test nói rõ điều này. Test không bắt được trường giữ tên nhưng đổi kiểu; phần này ghi ở chú thích của hằng số |
+
 ---
 
 ## 2. Database
@@ -272,6 +288,16 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | `features/opening-hours/OpeningHoursEditor.tsx` | State `pressedIds`, ban đầu rỗng: chỉ để biết người dùng đã bấm nút nào khi nhiều cách ra cùng một giờ; `value` vẫn là nguồn duy nhất về giờ. Các nút có màu = `selectedPresetIds(giờ chung, pressedIds)`, `value` là `null` thì rỗng. Bấm một nút: từ các nút đang có màu, thêm hoặc bỏ nút đó; ghi `pressedIds`; còn nút thì `onChange(applyCommonRanges(value ?? tuần gần nhất, ngày đặc biệt, presetHours(...)))`, hết nút thì `onChange(null)` (P44). `aria-label` của hàng nút: "Chọn giờ nhanh, chọn được nhiều". Cập nhật docstring |
 | `docs/PLAN.md` | Dòng D18 thêm: từ web 0.15.1 có 4 nút chọn giờ nhanh, chọn được nhiều nút (P43 PLAN-Y11.md) |
 
+### 3.7 P47–P49 (web 0.16.1)
+
+| File | Việc |
+|---|---|
+| `app/queryClient.ts` | Thêm hằng số `SAVED_DATA_VERSION = '0.16.0'`, chú thích nói khi nào phải đổi (P47, P49) và đổi thành số phiên bản web đang làm. Thêm hàm `createPersistOptions()` trả `{ persister, maxAge, buster: SAVED_DATA_VERSION, dehydrateOptions: { shouldDehydrateQuery: shouldKeepQuery } }`; `PERSIST_MAX_AGE_MS` chuyển từ `App.tsx` sang. `createPersister` thôi `export` vì chỉ còn dùng trong file |
+| `app/App.tsx` | `persistOptions={persistOptions}`, tạo một lần ở đầu file như `persister` hiện nay. Bỏ `__APP_VERSION__`, sửa phần chú thích về `buster` |
+| `docs/PLAN.md` | Dòng "`App.tsx`: `PersistQueryClientProvider`…": `buster` = `SAVED_DATA_VERSION`, chỉ đổi khi dữ liệu đã lưu đổi trường (P47 PLAN-Y11.md). Các kế hoạch cũ giữ nguyên vì là lịch sử |
+
+`__APP_VERSION__` vẫn dùng ở trang Cài đặt. Không đổi khoá IndexedDB, không đổi cách đăng xuất xoá dữ liệu.
+
 ---
 
 ## 4. Test tự động
@@ -332,6 +358,13 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | Q2 | `queryClient.test.ts` | `ServerUnreachableError` không thử lại; lỗi khác vẫn thử lại 2 lần |
 | N1 | `mapPanel.test.ts` | Các ca cũ đổi theo tham số mới; máy chủ nghỉ, chưa có dữ liệu → câu P33 có "Thử lại"; có dữ liệu → như thường |
 | N2 | `PlacesLoadState.test.tsx` (mới) | Bốn trạng thái; máy chủ nghỉ thì báo ngay, không chờ tải xong |
+
+### 4.3 P47–P49 (web 0.16.1)
+
+| # | File | Kiểm |
+|---|---|---|
+| SV1 | `app/savedDataVersion.test.ts` (mới) | Danh sách trường của mọi kiểu được lưu, mỗi kiểu là một `Record<keyof T, true>` nên thiếu hoặc thừa trường là typecheck đỏ: `PlaceWithRelations`, `PhotoRef`, `TimeRange`, `Category`, `Tag`, `Visit`, `AppUser`, `PendingPlaceSummary`, `DeletedPlaceSummary`, `ProposalDetail`, `PlaceVersionDetail`, `PlacePayload`, `PlacePayloadPhoto`, `AuditLogEntry`; riêng `Weekday` là union nên dùng `Record<Weekday, true>`. Bản tóm tắt của đề xuất và phiên bản đã nằm trong kiểu chi tiết; `my-role` và `user-labels` không có trường. Test ghép tên kiểu và tên trường đã xếp thứ tự thành một chuỗi, rồi so với chuỗi đã ghi dưới khoá `SAVED_DATA_VERSION`; khoá chưa có hoặc chuỗi khác thì đỏ, kèm câu nhắc: đổi `SAVED_DATA_VERSION` và thêm khoá mới, không sửa chuỗi của khoá cũ |
+| SV2 | `queryClient.test.ts` | Bộ nhớ giả thay `idb-keyval` (`vi.mock`). `vi.stubGlobal('__APP_VERSION__', '1.0.0')`, `createPersistOptions()`, `persistQueryClientSave`; đổi thành `'2.0.0'`, gọi lại `createPersistOptions()`, `persistQueryClientRestore` vào `QueryClient` mới → còn dữ liệu, chuỗi đã lưu có `buster` là `0.16.0`. Sửa `buster` trong chuỗi đã lưu thành `0.15.1` → bỏ, và bản lưu bị xoá |
 
 ---
 
@@ -417,6 +450,24 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 
    Laptop từng mất Wi-Fi sau khi khởi động lại. Gặp lại thì tắt hẳn, rút sạc, giữ nút nguồn 40 giây, rồi bật lên.
 
+### 5.2b Sửa sau GATE B lần 1 (web 0.16.1)
+
+1. Khi laptop bật lại, Claude đọc nhật ký cổng vào của máy chủ (chỉ đọc) để đối chiếu nguyên nhân: từ lúc có bản 0.16.0 tới lúc tắt laptop, iPhone chưa tải danh sách quán bằng bản mới. Bản 0.16.0 gọi `my_role` bằng `GET`, bản cũ bằng `POST`, nên phân biệt được. Chỉ tính các dòng của iPhone (User-Agent), vì trình duyệt trên máy Windows cũng đã gọi bằng bản mới. iPhone đã tải được danh sách bằng bản mới trước lúc tắt laptop thì dừng, vì còn nguyên nhân khác.
+2. Viết code, test; chạy kiểm cục bộ như mục 5.1, bước 1.
+3. Kiểm trong trình duyệt, chặn mọi lệnh ghi:
+
+   | # | Kiểm | Mong đợi |
+   |---|---|---|
+   | K30 | Dữ liệu trên máy mang dấu 0.16.0, app 0.16.1, máy chủ lỗi: mở app, tải lại hai lần | Lần nào cũng đủ quán, nhóm, bộ lọc |
+   | K31 | Dữ liệu mang dấu 0.15.1, máy chủ lỗi; rồi cho máy chủ chạy lại | Câu P33; máy chủ chạy lại thì có quán và được lưu với dấu mới |
+   | K32 | Bản đóng gói (`npm run build`) | Dấu là `0.16.0`, trang Cài đặt là 0.16.1 |
+
+4. `[USER]` bật laptop, mở app (còn 0.16.0), thấy quán, chờ 5 giây, tắt hẳn app. Từ đây chưa mở app cho tới bước 6.
+5. `[USER]` commit, push. Claude kiểm ci, deploy-web, Pages 0.16.1.
+6. **`[GATE B, lần 2]`** `[USER]` tắt laptop bằng `sudo poweroff`, rồi trên iPhone:
+   1. Mở app, chờ 20 giây (app tự tải bản mới), tắt hẳn app. Mở lại: Cài đặt ghi 0.16.1 và **vẫn còn quán**. Còn số cũ thì tắt, mở thêm một lần.
+   2. Làm tiếp các bước 4–8 của mục 5.2, bước 8. Bước nào đã báo đạt ở lần 1 thì không phải làm lại.
+
 ---
 
 ## 6. Rủi ro và cách xử lý
@@ -434,6 +485,7 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | Hỏi thăm máy chủ làm tốn dữ liệu 4G | Mỗi lần dưới 1 KB; chỉ lặp khi đang có dòng báo và app đang mở |
 | Hạn chờ cắt mất lần tải chậm nhưng tốt | Chỉ tính tới lúc máy chủ bắt đầu trả lời; bình thường mất khoảng 0,2 giây |
 | Tắt laptop thật thì cách lỗi khác với giả lập | GATE B đo thật. Lệch với thiết kế thì dừng, quay về PLAN |
+| Sau này thêm trường mà quên đổi dấu, app gặp dữ liệu cũ thiếu trường | Test SV1 làm CI đỏ (P49). Đổi kiểu mà giữ tên trường thì phải tự nhớ, ghi ở chú thích |
 | `PlaceFormPage.tsx` đang 765 dòng, vượt mức nên có | Chỉ thêm phần nối; phần mới nằm ở file riêng |
 | Phải quay lại bản cũ | Hai chặng là hai commit riêng, chỉ đổi web. Quay lại một commit là đủ |
 | Chỉnh giờ bằng tay rồi mới bấm thêm một nút (P45) | Giờ chỉnh tay bị thay, vì app không phân biệt được với giờ sai của quán cũ. Giờ mới hiện ngay trên thanh kéo nên người dùng thấy được; bấm Huỷ thì không lưu gì |
@@ -488,6 +540,17 @@ CHẶNG B (web 0.16.0)
 28. Claude git add các file của chặng B và file này; [USER] commit và push.
 29. Claude kiểm ci, deploy-web, Pages 0.16.0; đỏ thì dừng.
 30. [GATE B] [USER] Tắt laptop thật và kiểm trên iPhone (mục 5.2, bước 8); Claude đo từ máy Windows. Không đạt thì dừng, quay về PLAN.
+
+SỬA SAU GATE B LẦN 1 (web 0.16.1)
+30a. Claude đọc nhật ký máy chủ khi laptop bật lại (mục 5.2b, bước 1). Không khớp nguyên nhân thì dừng, quay về PLAN.
+30b. (P47, P48) app/queryClient.ts, App.tsx (test SV2); docs/PLAN.md dòng về buster.
+30c. (P49) app/savedDataVersion.test.ts (test SV1).
+30d. Đổi phiên bản web 0.16.1 (package.json dòng 3, package-lock.json dòng 3 và 9). Chạy lại mục 10.
+30e. Kiểm trong trình duyệt K30–K32; không ghi dữ liệu lên máy chủ.
+30f. Claude git add các file của phần này và file kế hoạch; [USER] mở app một lần khi laptop bật (mục 5.2b, bước 4), rồi commit và push.
+30g. Claude kiểm ci, deploy-web, Pages 0.16.1; đỏ thì dừng.
+30h. [GATE B, lần 2] [USER] Mục 5.2b, bước 6. Không đạt thì dừng, quay về PLAN.
+
 31. Claude ghi mục Kết quả của file này; đánh dấu 5 mục đợt đầu của Y11 đã hoàn thành trong docs/DESIGN-IDEAS-2026-12.md (không git add file đó); git add docs/PLAN-Y11.md; [USER] commit, push. Claude cập nhật ghi nhớ.
 ```
 

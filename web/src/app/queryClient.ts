@@ -1,5 +1,6 @@
 import { QueryClient, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
 import { ApiError, AuthRequiredError, ServerUnreachableError } from '../lib/errors';
 
@@ -14,6 +15,20 @@ const MAX_RETRY_COUNT = 2;
 
 /** Khoá lưu cache của TanStack Query trong IndexedDB (mục 6.7 PLAN.md). */
 const PERSIST_CACHE_KEY = 'wtg-query-cache';
+
+/** Bản lưu trên máy cũ hơn chừng này thì bỏ (7 ngày, mục 6.7 PLAN.md). */
+const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Dấu của dữ liệu lưu trên máy (P47 PLAN-Y11.md): khác dấu thì app bỏ hết bản đã lưu, vì dữ liệu cũ thiếu
+ * trường có thể làm trang hỏng khi vẽ. KHÔNG phải phiên bản app: app tự cập nhật cả khi máy chủ nghỉ, bỏ
+ * bản lưu lúc đó là không còn quán nào để xem.
+ *
+ * Phải đổi thành số phiên bản web đang làm khi một trường của dữ liệu được lưu (kết quả của mọi `useQuery`)
+ * được thêm, bớt, đổi tên hoặc đổi kiểu. `savedDataVersion.test.ts` nhắc ba trường hợp đầu; đổi kiểu mà giữ
+ * tên trường thì phải tự nhớ.
+ */
+export const SAVED_DATA_VERSION = '0.16.0';
 
 /**
  * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, lỗi 4xx từ API
@@ -73,9 +88,9 @@ export function createQueryClient(): QueryClient {
  * Tạo persister lưu cache của TanStack Query vào IndexedDB (qua
  * `idb-keyval`), dưới một khoá duy nhất `wtg-query-cache` (mục 6.7 PLAN.md).
  *
- * @returns Persister dùng cho `PersistQueryClientProvider`.
+ * @returns Persister dùng trong {@link createPersistOptions}.
  */
-export function createPersister() {
+function createPersister() {
   return createAsyncStoragePersister({
     key: PERSIST_CACHE_KEY,
     storage: {
@@ -84,6 +99,19 @@ export function createPersister() {
       removeItem: (key: string) => del(key),
     },
   });
+}
+
+/**
+ * Cách lưu dữ liệu trên máy, dùng cho `PersistQueryClientProvider`: giữ tối đa 7 ngày, chỉ bỏ khi
+ * {@link SAVED_DATA_VERSION} đổi, và giữ mọi truy vấn còn dữ liệu ({@link shouldKeepQuery}).
+ */
+export function createPersistOptions(): Omit<PersistQueryClientOptions, 'queryClient'> {
+  return {
+    persister: createPersister(),
+    maxAge: PERSIST_MAX_AGE_MS,
+    buster: SAVED_DATA_VERSION,
+    dehydrateOptions: { shouldDehydrateQuery: shouldKeepQuery },
+  };
 }
 
 /**

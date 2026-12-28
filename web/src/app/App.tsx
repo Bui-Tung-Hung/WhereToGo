@@ -32,20 +32,12 @@ import { PlaceHistoryPage } from '../features/versions/PlaceHistoryPage';
 import { VersionDetailPage } from '../features/versions/VersionDetailPage';
 import { pageFetch } from '../lib/fetchWithReadDeadline';
 import { supabase } from '../lib/supabaseClient';
-import {
-  createPersister,
-  createQueryClient,
-  registerActiveQueryClient,
-  shouldKeepQuery,
-} from './queryClient';
-
-/** Thời gian giữ cache đã persist hợp lệ trước khi bị bỏ qua (7 ngày, mục 6.7 PLAN.md). */
-const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+import { createPersistOptions, createQueryClient, registerActiveQueryClient } from './queryClient';
 
 // Tạo một lần duy nhất cho cả vòng đời app (App chỉ được `createRoot().render()` một lần ở main.tsx).
 const queryClient = createQueryClient();
 registerActiveQueryClient(queryClient);
-const persister = createPersister();
+const persistOptions = createPersistOptions();
 
 /** Kiểm kết nối với đúng máy chủ và trang web của app (P29 PLAN-Y11.md). */
 function checkAppConnection(): Promise<ConnectionStatus> {
@@ -67,11 +59,11 @@ function authed(element: ReactNode): React.JSX.Element {
 /**
  * Gốc app (mục 6.4, 6.7 PLAN.md; mục 5 PLAN-UI-1.md).
  *
- * `PersistQueryClientProvider` bọc toàn bộ cây, với `buster` là phiên bản
- * app (`__APP_VERSION__`, khai báo ở `vite.config.ts`) — đổi phiên bản sẽ bỏ
- * qua cache cũ đã persist thay vì cố phục hồi dữ liệu có thể không còn khớp
- * hình dạng mới. Truy vấn nào còn dữ liệu thì được giữ trên máy, kể cả khi vừa tải lại bị lỗi
- * (`shouldKeepQuery`). Route: `#/login`, `#/home` (trang chủ), `#/swipe` (vuốt thẻ),
+ * `PersistQueryClientProvider` bọc toàn bộ cây và khôi phục dữ liệu đã lưu trên máy. App lên phiên bản mới
+ * vẫn giữ dữ liệu đó, chỉ bỏ khi dữ liệu đổi trường (`SAVED_DATA_VERSION`, P47 PLAN-Y11.md). Truy vấn nào
+ * còn dữ liệu thì được giữ trên máy, kể cả khi vừa tải lại bị lỗi (`shouldKeepQuery`).
+ *
+ * Route: `#/login`, `#/home` (trang chủ), `#/swipe` (vuốt thẻ),
  * `#/search`, `#/favorites`, `#/categories/:id` (danh sách tạm — P9), `#/nearby` (bản đồ và danh
  * sách — P9 PLAN-Y4.md), `#/settings`, `#/settings/tags`, `#/settings/categories` (2 trang này chỉ admin vào
  * được, người khác bị chuyển về `#/settings` — P13 PLAN-SELFHOST-2A.md),
@@ -90,15 +82,7 @@ function authed(element: ReactNode): React.JSX.Element {
 export function App(): React.JSX.Element {
   return (
     <IonApp>
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister,
-          maxAge: PERSIST_MAX_AGE_MS,
-          buster: __APP_VERSION__,
-          dehydrateOptions: { shouldDehydrateQuery: shouldKeepQuery },
-        }}
-      >
+      <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <AuthProvider>
           <ConnectionProvider check={checkAppConnection}>
             <PlaceScopeProvider>
