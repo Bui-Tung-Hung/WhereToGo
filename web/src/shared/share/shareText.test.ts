@@ -54,4 +54,43 @@ describe('shareText', () => {
 
     await expect(shareText('Phở Thìn')).rejects.toThrow('bị chặn');
   });
+
+  describe('bấm "Gửi" hai lần', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('S8. bảng đang mở, bấm lại sau 1 giây: bỏ qua, không chép', async () => {
+      let closeSheet: () => void = () => undefined;
+      share.mockReturnValueOnce(new Promise((resolve) => (closeSheet = resolve)));
+      const first = shareText('Phở Thìn');
+      vi.advanceTimersByTime(1_000);
+
+      await expect(shareText('Phở Thìn')).resolves.toBe('cancelled');
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(writeText).not.toHaveBeenCalled();
+
+      closeSheet();
+      await expect(first).resolves.toBe('shared');
+    });
+
+    it.each([
+      ['gửi xong', () => Promise.resolve()],
+      ['người dùng đóng', () => Promise.reject(new DOMException('đóng', 'AbortError'))],
+    ])('S8. bảng đã đóng (%s) thì bấm lại mở bảng mới ngay', async (_case, firstResult) => {
+      share.mockImplementationOnce(firstResult);
+      await shareText('Phở Thìn');
+
+      await expect(shareText('Phở Thìn')).resolves.toBe('shared');
+      expect(share).toHaveBeenCalledTimes(2);
+    });
+
+    it('S8. máy không báo lại là bảng đã đóng: sau 3 giây vẫn gửi được', async () => {
+      share.mockReturnValueOnce(new Promise(() => undefined));
+      void shareText('Phở Thìn');
+      vi.advanceTimersByTime(3_000);
+
+      await expect(shareText('Phở Thìn')).resolves.toBe('shared');
+      expect(share).toHaveBeenCalledTimes(2);
+    });
+  });
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ServerUnreachableError } from '../../lib/errors';
 import type { ConnectionStatus } from './checkConnection';
 import { ConnectionContext } from './connectionContext';
+import { createFailedReadReloader } from './failedReadReloader';
 
 /** Đang không bình thường thì cứ chừng này kiểm lại một lần (P30 PLAN-Y11.md). */
 const RECHECK_INTERVAL_MS = 30_000;
@@ -17,7 +18,8 @@ export interface ConnectionProviderProps {
  * Giữ tình trạng kết nối cho cả app (P28–P31 PLAN-Y11.md). Kiểm khi mở app, khi quay lại app, khi điện
  * thoại có mạng lại hoặc mất mạng, khi một lần tải hay lưu không gọi được máy chủ, và mỗi 30 giây trong
  * lúc không bình thường mà app đang hiện. Nhiều nơi cùng yêu cầu thì chỉ kiểm một lần. Vừa trở lại bình
- * thường thì tải lại dữ liệu; đang bình thường mà kiểm vẫn bình thường thì không, để không lặp vô hạn.
+ * thường thì tải lại mọi dữ liệu; đang bình thường mà kiểm vẫn bình thường thì chỉ tải lại phần bị lỗi, mỗi
+ * phần cách nhau ít nhất 30 giây (P50).
  */
 export function ConnectionProvider({
   check,
@@ -29,6 +31,7 @@ export function ConnectionProvider({
   );
   const lastStatusRef = useRef(status);
   const runningCheckRef = useRef<Promise<ConnectionStatus> | null>(null);
+  const reloader = useMemo(() => createFailedReadReloader(queryClient), [queryClient]);
 
   const recheck = useCallback((): Promise<ConnectionStatus> => {
     async function runCheck(): Promise<ConnectionStatus> {
@@ -40,12 +43,16 @@ export function ConnectionProvider({
       setStatus(nextStatus);
       if (hasRecovered) {
         void queryClient.invalidateQueries();
+      } else if (nextStatus === 'online') {
+        reloader.reload();
+      } else {
+        reloader.cancel();
       }
       return nextStatus;
     }
     runningCheckRef.current ??= runCheck();
     return runningCheckRef.current;
-  }, [check, queryClient]);
+  }, [check, queryClient, reloader]);
 
   useEffect(() => {
     function recheckWhenVisible(): void {
@@ -80,8 +87,9 @@ export function ConnectionProvider({
       document.removeEventListener('visibilitychange', recheckWhenVisible);
       stopWatchingQueries();
       stopWatchingMutations();
+      reloader.cancel();
     };
-  }, [recheck, queryClient]);
+  }, [recheck, queryClient, reloader]);
 
   useEffect(() => {
     if (status === 'online') {

@@ -75,6 +75,7 @@ import {
 } from './placeSchema';
 import type { PhotoUploadProgress, SavePlaceResult } from './placeService';
 import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
+import { SinglePlaceLoadState } from './SinglePlaceLoadState';
 import type { PlaceStatus } from './types';
 import { usePlaceFormPhotos } from './usePlaceFormPhotos';
 import { useScrollToFirstError } from './useScrollToFirstError';
@@ -470,14 +471,13 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   /** Nội dung trang báo thay cho form (P6, P16 PLAN-SELFHOST-2C.md); `null` khi hiện form. */
   function renderBlockedMessage(): React.JSX.Element | null {
     if (needsExistingPlace && !hasInitializedEdit) {
-      return existingPlaceQuery.isError ? (
-        <EmptyState
-          icon={alertCircleOutline}
-          title="Không tải được địa điểm"
-          message={toUserMessage(existingPlaceQuery.error)}
-        />
-      ) : (
+      return loadedPlace ? (
         <p className="wtg-caption">Đang tải…</p>
+      ) : (
+        <SinglePlaceLoadState
+          error={existingPlaceQuery.error}
+          onRetry={() => void existingPlaceQuery.refetch()}
+        />
       );
     }
     if (!needsExistingPlace || !loadedPlace || role === undefined || canEditLoaded) {

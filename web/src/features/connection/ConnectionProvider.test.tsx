@@ -1,6 +1,7 @@
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../app/queryClient';
 import { ApiError, ServerUnreachableError } from '../../lib/errors';
 import type { ConnectionStatus } from './checkConnection';
 import { ConnectionProvider } from './ConnectionProvider';
@@ -22,6 +23,25 @@ async function renderProvider(firstStatus: ConnectionStatus) {
   });
   await act(() => vi.advanceTimersByTimeAsync(0));
   return { check, client, invalidate, result };
+}
+
+/**
+ * Vẽ provider cùng một trang đang dùng truy vấn `queryFn`. Dùng `QueryClient` thật của app: mặc định của
+ * thư viện tự thử lại 3 lần, nên không có P50 thì test vẫn đạt.
+ */
+async function renderPage(queryFn: () => Promise<unknown>) {
+  const check = vi.fn<() => Promise<ConnectionStatus>>().mockResolvedValue('online');
+  const client = createQueryClient();
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  const { result } = renderHook(() => useQuery({ queryKey: ['places'], queryFn }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <ConnectionProvider check={check}>{children}</ConnectionProvider>
+      </QueryClientProvider>
+    ),
+  });
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  return { check, invalidate, result };
 }
 
 async function wait(ms: number): Promise<void> {
@@ -145,5 +165,34 @@ describe('ConnectionProvider', () => {
     await act(() => result.current.recheck());
     expect(check).toHaveBeenCalledTimes(3);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('C6. tải lỗi một lần mà máy chủ vẫn chạy thì tự có dữ liệu', async () => {
+    const queryFn = vi.fn<() => Promise<unknown>>().mockResolvedValue(['quan-1']);
+    queryFn.mockRejectedValueOnce(new ServerUnreachableError());
+    const { invalidate, result } = await renderPage(queryFn);
+    await wait(1);
+    expect(result.current.data).toEqual(['quan-1']);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('C6. đang hẹn giờ tải lại mà máy chủ nghỉ thì thôi, chạy lại thì tải', async () => {
+    const queryFn = vi.fn<() => Promise<unknown>>().mockRejectedValue(new ServerUnreachableError());
+    const { check, result } = await renderPage(queryFn);
+    await wait(1);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+
+    check.mockResolvedValue('server_down');
+    window.dispatchEvent(new Event('online'));
+    await wait(0);
+    await wait(2 * INTERVAL_MS);
+    expect(queryFn).toHaveBeenCalledTimes(2);
+
+    queryFn.mockResolvedValue(['quan-1']);
+    check.mockResolvedValue('online');
+    await wait(INTERVAL_MS);
+    await wait(1);
+    expect(result.current.data).toEqual(['quan-1']);
   });
 });

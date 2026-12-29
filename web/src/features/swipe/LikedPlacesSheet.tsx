@@ -20,7 +20,10 @@ export interface LikedPlacesSheetProps {
   onOpenInfo: (placeId: string) => void;
 }
 
-/** Bảng trượt lên "Đã thích N quán" của trang Vuốt (P10 PLAN-Y11.md). */
+/**
+ * Bảng trượt lên "Đã thích N quán" của trang Vuốt (P10 PLAN-Y11.md). Đang mở mà không còn quán nào, ví dụ
+ * lượt thích duy nhất không lưu được, thì tự đóng (P52).
+ */
 export function LikedPlacesSheet({
   isOpen,
   places,
@@ -38,7 +41,7 @@ export function LikedPlacesSheet({
     <IonModal
       ref={modalRef}
       className="wtg-theme-swipe wtg-liked-sheet"
-      isOpen={isOpen}
+      isOpen={isOpen && places.length > 0}
       onDidDismiss={onDidDismiss}
       breakpoints={[0, 0.6, 1]}
       initialBreakpoint={0.6}

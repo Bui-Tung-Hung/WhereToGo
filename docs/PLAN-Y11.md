@@ -183,6 +183,19 @@ Dấu này có lý do: dữ liệu cũ thiếu trường mới có thể làm ap
 | P48 | Máy đang ở bản 0.15.1 trở về trước | Lên 0.16.1 thì mất danh sách đã lưu thêm một lần cuối, có lại khi mở app lúc máy chủ chạy. Bản sau này có đổi trường cũng vậy; khi đó kế hoạch của bản ấy phải ghi rõ |
 | P49 | Quên đổi dấu khi thêm trường | Test SV1 nhắc: thêm, bớt, đổi tên trường của dữ liệu đã lưu thì typecheck và test đỏ cho tới khi ghi danh sách trường mới dưới một dấu mới. Không được sửa chuỗi của dấu cũ; câu báo lỗi và chú thích của test nói rõ điều này. Test không bắt được trường giữ tên nhưng đổi kiểu; phần này ghi ở chú thích của hằng số |
 
+### 1.8 Sửa sau REVIEW (web 0.16.2)
+
+REVIEW (2026-12-28) thấy 12 chỗ lệch chưa ghi (danh sách ở mục Kết quả). User chọn sửa lệch 1–4, các chỗ còn lại để nguyên.
+
+| # | Hạng mục | Mặc định |
+|---|---|---|
+| P50 | Tải lỗi mà máy chủ vẫn chạy (lệch 1) | Một lần tải quá 10 giây hoặc bị lỗi 502, 504, app kiểm máy chủ thấy vẫn bình thường: app tự tải lại phần bị lỗi ngay. Vẫn lỗi thì mỗi phần cứ 30 giây tải lại một lần, chỉ khi app đang hiện, tới khi được. Trang đang hiện dữ liệu cũ thì vẫn hiện dữ liệu cũ trong lúc đó. Trang chưa có gì để xem thì hiện vòng quay hoặc "Đang tải…", lỗi nữa mới hiện lại câu báo và nút "Thử lại". P36 không đổi: vẫn không thử thêm trong cùng một lần tải, để lúc máy chủ nghỉ thì báo sớm |
+| P51 | Mở quán chưa lưu trên máy lúc mất mạng hoặc máy chủ nghỉ (lệch 2) | Trang chi tiết, trang sửa và trang đề xuất sửa có dòng báo của P32 ở đầu trang. Bên dưới ghi "Quán này chưa lưu trên máy này", kèm "Có mạng lại thì app tự tải." hoặc "Máy chủ chạy lại thì app tự tải."; máy chủ nghỉ thì có thêm nút "Thử lại". Báo ngay, không chờ lần tải đang dở. Trang sửa và trang đề xuất sửa có thêm nút "Thử lại" khi tải lỗi, như trang chi tiết |
+| P52 | Bảng "Đã thích N quán" hết quán khi đang mở (lệch 3) | Bảng tự đóng. Câu báo lỗi lưu lượt vuốt vẫn hiện như cũ. Còn ít nhất một quán thì bảng vẫn mở |
+| P53 | Bấm "Gửi" lần nữa khi bảng chia sẻ đang mở (lệch 4) | Trong 3 giây từ lần bấm trước mà bảng chưa đóng thì bỏ qua: không chép, không báo gì. Bảng đã đóng thì bấm lại là gửi ngay. Quá 3 giây thì làm như P20, để máy nào không báo lại là bảng đã đóng thì nút "Gửi" vẫn dùng được |
+
+Cách sửa P50 đã chạy thử ngoài repo với các file thật: lỗi một lần thì có dữ liệu ngay sau lần kiểm; lỗi liên tục 5 phút thì mỗi phần tải 11–12 lần; lúc máy chủ nghỉ hoặc app ẩn thì không tải thêm; các test có sẵn của `ConnectionProvider` vẫn đạt.
+
 ---
 
 ## 2. Database
@@ -298,6 +311,32 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 
 `__APP_VERSION__` vẫn dùng ở trang Cài đặt. Không đổi khoá IndexedDB, không đổi cách đăng xuất xoá dữ liệu.
 
+### 3.8 P50–P53 (web 0.16.2)
+
+| File | Việc |
+|---|---|
+| `connection/failedReadReloader.ts` (mới) | `createFailedReadReloader(queryClient)` trả `{ reload, cancel }` (P50). `reload()`: app đang ẩn thì thôi; tìm truy vấn `type: 'active'`, `fetchStatus: 'idle'`, `state.error` là `ServerUnreachableError`. Truy vấn chưa được tự tải lại trong 30 giây gần nhất thì ghi giờ (`WeakMap<Query, number>`) và gọi `queryClient.refetchQueries({ predicate }, { cancelRefetch: false })` một lần cho cả nhóm; còn truy vấn chưa tới hạn thì đặt một hẹn giờ gọi lại `reload()` đúng lúc truy vấn gần nhất tới hạn. Mỗi lần `reload()` xoá hẹn giờ cũ trước. `cancel()` xoá hẹn giờ. Khoảng 30 giây là hằng số trong file |
+| `connection/ConnectionProvider.tsx` | Tạo bộ tải lại một lần bằng `useMemo` theo `queryClient`. Trong `runCheck`: vừa trở lại bình thường thì `invalidateQueries()` như cũ; vốn đang bình thường và kiểm vẫn bình thường thì `reloader.reload()`; không bình thường thì `reloader.cancel()`. Hàm dọn của `useEffect` gọi `reloader.cancel()`. Sửa chú thích đầu component: đang bình thường mà kiểm vẫn bình thường thì chỉ tải lại phần bị lỗi, mỗi phần cách nhau ít nhất 30 giây |
+| `app/queryClient.ts` | Chỉ sửa chú thích của `isRetryableError`: `ConnectionProvider` tự kiểm rồi tải lại, cả khi máy chủ vẫn chạy (P36, P50) |
+| `connection/connectionText.ts` | Thêm `UNSAVED_PLACE_TITLE` và `UNSAVED_PLACE_TEXT` (kiểu `ProblemText`) với các câu của P51 |
+| `places/SinglePlaceLoadState.tsx` (mới) | Hiện thay cho một quán chưa có trên máy (P51). Props: `error: unknown` (`null` là đang tải), `onRetry: () => void`. Tự lấy `status`, `recheck` từ `useConnection()`. Bảng câu ở dưới |
+| `places/PlaceDetailPage.tsx` | Gộp hai nhánh `isLoading` và `!place` thành một nhánh `!place`, vẫn trả `IonPage` ngay trong file này (P23 `PLAN-SELFHOST-2C.md`). `IonContent` bỏ lớp `ion-padding`, bên trong là `<ConnectionBanner />` rồi `<div className="ion-padding">`. Đang tải (`placeQuery.isPending`) hoặc lỗi là `ServerUnreachableError` thì vẽ `SinglePlaceLoadState` với `error={placeQuery.error}`, `onRetry` là `placeQuery.refetch()`; còn lại giữ "Không tìm thấy địa điểm". Bỏ `retryLoad` và `useConnection` vì hết dùng; `ServerUnreachableError`, `EmptyState`, `alertCircleOutline`, `toUserMessage` vẫn dùng |
+| `places/PlaceFormMessagePage.tsx` | `IonContent` bỏ lớp `ion-padding`, bên trong là `<ConnectionBanner />` rồi `<div className="ion-padding">{children}</div>` |
+| `places/PlaceFormPage.tsx` | Trong `renderBlockedMessage`, nhánh chưa nạp xong form: đã có dữ liệu quán thì "Đang tải…", chưa có thì `SinglePlaceLoadState` với lỗi và `refetch` của `existingPlaceQuery` |
+| `swipe/LikedPlacesSheet.tsx` | `isOpen={isOpen && places.length > 0}` (P52). `SwipePage.tsx` không đổi: bảng đóng xong thì `onDidDismiss` đặt lại `isLikedOpen` như cũ. Trong khoảng 0,3 giây trượt xuống, bảng có thể kịp ghi số 0 |
+| `shared/share/shareText.ts` | Biến của module giữ giờ mở bảng chia sẻ, đặt ngay trước `navigator.share`, xoá trong `finally`. Đầu hàm: biến còn giá trị và `Date.now()` trừ giờ đó nhỏ hơn 3000 thì trả `'cancelled'` (P53). Không dựa vào tên lỗi, vì iOS cũ và mới trả hai tên khác nhau. Sửa chú thích của `ShareOutcome`: `cancelled` gồm cả trường hợp bảng đang mở. `useSharePlaces.ts` không đổi |
+
+`SinglePlaceLoadState` vẽ theo bảng này, xét từ trên xuống:
+
+| Tình trạng | Lỗi | Hiện |
+|---|---|---|
+| Mất mạng | Đang tải, hoặc `ServerUnreachableError` | Biểu tượng `cloudOfflineOutline`, "Quán này chưa lưu trên máy này", "Có mạng lại thì app tự tải.", không có nút |
+| Máy chủ nghỉ | Như trên | Như trên, câu "Máy chủ chạy lại thì app tự tải.", nút "Thử lại" gọi `recheck()` |
+| Bất kỳ | Đang tải | "Đang tải…" như hiện nay |
+| Bất kỳ | Có lỗi | Biểu tượng `alertCircleOutline`, "Không tải được địa điểm", câu của `toUserMessage(error)`, nút "Thử lại" gọi `onRetry` |
+
+Không đổi trường nào của dữ liệu đã lưu, nên `SAVED_DATA_VERSION` giữ `0.16.0` và máy đang dùng 0.16.1 không mất dữ liệu.
+
 ---
 
 ## 4. Test tự động
@@ -365,6 +404,16 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 |---|---|---|
 | SV1 | `app/savedDataVersion.test.ts` (mới) | Danh sách trường của mọi kiểu được lưu, mỗi kiểu là một `Record<keyof T, true>` nên thiếu hoặc thừa trường là typecheck đỏ: `PlaceWithRelations`, `PhotoRef`, `TimeRange`, `Category`, `Tag`, `Visit`, `AppUser`, `PendingPlaceSummary`, `DeletedPlaceSummary`, `ProposalDetail`, `PlaceVersionDetail`, `PlacePayload`, `PlacePayloadPhoto`, `AuditLogEntry`; riêng `Weekday` là union nên dùng `Record<Weekday, true>`. Bản tóm tắt của đề xuất và phiên bản đã nằm trong kiểu chi tiết; `my-role` và `user-labels` không có trường. Test ghép tên kiểu và tên trường đã xếp thứ tự thành một chuỗi, rồi so với chuỗi đã ghi dưới khoá `SAVED_DATA_VERSION`; khoá chưa có hoặc chuỗi khác thì đỏ, kèm câu nhắc: đổi `SAVED_DATA_VERSION` và thêm khoá mới, không sửa chuỗi của khoá cũ |
 | SV2 | `queryClient.test.ts` | Bộ nhớ giả thay `idb-keyval` (`vi.mock`). `vi.stubGlobal('__APP_VERSION__', '1.0.0')`, `createPersistOptions()`, `persistQueryClientSave`; đổi thành `'2.0.0'`, gọi lại `createPersistOptions()`, `persistQueryClientRestore` vào `QueryClient` mới → còn dữ liệu, chuỗi đã lưu có `buster` là `0.16.0`. Sửa `buster` trong chuỗi đã lưu thành `0.15.1` → bỏ, và bản lưu bị xoá |
+
+### 4.4 P50–P53 (web 0.16.2)
+
+| # | File | Kiểm |
+|---|---|---|
+| C5 | `connection/failedReadReloader.test.ts` (mới) | Đồng hồ giả, `createQueryClient()`, truy vấn đang có người dùng (`QueryObserver`). Lỗi `ServerUnreachableError` → gọi `reload()` thì tải lại ngay một lần; gọi `reload()` thêm lần nữa trong 30 giây thì không tải, đúng 30 giây thì tự tải. Hai truy vấn lỗi lệch giờ → truy vấn sau vẫn được tải ngay. Truy vấn đang tốt, đang tải, lỗi khác (`ApiError`), hoặc không ai dùng → không tải. App ẩn → không tải. `cancel()` → hẹn giờ không chạy |
+| C6 | `ConnectionProvider.test.tsx` | Có một `useQuery` đang gắn trên trang; dùng `createQueryClient()` thay cho `new QueryClient()`, vì mặc định của thư viện tự thử lại 3 lần nên test sẽ đạt cả khi chưa có P50. Đang bình thường, tải lỗi `ServerUnreachableError` một lần rồi tốt → có dữ liệu mà không cần bấm gì, `invalidateQueries` không được gọi. Lỗi hai lần lúc bình thường (đã có hẹn giờ), rồi kiểm ra `server_down`, chạy thêm 60 giây → số lần tải không đổi; về bình thường thì tải lại. Các ca C2, C3 giữ nguyên |
+| N3 | `places/SinglePlaceLoadState.test.tsx` (mới) | Từng dòng của bảng ở mục 3.8: đúng câu, đúng nút; "Thử lại" lúc máy chủ nghỉ gọi `recheck` và không gọi `onRetry`, lúc bình thường thì ngược lại; mất mạng mà lỗi là `ApiError` thì vẫn là "Không tải được địa điểm" |
+| V7 | `swipe/LikedPlacesSheet.test.tsx` (mới) | Thay `IonModal` bằng thẻ thường chỉ ghi lại `isOpen` (như cách `OpeningHoursEditor.test.tsx` thay `IonToggle`), không vẽ phần bên trong. `isOpen` và có quán → mở; danh sách về rỗng → đóng; `isOpen` là `false` → đóng |
+| S8 | `shareText.test.ts` | Lần gửi đầu chưa xong, gọi lần hai sau 1 giây → `cancelled`, `navigator.share` chỉ được gọi một lần, không chép. Lần đầu xong rồi (gửi được hoặc người dùng đóng) → gọi lại thì mở bảng mới. Lần đầu không bao giờ xong, gọi lại sau đúng 3000 ms → vẫn gọi `navigator.share` |
 
 ---
 
@@ -468,6 +517,24 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
    1. Mở app, chờ 20 giây (app tự tải bản mới), tắt hẳn app. Mở lại: Cài đặt ghi 0.16.1 và **vẫn còn quán**. Còn số cũ thì tắt, mở thêm một lần.
    2. Làm tiếp các bước 4–8 của mục 5.2, bước 8. Bước nào đã báo đạt ở lần 1 thì không phải làm lại.
 
+### 5.2c Sửa sau REVIEW (web 0.16.2)
+
+1. Viết code, test; chạy kiểm cục bộ như mục 5.1, bước 1.
+2. Kiểm trong trình duyệt với máy chủ giả lập, khổ 428 × 926, chặn mọi lệnh ghi:
+
+   | # | Kiểm | Mong đợi |
+   |---|---|---|
+   | K33 | Máy chưa lưu gì, lần tải danh sách quán đầu tiên bị 504, việc kiểm máy chủ vẫn tốt, lần tải sau tốt. Làm lại khi máy đã lưu 9 quán và lần tải sau có thêm một quán giả | Quán tự hiện, không phải bấm gì. Lần hai: quán giả tự có thêm |
+   | K34 | Như K33 nhưng danh sách quán lỗi mãi trong 2 phút | "Không tải được dữ liệu" và nút "Thử lại", trong lúc đang tự tải lại thì là vòng quay; mỗi phần tải lại nhiều nhất một lần mỗi 30 giây, không tính lần tự bấm |
+   | K35 | Mở trang chi tiết, trang sửa, trang đề xuất sửa của một quán chưa lưu trên máy: lúc mất mạng, lúc máy chủ nghỉ; rồi cho bình thường lại | Dòng báo ở đầu trang và câu của P51; bình thường lại thì quán tự hiện, không bị màn hình đen |
+   | K36 | Như K35 nhưng quán đã lưu trên máy; và mở một mã quán không có thật lúc bình thường | Như 0.16.1: vẫn xem được, có dòng báo; mã không có thật thì "Không tìm thấy địa điểm" |
+   | K37 | Vuốt: thích một quán, mở bảng, lượt thích bị lỗi; làm lại với hai quán mà chỉ một lượt lỗi | Bảng tự đóng, có câu báo lỗi, bấm vuốt tiếp được; lần hai bảng vẫn mở và còn một quán |
+   | K38 | Bảng chia sẻ giả: bấm "Gửi" hai lần nhanh; đóng bảng rồi bấm lại | Chỉ mở một lần, không chép, không có câu "Đã chép"; bấm lại thì mở được |
+   | K39 | Dòng báo và câu của P51 ở chế độ sáng, chế độ tối, khổ 375 × 667 | Đọc được, dòng báo sát hai mép màn hình như ở trang chi tiết bình thường |
+
+3. `[USER]` commit, push. Claude kiểm ci, deploy-web, Pages 0.16.2.
+4. `[USER]` thử trên iPhone, không chặn việc đóng đợt: mở một quán, bấm "Gửi" hai lần thật nhanh, đóng bảng chia sẻ rồi bấm "Gửi" lại. Mong đợi: không có câu "Đã chép", và lần bấm sau vẫn mở được bảng. Đây là chỗ duy nhất không thử được từ máy Windows.
+
 ---
 
 ## 6. Rủi ro và cách xử lý
@@ -489,6 +556,9 @@ Mọi chỗ còn lại đang dùng `useOnlineStatus` giữ như cũ (P42): `AddP
 | `PlaceFormPage.tsx` đang 765 dòng, vượt mức nên có | Chỉ thêm phần nối; phần mới nằm ở file riêng |
 | Phải quay lại bản cũ | Hai chặng là hai commit riêng, chỉ đổi web. Quay lại một commit là đủ |
 | Chỉnh giờ bằng tay rồi mới bấm thêm một nút (P45) | Giờ chỉnh tay bị thay, vì app không phân biệt được với giờ sai của quán cũ. Giờ mới hiện ngay trên thanh kéo nên người dùng thấy được; bấm Huỷ thì không lưu gì |
+| Máy chủ chạy nhưng luôn trả lời chậm hơn 10 giây (P50) | Mỗi phần chỉ tải lại một lần mỗi 30 giây, lúc app đang hiện, nên không dồn thêm nhiều việc cho laptop |
+| Lần tải lại danh sách quán vừa lỗi, người dùng bấm sao ngay sau đó (P50) | Thư viện coi danh sách là vừa cập nhật nên app thôi tự tải lại phần đó; lần mở trang hoặc quay lại app sau 30 giây thì tải như thường. Chấp nhận, vì dữ liệu cũ vẫn xem được |
+| iPhone không báo lại là bảng chia sẻ đã đóng (P53) | Chỉ bỏ qua lần bấm trong 3 giây đầu; sau đó nút "Gửi" chạy như cũ |
 
 ---
 
@@ -552,6 +622,18 @@ SỬA SAU GATE B LẦN 1 (web 0.16.1)
 30h. [GATE B, lần 2] [USER] Mục 5.2b, bước 6. Không đạt thì dừng, quay về PLAN.
 
 31. Claude ghi mục Kết quả của file này; đánh dấu 5 mục đợt đầu của Y11 đã hoàn thành trong docs/DESIGN-IDEAS-2026-12.md (không git add file đó); git add docs/PLAN-Y11.md; [USER] commit, push. Claude cập nhật ghi nhớ.
+
+SỬA SAU REVIEW (web 0.16.2)
+32. (P50) connection/failedReadReloader.ts (test C5), ConnectionProvider.tsx (test C6); chú thích trong app/queryClient.ts.
+33. (P51) connection/connectionText.ts; places/SinglePlaceLoadState.tsx (test N3), PlaceDetailPage.tsx, PlaceFormMessagePage.tsx, PlaceFormPage.tsx.
+34. (P52) swipe/LikedPlacesSheet.tsx (test V7).
+35. (P53) shared/share/shareText.ts (test S8).
+36. Đổi phiên bản web 0.16.2 (package.json dòng 3, package-lock.json dòng 3 và 9).
+37. Chạy lại mục 10.
+38. Kiểm trong trình duyệt K33–K39 (mục 5.2c); không ghi dữ liệu.
+39. Claude ghi kết quả 32–38 vào mục Kết quả; git add các file của phần này và file này; [USER] commit, push một lần.
+40. Claude kiểm ci, deploy-web, Pages 0.16.2; đỏ thì dừng. Báo trong chat và cập nhật ghi nhớ. Đợt Y11 đầu tiên đóng.
+41. [USER] Thử trên iPhone (mục 5.2c, bước 4); không chặn mục 40. Không đạt thì quay về PLAN.
 ```
 
 ---
@@ -590,6 +672,14 @@ Sửa sau GATE B lần 1 (web 0.16.1):
 - Kiểm thêm trước GATE B lần 2: lấy bản 0.16.0 và 0.16.1 thật từ GitHub Pages, chạy lần lượt trên máy Windows với máy chủ giả lập im lặng. Lên 0.16.1 rồi mở lại vẫn đủ 9 quán.
 - Mục 30h, GATE B lần 2 trên iPhone, laptop tắt thật (2026-12-28): user báo bước 1–5 đúng hết: app lên 0.16.1 vẫn còn quán, có dòng báo, không vuốt được, mở lại vẫn còn quán, bấm Lưu thì báo máy chủ nghỉ và giữ form. Máy chủ ngừng khoảng 2 phút rưỡi trong lần thử này. Bật laptop lại, user báo bước 6–8 cũng đúng: dòng báo tự mất, dán link quán đã có thì thấy lời nhắc trùng, chọn hai nút giờ ra hai khung giờ (mục 14h), chế độ máy bay thì ghi "Đang offline". GATE B đạt.
 
+Sửa sau REVIEW (web 0.16.2):
+
+- Mục 32–36: làm đúng mục 3.8, không lệch. Cố ý làm sai hai kiểu ở P50 (không tải lại phần lỗi; không bỏ hẹn giờ khi máy chủ nghỉ) đều bị test C6 bắt.
+- Mục 37: các bước như mục 10 đều đạt, vitest 807 test.
+- Mục 38: K33–K39 đạt, chặn mọi lệnh ghi, database không đổi. K33: quán tự hiện khoảng 0,2 giây sau lần lỗi đầu. K34: danh sách lỗi mãi trong 2 phút thì được tải ở giây 1,5; 1,7; 31,7; 61,7; 91,7; 121,7.
+- Soát chéo code với kế hoạch: ba lượt độc lập (từng câu của kế hoạch; tải lại lặp hoặc sót; các trang, bảng vừa thích, nút Gửi), không thấy chỗ lệch hay lỗi nào.
+- Mở app thẳng vào trang của một quán đã lưu lúc mất mạng hoặc máy chủ nghỉ: câu "Quán này chưa lưu trên máy này" nháy khoảng 0,1 giây trong lúc app đọc dữ liệu đã lưu, rồi quán hiện ra. Bản 0.16.1 cũng nháy như vậy, khoảng 0,15 giây, với câu "Không tìm thấy địa điểm". Mở quán từ trong app thì không nháy. Chưa sửa.
+
 **Khác với kế hoạch.**
 
 - P29, K18: app đang mở sẵn mà laptop mới tắt, và máy chủ im lặng, thì dòng báo hiện sau khoảng 18 giây kể từ lần tải kế tiếp (10 giây hạn đọc cộng 8 giây kiểm); kế hoạch ghi chậm nhất 13 giây. Khi mở app hoặc quay lại app thì 8–9 giây. Đã báo user, không sửa.
@@ -609,3 +699,18 @@ Sửa sau GATE B lần 1 (web 0.16.1):
 **Lỗi có sẵn, tìm ra khi kiểm, chưa sửa.**
 
 - Lượt vuốt bị lỗi ngay lúc thẻ đang bay thì dấu "HỨNG THÚ" còn dính trên thẻ tới lần kéo sau (`SwipeCard.tsx`). Chỉ sai hình hiển thị.
+
+**REVIEW (2026-12-28): `IMPLEMENTATION DEVIATES FROM PLAN`, thêm 12 chỗ lệch ngoài danh sách trên.** Không chỗ nào làm mất dữ liệu. User chọn sửa 1–4, các chỗ còn lại để nguyên.
+
+1. P31, P36: một lần tải quá 10 giây hoặc bị 502, 504 mà việc kiểm vẫn thấy máy chủ bình thường thì app không tự tải lại. Code đúng P36, nhưng P36 không tính tới trường hợp này. Sửa ở P50.
+2. P32: trang chi tiết và trang sửa của quán chưa lưu trên máy không có dòng báo; mất mạng mà vẫn ghi "Máy chủ có thể đang nghỉ". Sửa ở P51.
+3. P7, P10: lượt thích duy nhất bị lỗi lúc bảng đang mở thì bảng ghi "Đã thích 0 quán" và trống. Sửa ở P52.
+4. P20: bấm "Gửi" hai lần nhanh thì app chép tin và báo "Đã chép" trong lúc bảng chia sẻ đang mở. Sửa ở P53.
+5. P15, P18: danh sách chỉ có một quán gửi được thì màn hình ghi số 1, tin nhắn không có số.
+6. P21: quán tên đúng một từ "Cafe" hoặc "Coffee" được tính là hai từ ("cà phê"), nên vẫn bị nhắc trùng khi thiếu vị trí.
+7. P42: chưa có quán nào mà máy chủ nghỉ thì trang Vuốt ẩn nút "Thêm địa điểm"; nút ＋ ở trang chủ vẫn còn.
+8. Test E5 không kiểm được ý "nút bấm lại được": bỏ dòng mở lại nút thì test vẫn đạt. Code đúng.
+9. Test SV1 so một danh sách chuỗi, kế hoạch ghi một chuỗi ghép.
+10. Mục 3.2: `swipe.css` có thêm màu cho nút viền lúc hết thẻ.
+11. Mục 3.5: `connectionText.ts` chứa thêm câu của P33.
+12. Mục 3.6: `hourPresets.ts` dùng thêm hàm `timeToMinutes`.

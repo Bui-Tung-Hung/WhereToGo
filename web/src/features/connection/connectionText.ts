@@ -29,3 +29,10 @@ export const MAPS_LINK_SERVER_DOWN_TEXT = 'Máy chủ đang nghỉ, chưa đọc
 export const NO_SAVED_PLACES_TITLE = 'Máy chủ đang nghỉ';
 export const NO_SAVED_PLACES_TEXT =
   'Máy này chưa lưu danh sách quán nào. App tự thử lại khi máy chủ chạy.';
+
+/** Mở một quán chưa lưu trên máy này lúc mất mạng hoặc máy chủ nghỉ (P51). */
+export const UNSAVED_PLACE_TITLE = 'Quán này chưa lưu trên máy này';
+export const UNSAVED_PLACE_TEXT: ProblemText = {
+  offline: 'Có mạng lại thì app tự tải.',
+  server_down: 'Máy chủ chạy lại thì app tự tải.',
+};

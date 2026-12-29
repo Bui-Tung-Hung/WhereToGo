@@ -33,7 +33,8 @@ export const SAVED_DATA_VERSION = '0.16.0';
 /**
  * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, lỗi 4xx từ API
  * (dữ liệu/yêu cầu sai, thử lại vô ích), hoặc không gọi được máy chủ
- * (`ConnectionProvider` tự kiểm và tải lại khi máy chủ chạy — P36 PLAN-Y11.md).
+ * (`ConnectionProvider` tự kiểm rồi tải lại, cả khi máy chủ vẫn chạy — P36,
+ * P50 PLAN-Y11.md).
  */
 function isRetryableError(error: unknown): boolean {
   if (error instanceof AuthRequiredError || error instanceof ServerUnreachableError) {

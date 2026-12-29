@@ -33,7 +33,6 @@ import { useAuth } from '../auth/useAuth';
 import { useCategories } from '../categories/categoryQueries';
 import { resolvePlaceCategories } from '../categories/categoryRules';
 import { ConnectionBanner } from '../connection/ConnectionBanner';
-import { useConnection } from '../connection/useConnection';
 import { OpeningHoursView } from '../opening-hours/OpeningHoursView';
 import { PhotoGallery } from '../photos/PhotoGallery';
 import { PlaceProposalActions } from '../proposals/PlaceProposalActions';
@@ -51,6 +50,7 @@ import { PlaceFacetLines } from './PlaceFacetLines';
 import { PersonalStateSheet } from './PersonalStateSheet';
 import { usePlace, useSetFavorite } from './placeQueries';
 import { ReviewStatusBadge } from './ReviewStatusBadge';
+import { SinglePlaceLoadState } from './SinglePlaceLoadState';
 import type { PlaceWithRelations } from './types';
 import { usePlaceDistance } from './usePlaceDistance';
 
@@ -67,13 +67,12 @@ const ERROR_TOAST_MS = 2500;
  * sửa được quán) hoặc "Sửa đánh giá" (người khác, mở sheet phần riêng — P16 PLAN-SELFHOST-2A.md). Quán
  * đã xoá mềm (chỉ manager/admin mở được) không có "Sửa" và "Sửa đánh giá" (P8 PLAN-SELFHOST-2B.md).
  * Chưa biết vai trò thì coi là `user`. Không gọi được máy chủ mà máy này chưa có quán thì nói đúng như vậy,
- * không nói quán đã bị xoá (mục 3.5 PLAN-Y11.md).
+ * không nói quán đã bị xoá (mục 3.5, P51 PLAN-Y11.md).
  */
 export function PlaceDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
-  const { status: connectionStatus, recheck } = useConnection();
   const placeQuery = usePlace(id ?? '');
   const { data: tags = [] } = useTags();
   const { data: categories = [] } = useCategories();
@@ -109,29 +108,8 @@ export function PlaceDetailPage(): React.JSX.Element {
     );
   }
 
-  /** Máy chủ nghỉ thì kiểm lại máy chủ; chạy rồi thì app tự tải lại mọi thứ. */
-  function retryLoad(): void {
-    void (connectionStatus === 'server_down' ? recheck() : placeQuery.refetch());
-  }
-
-  if (placeQuery.isLoading) {
-    return (
-      <IonPage>
-        <IonHeader>
-          <IonToolbar>
-            <IonButtons slot="start">
-              <IonBackButton defaultHref="/home" text="" />
-            </IonButtons>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <p className="wtg-caption">Đang tải…</p>
-        </IonContent>
-      </IonPage>
-    );
-  }
-
   if (!place) {
+    const isUnknown = placeQuery.isPending || placeQuery.error instanceof ServerUnreachableError;
     return (
       <IonPage>
         <IonHeader>
@@ -141,21 +119,22 @@ export function PlaceDetailPage(): React.JSX.Element {
             </IonButtons>
           </IonToolbar>
         </IonHeader>
-        <IonContent className="ion-padding">
-          {placeQuery.error instanceof ServerUnreachableError ? (
-            <EmptyState
-              icon={alertCircleOutline}
-              title="Không tải được địa điểm"
-              message={toUserMessage(placeQuery.error)}
-              action={{ label: 'Thử lại', onClick: retryLoad }}
-            />
-          ) : (
-            <EmptyState
-              icon={alertCircleOutline}
-              title="Không tìm thấy địa điểm"
-              message="Địa điểm này có thể đã bị xoá."
-            />
-          )}
+        <IonContent>
+          <ConnectionBanner />
+          <div className="ion-padding">
+            {isUnknown ? (
+              <SinglePlaceLoadState
+                error={placeQuery.error}
+                onRetry={() => void placeQuery.refetch()}
+              />
+            ) : (
+              <EmptyState
+                icon={alertCircleOutline}
+                title="Không tìm thấy địa điểm"
+                message="Địa điểm này có thể đã bị xoá."
+              />
+            )}
+          </div>
         </IonContent>
       </IonPage>
     );
