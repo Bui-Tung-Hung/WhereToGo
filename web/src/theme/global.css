@@ -51,10 +51,28 @@ ion-title.title-large::part(native) {
 }
 
 .wtg-card {
+  display: flex;
+  align-items: center;
   background: var(--ion-card-background);
   border: 1px solid var(--ion-border-color);
   border-radius: 16px;
   box-shadow: none;
+}
+
+/* Phần bấm để mở quán, chiếm hết chỗ còn lại cạnh nút "Gỡ" */
+.wtg-card__main {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.wtg-card__remove {
+  flex-shrink: 0;
+  margin: 0 4px 0 0;
 }
 
 .wtg-page {

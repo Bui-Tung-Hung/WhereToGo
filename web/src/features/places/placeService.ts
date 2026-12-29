@@ -10,7 +10,7 @@ import {
   updatePlaceRecord,
   upsertPersonalState,
 } from './placeRepository';
-import type { PersonalStateInput, PlaceInput, PhotoRef } from './types';
+import type { PersonalLinks, PersonalStateInput, PlaceInput, PhotoRef } from './types';
 
 /** Tiến độ tải ảnh lên: chỉ số file (0-based trong lần gọi này) và phần trăm hoàn thành (0–1). */
 export type PhotoUploadProgress = (fileIndex: number, fraction: number) => void;
@@ -130,4 +130,15 @@ export async function setFavorite(id: string, favorited: boolean): Promise<strin
     id,
     favorited ? new Date().toISOString() : null,
   );
+}
+
+/**
+ * Ghi ngôi sao và số lượt thả tim của người đang đăng nhập cho một quán: gỡ quán khỏi "Cá nhân", hoặc trả
+ * lại như trước khi gỡ (P4, P17 PLAN-Y7.md).
+ *
+ * @throws {OfflineError} Khi đang offline (D13).
+ */
+export async function savePersonalLinks(placeId: string, links: PersonalLinks): Promise<void> {
+  assertOnline();
+  await upsertPersonalState(await getCurrentUserId(), placeId, links);
 }

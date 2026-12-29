@@ -1,4 +1,5 @@
 import { IonButton } from '@ionic/react';
+import { PersonalViewHint } from '../personal-view/PersonalViewHint';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import type { NextLayer } from '../place-scope/placeScope';
 import { cascadeDelay } from './HomeCardLayout';
@@ -12,7 +13,10 @@ export interface EmptyAreaCardProps {
   onChangeArea: () => void;
 }
 
-/** Thẻ đứng vào chỗ của "Hôm nay thử quán này" khi khu vực không có quán nào (P19 PLAN-Y2.md). */
+/**
+ * Thẻ đứng vào chỗ của "Hôm nay thử quán này" khi khu vực không có quán nào (P19 PLAN-Y2.md). Đang xem
+ * "Cá nhân" thì có thêm nút "Xem toàn bộ" (P21 PLAN-Y7.md).
+ */
 export function EmptyAreaCard({
   title,
   nextLayer,
@@ -32,6 +36,7 @@ export function EmptyAreaCard({
           Đổi nơi xem
         </IonButton>
       )}
+      <PersonalViewHint />
     </div>
   );
 }

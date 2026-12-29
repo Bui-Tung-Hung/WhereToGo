@@ -20,6 +20,9 @@ import { FacetFilterBar } from '../facet-filter/FacetFilterBar';
 import { useFacetFilter } from '../facet-filter/useFacetFilter';
 import { useFitSplit } from '../facet-filter/useFitSplit';
 import { useScopedFit } from '../facet-filter/useScopedFit';
+import { PersonalViewChip } from '../personal-view/PersonalViewChip';
+import { usePersonalView } from '../personal-view/usePersonalView';
+import { useViewedPlaces } from '../personal-view/useViewedPlaces';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { filterPlaces } from '../places/placeFilters';
 import { usePlaces } from '../places/placeQueries';
@@ -63,7 +66,8 @@ function useHeldDeck(latest: DeckSource): DeckSource {
  * mà app tìm lại vị trí thì giữ nguyên bộ thẻ cho tới khi có vị trí (P42). Quán chưa rõ xếp sau quán
  * khớp; "Đang mở" tính lại thì bộ thẻ đang vuốt vẫn giữ nguyên (P25, P28 PLAN-Y8.md). Các quán vừa thích
  * được giữ qua mọi lần đổi bộ lọc và khu vực, tới khi về trang chủ hoặc xem lại từ đầu (P6 PLAN-Y11.md).
- * Máy chủ nghỉ thì khoá vuốt như khi mất mạng, vì lượt vuốt không lưu được (P37 PLAN-Y11.md).
+ * Máy chủ nghỉ thì khoá vuốt như khi mất mạng, vì lượt vuốt không lưu được (P37 PLAN-Y11.md). Đổi Toàn bộ /
+ * Cá nhân là có bộ thẻ mới; bỏ sao một quán đang vuốt thì thẻ vẫn ở lại (P11 PLAN-Y7.md).
  */
 export function SwipePage(): React.JSX.Element {
   const { status: connectionStatus } = useConnection();
@@ -84,14 +88,16 @@ export function SwipePage(): React.JSX.Element {
   useOnPageOpen(liked.clear);
 
   const { clearAll } = useFacetFilter();
+  const { isPersonal } = usePersonalView();
+  const viewedPlaces = useViewedPlaces(places ?? NO_PLACES);
   const categoryPlaces = useMemo(
     () =>
       filterPlaces(
-        places ?? NO_PLACES,
+        viewedPlaces,
         { query: '', status: 'all', categoryIds: categoryId ? [categoryId] : [] },
         new Map(),
       ),
-    [places, categoryId],
+    [viewedPlaces, categoryId],
   );
   const fit = useFitSplit(categoryPlaces, categoryId);
   const unclearIds = useMemo(() => new Set(fit.unclear.map((place) => place.id)), [fit.unclear]);
@@ -100,9 +106,10 @@ export function SwipePage(): React.JSX.Element {
   const scope = useHeldScope();
   const { matching, unclear, nextLayer } = useScopedFit(fit, scope);
   const currentScopeKey = scopeKey(scope);
-  const filterKey = `${categoryId ?? 'all'}|${pageFilterKey(fit.filter)}`;
+  const viewKey = isPersonal ? 'personal' : 'everyone';
+  const filterKey = `${viewKey}|${categoryId ?? 'all'}|${pageFilterKey(fit.filter)}`;
 
-  // Đổi bộ lọc là quên hẳn các quán đã xem, nên đổi rồi đổi lại thì bộ thẻ có đủ quán.
+  // Đổi bộ lọc, hoặc đổi Toàn bộ / Cá nhân, là quên hẳn các quán đã xem, nên đổi rồi đổi lại thì bộ thẻ có đủ quán.
   if (seenPlaces !== null && seenPlaces.filterKey !== filterKey) {
     setSeenPlaces(null);
   }
@@ -121,6 +128,8 @@ export function SwipePage(): React.JSX.Element {
   let emptyReason: EmptyDeckReason | null = null;
   if (places?.length === 0) {
     emptyReason = 'no-places';
+  } else if (isPersonal && viewedPlaces.length === 0) {
+    emptyReason = 'no-personal';
   } else if (matchingDeckIds.length === 0 && unclearDeckIds.length === 0) {
     emptyReason = fit.matching.length > 0 || fit.unclear.length > 0 ? 'no-area' : 'no-match';
   }
@@ -203,7 +212,7 @@ export function SwipePage(): React.JSX.Element {
             <AvatarButton />
           </IonButtons>
         </IonToolbar>
-        <LocationBar />
+        <LocationBar end={<PersonalViewChip />} />
       </IonHeader>
       <IonContent scrollY={false}>
         <div className="wtg-swipe-layout">

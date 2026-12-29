@@ -130,6 +130,7 @@ function makePlace(): PlaceWithRelations {
     status: 'visited',
     openingHours: input.openingHours,
     interestScore: 0,
+    likeCount: 0,
     favoritedAt: null,
     reviewStatus: 'approved',
     reviewNote: null,

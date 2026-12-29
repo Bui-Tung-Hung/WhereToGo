@@ -27,6 +27,7 @@ function makePlace(overrides: Partial<PlaceWithRelations> = {}): PlaceWithRelati
     status: 'not_visited',
     openingHours: null,
     interestScore: 0,
+    likeCount: 0,
     favoritedAt: null,
     reviewStatus: 'approved',
     reviewNote: null,
@@ -54,17 +55,6 @@ describe('filterPlaces', () => {
     expect(result).toEqual([an, uong]);
   });
 
-  it('favoritesOnly chỉ giữ địa điểm đã Yêu thích', () => {
-    const favorite = makePlace({ favoritedAt: '2026-10-17T00:00:00.000Z' });
-    const normal = makePlace();
-    const result = filterPlaces(
-      [favorite, normal],
-      { query: '', status: 'all', favoritesOnly: true },
-      new Map(),
-    );
-    expect(result).toEqual([favorite]);
-  });
-
   it('tìm theo câu chuyện', () => {
     const withStory = makePlace({ story: 'Quán phở gia truyền từ năm 1955' });
     const other = makePlace();
@@ -76,7 +66,7 @@ describe('filterPlaces', () => {
     expect(result).toEqual([withStory]);
   });
 
-  it('không truyền categoryIds và favoritesOnly thì không lọc thêm', () => {
+  it('không truyền categoryIds thì không lọc thêm', () => {
     const places = [makePlace({ categoryIds: ['cat-an'] }), makePlace()];
     expect(filterPlaces(places, { query: '', status: 'all' }, new Map())).toEqual(places);
   });

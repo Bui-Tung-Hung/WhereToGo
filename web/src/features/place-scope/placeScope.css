@@ -17,6 +17,15 @@ ion-toolbar.wtg-location-toolbar {
   padding: 0 16px;
 }
 
+/* Tên khu vực co lại và rút gọn bằng "…" để phần bên phải luôn đủ chỗ */
+.wtg-location-bar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
 .wtg-location-bar__button,
 .wtg-location-bar__hint {
   max-width: 100%;
@@ -33,6 +42,7 @@ ion-toolbar.wtg-location-toolbar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--wtg-text, var(--ion-text-color));
@@ -58,30 +68,6 @@ ion-toolbar.wtg-location-toolbar {
   text-decoration: underline;
   text-underline-offset: 3px;
   color: var(--wtg-accent-text, var(--ion-color-tertiary));
-}
-
-/* Câu và nút "Tìm xa thêm" */
-.wtg-farther {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0 16px;
-  text-align: center;
-}
-
-.wtg-farther p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--wtg-text-muted, var(--ion-color-medium));
-}
-
-/* Màu nhấn của trang vuốt quá nhạt cho chữ trên nền, nên dùng màu chữ nhấn của trang */
-.wtg-farther ion-button {
-  --color: var(--wtg-accent-text, var(--ion-color-primary));
-  --border-color: var(--wtg-accent-text, var(--ion-color-primary));
-  /* Bằng lề Ionic tự thêm khi nút chạy xong, để khung quanh nút không cao lên sau lần vẽ đầu */
-  margin-block: 4px;
 }
 
 /* Màn giải thích vị trí */

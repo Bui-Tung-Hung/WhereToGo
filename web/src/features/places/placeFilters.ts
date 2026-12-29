@@ -15,8 +15,6 @@ export interface PlaceFilterCriteria {
   status: StatusFilter;
   /** Các id nhóm đã chọn — không truyền hoặc rỗng là không lọc theo nhóm; nhiều nhóm là kiểu HOẶC. */
   categoryIds?: string[];
-  /** `true` thì chỉ giữ địa điểm đã Yêu thích (`favoritedAt` khác null). */
-  favoritesOnly?: boolean;
 }
 
 export interface SortResult {
@@ -47,15 +45,15 @@ export function buildSearchableText(
 }
 
 /**
- * Lọc danh sách địa điểm theo từ khoá tìm kiếm, trạng thái, nhóm và Yêu thích (mục 6.6 PLAN.md, mục
- * 4.6 PLAN-UI-1.md). Mục đích, giá và các tầng khác lọc ở `useFitSplit` (PLAN-Y8.md).
+ * Lọc danh sách địa điểm theo từ khoá tìm kiếm, trạng thái và nhóm (mục 6.6 PLAN.md, mục 4.6
+ * PLAN-UI-1.md). Mục đích, giá và các tầng khác lọc ở `useFitSplit` (PLAN-Y8.md); Toàn bộ / Cá nhân lọc ở
+ * `useViewedPlaces` (PLAN-Y7.md).
  * - `query`: chuẩn hoá (bỏ dấu/hoa thường), tách token theo khoảng trắng;
  *   MỌI token phải xuất hiện trong chuỗi tìm kiếm của địa điểm (tên + địa
  *   chỉ + ghi chú + câu chuyện + tên nhãn).
  * - `status`: `'all'` bỏ qua lọc; ngược lại chỉ giữ đúng trạng thái đó.
  * - `categoryIds`: không truyền hoặc rỗng thì bỏ qua; khi có, địa điểm phải thuộc ÍT NHẤT MỘT
  *   nhóm đã chọn.
- * - `favoritesOnly`: `true` thì chỉ giữ địa điểm đã Yêu thích.
  *
  * @param tagNameById - Tra tên nhãn theo id, dùng để so khớp `query` với tên nhãn.
  */
@@ -75,9 +73,6 @@ export function filterPlaces(
       categoryIds.length > 0 &&
       !place.categoryIds.some((categoryId) => categoryIds.includes(categoryId))
     ) {
-      return false;
-    }
-    if (criteria.favoritesOnly && place.favoritedAt === null) {
       return false;
     }
     if (tokens.length > 0) {

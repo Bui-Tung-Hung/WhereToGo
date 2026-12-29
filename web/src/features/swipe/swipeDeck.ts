@@ -22,7 +22,7 @@ export interface DeckState {
 }
 
 /** Vì sao bộ thẻ không có thẻ nào ngay từ đầu. */
-export type EmptyDeckReason = 'no-places' | 'no-area' | 'no-match';
+export type EmptyDeckReason = 'no-places' | 'no-personal' | 'no-area' | 'no-match';
 
 /** Những gì cần để dựng một bộ thẻ, trang tính lại ở mỗi lần vẽ. */
 export interface DeckSource {

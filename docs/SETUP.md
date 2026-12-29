@@ -98,6 +98,8 @@ Vào **SQL Editor → New query**. Chạy lần lượt từng file dưới đâ
     values ('Quán ăn'), ('Quán uống'), ('Chỗ chơi'), ('Du lịch');
     ```
 
+18. `supabase/migrations/20261229000100_personal_likes.sql` (đếm số lượt thả tim của từng người với từng quán, cho nút "Cá nhân", `docs/PLAN-Y7.md`). Chạy trước khi đưa bản web 0.17.0 lên. File kiểm tra: `supabase/checks/20261229000100_verify.sql`.
+
 ## Bước 6 — Khoá mã hoá refresh token
 
 Chạy lệnh sau trong thư mục gốc của repo, dùng Python trong venv của server (đã có thư viện `cryptography`):

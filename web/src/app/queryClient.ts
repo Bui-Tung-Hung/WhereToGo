@@ -28,7 +28,7 @@ const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * được thêm, bớt, đổi tên hoặc đổi kiểu. `savedDataVersion.test.ts` nhắc ba trường hợp đầu; đổi kiểu mà giữ
  * tên trường thì phải tự nhớ.
  */
-export const SAVED_DATA_VERSION = '0.16.0';
+export const SAVED_DATA_VERSION = '0.17.0';
 
 /**
  * `false` khi lỗi không đáng thử lại: hết phiên đăng nhập, lỗi 4xx từ API

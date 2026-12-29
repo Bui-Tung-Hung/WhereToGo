@@ -67,7 +67,7 @@ describe('mở app bằng phiên bản khác', () => {
   }
 
   it('SV2. app lên phiên bản mới: vẫn còn quán đã lưu', async () => {
-    expect(JSON.parse(device.get(DEVICE_KEY) ?? '')).toMatchObject({ buster: '0.16.0' });
+    expect(JSON.parse(device.get(DEVICE_KEY) ?? '')).toMatchObject({ buster: '0.17.0' });
     expect((await openApp()).getQueryData(KEY)).toEqual(['quan-1']);
   });
 

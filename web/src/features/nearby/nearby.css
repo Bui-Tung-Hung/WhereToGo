@@ -50,7 +50,7 @@ ion-toolbar.wtg-nearby-filters {
   color: var(--ion-color-medium);
 }
 
-.wtg-nearby-panel .wtg-farther {
+.wtg-nearby-panel .wtg-action-hint {
   padding: 0;
 }
 

@@ -9,11 +9,13 @@ const NEAR: ResolvedScope = { kind: 'near', origin: PINNED, layer: 1 };
 const EVERYWHERE: ResolvedScope = { kind: 'everywhere', origin: null };
 const NEXT_LAYER: NextLayer = { layer: 4, nearestMeters: 14_000 };
 
-/** Có mạng, hai quán đều có ghim trong khu vực gần tôi; mỗi ca chỉ ghi phần khác đi. */
+/** Có mạng, xem toàn bộ, hai quán đều có ghim trong khu vực gần tôi; mỗi ca chỉ ghi phần khác đi. */
 function makeInput(overrides: Partial<MapPanelInput> = {}): MapPanelInput {
   return {
     connectionStatus: 'online',
     placeCount: 2,
+    isPersonal: false,
+    viewedCount: 2,
     loadError: null,
     scope: NEAR,
     filtered: [PINNED, PINNED],
@@ -35,6 +37,7 @@ describe('mapPanelState', () => {
     expect(mapPanelState(input)).toEqual({
       kind: 'message',
       message: 'Đang offline. Chưa có dữ liệu đã lưu trên máy này.',
+      offersAll: false,
     });
   });
 
@@ -78,7 +81,11 @@ describe('mapPanelState', () => {
       pinCount: 0,
       scope: { kind: 'locating' },
     });
-    expect(mapPanelState(input)).toEqual({ kind: 'message', message: 'Chưa có địa điểm nào.' });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'message',
+      message: 'Chưa có địa điểm nào.',
+      offersAll: false,
+    });
   });
 
   it('V5. đang tìm vị trí', () => {
@@ -90,6 +97,7 @@ describe('mapPanelState', () => {
     expect(mapPanelState(makeInput({ filtered: [], pinCount: 0 }))).toEqual({
       kind: 'message',
       message: 'Không có quán nào khớp bộ lọc.',
+      offersAll: false,
     });
   });
 
@@ -105,6 +113,7 @@ describe('mapPanelState', () => {
       nextLayer: NEXT_LAYER,
       withoutPin: 1,
       hasUnclearPin: false,
+      offersAll: false,
     });
   });
 
@@ -116,6 +125,7 @@ describe('mapPanelState', () => {
       nextLayer: null,
       withoutPin: 2,
       hasUnclearPin: false,
+      offersAll: false,
     });
   });
 
@@ -126,6 +136,7 @@ describe('mapPanelState', () => {
       nextLayer: NEXT_LAYER,
       withoutPin: 0,
       hasUnclearPin: false,
+      offersAll: false,
     });
   });
 
@@ -137,6 +148,7 @@ describe('mapPanelState', () => {
       nextLayer: null,
       withoutPin: 1,
       hasUnclearPin: false,
+      offersAll: false,
     });
   });
 
@@ -151,6 +163,7 @@ describe('mapPanelState', () => {
       nextLayer: null,
       withoutPin: 0,
       hasUnclearPin: true,
+      offersAll: false,
     });
   });
 
@@ -162,6 +175,68 @@ describe('mapPanelState', () => {
       nextLayer: NEXT_LAYER,
       withoutPin: 0,
       hasUnclearPin: false,
+      offersAll: false,
+    });
+  });
+});
+
+/** Đang chỉ xem quán cá nhân (P20, P21 PLAN-Y7.md). */
+describe('mapPanelState khi xem Cá nhân', () => {
+  it('M12. chưa có quán cá nhân nào, kể cả khi đang tìm vị trí', () => {
+    const input = makeInput({
+      isPersonal: true,
+      viewedCount: 0,
+      filtered: [],
+      pinCount: 0,
+      scope: { kind: 'locating' },
+    });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'message',
+      message: 'Chưa có quán cá nhân nào.',
+      offersAll: true,
+    });
+  });
+
+  it('M12. bộ lọc không khớp quán cá nhân nào', () => {
+    const input = makeInput({ isPersonal: true, filtered: [], pinCount: 0 });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'message',
+      message: 'Không có quán nào khớp bộ lọc.',
+      offersAll: true,
+    });
+  });
+
+  it('M12. quán cá nhân đều ở ngoài khu vực', () => {
+    const input = makeInput({ isPersonal: true, pinCount: 0, nextLayer: NEXT_LAYER });
+    expect(mapPanelState(input)).toEqual({
+      kind: 'places',
+      title: 'Chưa có quán nào quanh đây',
+      nextLayer: NEXT_LAYER,
+      withoutPin: 0,
+      hasUnclearPin: false,
+      offersAll: true,
+    });
+  });
+
+  it('M12. còn ghim, kể cả chỉ còn ghim mờ, thì không mời xem toàn bộ', () => {
+    const input = makeInput({ isPersonal: true, pinCount: 1, hasUnclearPin: true });
+    expect(mapPanelState(input)).toMatchObject({ kind: 'places', offersAll: false });
+    expect(mapPanelState(makeInput({ isPersonal: true }))).toEqual({ kind: 'hidden' });
+  });
+
+  it('M12. kho trống hoặc chưa có dữ liệu thì không mời xem toàn bộ', () => {
+    const empty = makeInput({ isPersonal: true, viewedCount: 0, filtered: [], pinCount: 0 });
+    expect(mapPanelState({ ...empty, placeCount: 0 })).toEqual({
+      kind: 'message',
+      message: 'Chưa có địa điểm nào.',
+      offersAll: false,
+    });
+    expect(
+      mapPanelState({ ...empty, placeCount: null, connectionStatus: 'offline' }),
+    ).toMatchObject({ kind: 'message', offersAll: false });
+    expect(mapPanelState({ ...empty, placeCount: null })).toEqual({
+      kind: 'busy',
+      message: 'Đang tải quán…',
     });
   });
 });

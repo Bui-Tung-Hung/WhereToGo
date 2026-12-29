@@ -32,6 +32,7 @@ interface PersonalStateRow {
   notes: string | null;
   status: string;
   interest_score: number;
+  like_count: number;
   favorited_at: string | null;
 }
 
@@ -50,6 +51,7 @@ export interface PersonalStatePatch {
   rating?: number | null;
   notes?: string | null;
   favoritedAt?: string | null;
+  likeCount?: number;
 }
 
 const PLACE_COLUMNS =
@@ -57,7 +59,7 @@ const PLACE_COLUMNS =
   'price_min_vnd, price_max_vnd, story, opening_hours, review_status, review_note, deleted_at, ' +
   'created_at, updated_at';
 
-const PERSONAL_STATE_COLUMNS = 'rating, notes, status, interest_score, favorited_at';
+const PERSONAL_STATE_COLUMNS = 'rating, notes, status, interest_score, like_count, favorited_at';
 
 const PLACE_WITH_RELATIONS_COLUMNS = `${PLACE_COLUMNS}, place_user_state(${PERSONAL_STATE_COLUMNS}), place_categories(category_id), place_tags(tag_id), photos(id, storage_path, position, created_at), visits(visited_on)`;
 
@@ -70,6 +72,7 @@ const DEFAULT_PERSONAL_STATE: PersonalStateRow = {
   notes: null,
   status: 'not_visited',
   interest_score: 0,
+  like_count: 0,
   favorited_at: null,
 };
 
@@ -92,6 +95,7 @@ function mapPlaceColumns(row: PlaceColumnsRow, personal: PersonalStateRow): Plac
     status: personal.status as PlaceStatus,
     openingHours: row.opening_hours,
     interestScore: personal.interest_score,
+    likeCount: personal.like_count,
     favoritedAt: personal.favorited_at,
     reviewStatus: row.review_status as PlaceReviewStatus,
     reviewNote: row.review_note,
@@ -241,6 +245,9 @@ export async function upsertPersonalState(
   }
   if (patch.favoritedAt !== undefined) {
     columns.favorited_at = patch.favoritedAt;
+  }
+  if (patch.likeCount !== undefined) {
+    columns.like_count = patch.likeCount;
   }
   return unwrap<PersonalStateRow>(
     supabase

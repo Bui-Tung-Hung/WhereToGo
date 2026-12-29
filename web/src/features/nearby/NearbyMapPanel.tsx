@@ -1,4 +1,5 @@
 import { IonButton, IonSpinner } from '@ionic/react';
+import { PersonalViewHint } from '../personal-view/PersonalViewHint';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import type { MapPanelState } from './mapPanel';
 
@@ -44,6 +45,7 @@ export function NearbyMapPanel({
           )}
         </>
       )}
+      {'offersAll' in state && state.offersAll && <PersonalViewHint />}
     </div>
   );
 }

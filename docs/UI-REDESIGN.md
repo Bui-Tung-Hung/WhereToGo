@@ -153,7 +153,7 @@ Trang chủ (kiểu Clubhouse)
 | # | Quyết định |
 |---|---|
 | U23 | **Điểm hứng thú:** trường số mới trong DB, tách khỏi trạng thái Hứng thú / Chưa đi / Đã đi. Cộng dồn qua các lần vuốt, được âm. Trước mắt chỉ lưu, cách dùng tính sau |
-| U24 | **Yêu thích:** đánh dấu mới, tách khỏi trạng thái và số sao tự chấm |
+| U24 | **Yêu thích:** đánh dấu mới, tách khỏi trạng thái và số sao tự chấm. Từ web 0.17.0 không còn trang Yêu thích riêng, quán có sao xem bằng nút "Cá nhân" (PLAN-Y7.md) |
 | U25 | **Câu chuyện:** trường mới, khác Ghi chú. User tự gõ |
 | U26 | "Món" chính là một quán/địa điểm. Không thêm trường "món đặc trưng" (tên quán đã có hoặc user tự ghi) |
 
@@ -173,7 +173,7 @@ Trang chủ (kiểu Clubhouse)
 |---|---|
 | U32 | "Nhóm" là các nhãn kiểu chỗ ăn, chỗ uống, chỗ chơi… Sau này phải thêm được nhóm mới. Một quán được nằm trong nhiều nhóm. **Quan hệ nhóm và nhãn đang được làm rõ lại** (2026-10-16) |
 | U33 | Thẻ "Can Decide Yet?" thành **"Hôm nay thử quán này"**, đổi quán mỗi lần mở lại app |
-| U34 | Chỗ của thư, chuông, kính râm: nút tim mở Yêu thích, và biểu tượng offline (đã xác nhận) |
+| U34 | Chỗ của thư, chuông, kính râm: nút tim mở Yêu thích, và biểu tượng offline (đã xác nhận). Từ web 0.17.0 chỗ của nút tim là nút "Cá nhân" (PLAN-Y7.md) |
 | U35 | Bản đồ Gần tôi: **MapLibre + OpenFreeMap**. Làm ở `PLAN-Y4.md` |
 | U36 | Lấy toạ độ: **cách A** (lấy link từ màn Chỉ đường hoặc thả ghim của Google Maps, hoặc dán chuỗi "vĩ độ, kinh độ"). Có hướng dẫn ngay trong trang thêm quán, làm theo gợi ý của Claude |
 | U37 | Điểm hứng thú lưu **cả** bảng ghi từng lần vuốt **và** cột tổng (đã xác nhận) |

@@ -30,6 +30,9 @@ import { GroupSheet } from '../group/GroupSheet';
 import type { MapPin } from '../map/PlacePin';
 import { PlaceMap } from '../map/PlaceMap';
 import type { MapStatus } from '../map/useMapInstance';
+import { PersonalViewChip } from '../personal-view/PersonalViewChip';
+import { usePersonalView } from '../personal-view/usePersonalView';
+import { useViewedPlaces } from '../personal-view/useViewedPlaces';
 import { LocationBar } from '../place-scope/LocationBar';
 import { groupLabel, locationOf, type GroupPerson } from '../place-scope/placeScope';
 import { useHeldScope } from '../place-scope/useHeldScope';
@@ -125,7 +128,7 @@ function useGroupDraft(): GroupDraftControls {
 
 /**
  * Trang Gần tôi (P9–P19 PLAN-Y4.md): bản đồ quán quanh khu vực đang xem, đổi qua lại với danh sách.
- * Nhóm và bộ lọc dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
+ * Nhóm, bộ lọc và lựa chọn Toàn bộ / Cá nhân (P8 PLAN-Y7.md) dùng chung cho cả hai. Mất mạng từ đầu hoặc bản đồ không mở được thì hiện
  * danh sách. Phần nào đã mở thì giữ nguyên và chỉ ẩn đi, nên đổi qua lại không tải lại bản đồ, không
  * mất chữ đang tìm. Máy chủ nghỉ thì vẫn mở ở bản đồ, vì bản đồ lấy từ nơi khác (P41 PLAN-Y11.md). Nút
  * "+ Thêm người" trên bản đồ để tìm quán ở giữa cả nhóm (P20–P28).
@@ -156,14 +159,16 @@ export function NearbyPage(): React.JSX.Element {
   // Bản đồ hỏng giữa lúc chấm thì về lại bảng, ở đó còn cách nhập địa chỉ.
   const isPicking = mapStatus === 'ready' && group.draft?.isPicking === true;
 
+  const { isPersonal } = usePersonalView();
+  const viewedPlaces = useViewedPlaces(places ?? NO_PLACES);
   const categoryPlaces = useMemo(
     () =>
       filterPlaces(
-        places ?? NO_PLACES,
+        viewedPlaces,
         { query: '', status: 'all', categoryIds: categoryId ? [categoryId] : [] },
         NO_TAG_NAMES,
       ),
-    [places, categoryId],
+    [viewedPlaces, categoryId],
   );
   const fit = useFitSplit(categoryPlaces, categoryId);
   const scopedFit = useScopedFit(fit, scope);
@@ -216,7 +221,7 @@ export function NearbyPage(): React.JSX.Element {
             </IonButtons>
           )}
         </IonToolbar>
-        <LocationBar />
+        <LocationBar end={<PersonalViewChip />} />
         <NearbyFilters categoryId={categoryId} onCategoryChange={setCategoryId} />
         <ConnectionBanner />
       </IonHeader>
@@ -261,6 +266,8 @@ export function NearbyPage(): React.JSX.Element {
                 state={mapPanelState({
                   connectionStatus,
                   placeCount: places?.length ?? null,
+                  isPersonal,
+                  viewedCount: viewedPlaces.length,
                   loadError: placesQuery.error,
                   scope,
                   filtered: [...fit.matching, ...fit.unclear],

@@ -23,6 +23,7 @@ function makePlace(overrides: Partial<Place> = {}): Place {
     status: 'not_visited',
     openingHours: null,
     interestScore: 0,
+    likeCount: 0,
     favoritedAt: null,
     reviewStatus: 'approved',
     reviewNote: null,

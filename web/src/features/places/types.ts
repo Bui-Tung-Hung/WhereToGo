@@ -12,9 +12,9 @@ export type PlaceReviewStatus = 'pending' | 'approved' | 'rejected';
  * (mục 4.1, 6.6 PLAN.md). Các trường tuỳ chọn dùng `null` giống cột DB
  * tương ứng (không phải `undefined`).
  *
- * 5 trường `rating`, `notes`, `status`, `interestScore`, `favoritedAt` là dữ liệu RIÊNG của
- * người đang đăng nhập (bảng `place_user_state`, P9 PLAN-SELFHOST-2A.md); chưa có dòng thì là
- * mặc định: sao `null`, ghi chú `null`, `not_visited`, điểm 0, không Yêu thích.
+ * 6 trường `rating`, `notes`, `status`, `interestScore`, `likeCount`, `favoritedAt` là dữ liệu
+ * RIÊNG của người đang đăng nhập (bảng `place_user_state`, P9 PLAN-SELFHOST-2A.md); chưa có dòng
+ * thì là mặc định: sao `null`, ghi chú `null`, `not_visited`, điểm 0, chưa thả tim, không Yêu thích.
  */
 export interface Place {
   id: string;
@@ -37,6 +37,8 @@ export interface Place {
   openingHours: OpeningHours | null;
   /** Điểm hứng thú cộng dồn từ các lượt vuốt (U23, U37); DB tự cập nhật, form không ghi. */
   interestScore: number;
+  /** Số lượt thả tim còn tính; về 0 khi gỡ quán khỏi "Cá nhân" (P1 PLAN-Y7.md). DB tự cộng khi vuốt. */
+  likeCount: number;
   /** Thời điểm đánh dấu Yêu thích (ISO); `null` = không yêu thích (U24). */
   favoritedAt: string | null;
   /** Trạng thái duyệt; chỉ manager/admin và người tạo thấy quán chưa duyệt. */
@@ -48,6 +50,9 @@ export interface Place {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Hai thứ người dùng tự thêm và gỡ được để một quán nằm trong "Cá nhân" (P4 PLAN-Y7.md). */
+export type PersonalLinks = Pick<Place, 'favoritedAt' | 'likeCount'>;
 
 /** Một ảnh của địa điểm — chỉ các trường cần cho hiển thị/thao tác danh sách ảnh. */
 export interface PhotoRef {

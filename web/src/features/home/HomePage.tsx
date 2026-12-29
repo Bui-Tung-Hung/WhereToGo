@@ -21,6 +21,7 @@ import {
 } from '../categories/categoryRules';
 import { ConnectionBanner } from '../connection/ConnectionBanner';
 import { useConnection } from '../connection/useConnection';
+import { useViewedPlaces } from '../personal-view/useViewedPlaces';
 import { PlaceInfoSheet } from '../places/PlaceInfoSheet';
 import { usePlaces } from '../places/placeQueries';
 import { PlacesLoadState } from '../places/PlacesLoadState';
@@ -38,6 +39,7 @@ import { HomeDock } from './HomeDock';
 import { HomeHeader } from './HomeHeader';
 import { CLUSTER_PHOTO_LIMIT } from './PhotoCluster';
 import { NearbyCard } from './NearbyCard';
+import { NoPersonalCard } from './NoPersonalCard';
 import './home.css';
 
 /** Dùng khi chưa tải xong, giữ một tham chiếu để không tính lại khu vực mỗi lần vẽ. */
@@ -46,8 +48,8 @@ const NO_PLACES: readonly PlaceWithRelations[] = [];
 /**
  * Trang chủ (U1–U5, mục 6.3 PLAN-UI-1.md): thẻ "Hôm nay thử quán này", một thẻ cho mỗi nhóm
  * (nhiều địa điểm nhất trước — M2), thẻ Gần tôi; thanh dưới có Tìm kiếm, ＋, Vuốt chọn quán. Mọi thẻ
- * chỉ tính quán trong khu vực đang xem (P18 PLAN-Y2.md). Máy chủ nghỉ thì có dòng báo; điện thoại mất mạng
- * thì chỉ có biểu tượng ở header (P32 PLAN-Y11.md).
+ * chỉ tính quán trong khu vực đang xem (P18 PLAN-Y2.md) và theo lựa chọn Toàn bộ / Cá nhân (P8 PLAN-Y7.md).
+ * Máy chủ nghỉ thì có dòng báo; điện thoại mất mạng thì chỉ có biểu tượng ở header (P32 PLAN-Y11.md).
  */
 export function HomePage(): React.JSX.Element {
   const navigate = useNavigate();
@@ -62,7 +64,8 @@ export function HomePage(): React.JSX.Element {
   const sheetPlace = places?.find((place) => place.id === sheetPlaceId) ?? null;
 
   const { scope, expandTo, openPicker, refreshPosition } = usePlaceScope();
-  const { inside, nextLayer } = useScopedPlaces(places ?? NO_PLACES);
+  const viewedPlaces = useViewedPlaces(places ?? NO_PLACES);
+  const { inside, nextLayer } = useScopedPlaces(viewedPlaces);
   const isLocating = scope.kind === 'locating';
 
   // Đang chờ vị trí thì chưa bốc: bốc trên danh sách rỗng sẽ quên mất quán đã bốc trong phiên.
@@ -88,6 +91,30 @@ export function HomePage(): React.JSX.Element {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tags }),
     ]);
     event.detail.complete();
+  }
+
+  /** Quán gợi ý hôm nay; không có quán nào để gợi ý thì thẻ nói lý do. */
+  function renderFirstCard(): React.JSX.Element {
+    if (dailyPick) {
+      return (
+        <DailyPickCard
+          place={dailyPick}
+          categories={resolvePlaceCategories(dailyPick, categories)}
+          onOpen={() => setSheetPlaceId(dailyPick.id)}
+        />
+      );
+    }
+    if (viewedPlaces.length === 0) {
+      return <NoPersonalCard />;
+    }
+    return (
+      <EmptyAreaCard
+        title={emptyScopeTitle(scope)}
+        nextLayer={nextLayer}
+        onExpand={expandTo}
+        onChangeArea={openPicker}
+      />
+    );
   }
 
   function renderContent(): React.JSX.Element {
@@ -120,20 +147,7 @@ export function HomePage(): React.JSX.Element {
 
     return (
       <div className="wtg-home-list">
-        {dailyPick ? (
-          <DailyPickCard
-            place={dailyPick}
-            categories={resolvePlaceCategories(dailyPick, categories)}
-            onOpen={() => setSheetPlaceId(dailyPick.id)}
-          />
-        ) : (
-          <EmptyAreaCard
-            title={emptyScopeTitle(scope)}
-            nextLayer={nextLayer}
-            onExpand={expandTo}
-            onChangeArea={openPicker}
-          />
-        )}
+        {renderFirstCard()}
         {homeCategories.length === 0 ? (
           <HomeCardLayout
             icon={addCircleOutline}

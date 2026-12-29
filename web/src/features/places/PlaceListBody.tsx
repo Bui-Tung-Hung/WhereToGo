@@ -4,11 +4,17 @@ import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { haversineMeters, type LatLng } from '../../shared/geo/distance';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
+import { useAuth } from '../auth/useAuth';
+import { useConnection } from '../connection/useConnection';
 import { isFilterActive } from '../facet-filter/facetFilter';
 import { useFacetFilter } from '../facet-filter/useFacetFilter';
 import type { FitSplit } from '../facet-filter/useFitSplit';
 import { useScopedFit } from '../facet-filter/useScopedFit';
 import { LOCATION_PERMISSION_STEPS } from '../location/geolocation';
+import { NoPersonalPlaces } from '../personal-view/NoPersonalPlaces';
+import { canRemove, personalMarks } from '../personal-view/personalMarks';
+import { PersonalViewHint } from '../personal-view/PersonalViewHint';
+import { usePersonalView } from '../personal-view/usePersonalView';
 import { EmptyArea } from '../place-scope/EmptyArea';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import { locationOf, scopeOrigin } from '../place-scope/placeScope';
@@ -27,7 +33,7 @@ export interface PlaceListBodyProps {
   isSearching: boolean;
   /** Người dùng đang gõ tìm hoặc đang lọc thêm. */
   hasExtraFilter: boolean;
-  /** Có quán nào không, chưa tính bộ lọc. */
+  /** Có quán nào không, chưa tính bộ lọc và lựa chọn Toàn bộ / Cá nhân. */
   hasAnyPlace: boolean;
   /** Tên các Mục đích theo id, cho thẻ quán. */
   purposeNameById: ReadonlyMap<string, string>;
@@ -56,6 +62,9 @@ function sortNearestFirst(
  * - đang gõ tìm: quán trong khu vực trước, rồi tới tiêu đề "Ở xa hơn" và các quán còn lại.
  *
  * Quán chưa ghi đủ thông tin đang lọc nằm riêng ở phần "Chưa rõ", sau mọi quán khớp (P26 PLAN-Y8.md).
+ *
+ * Đang xem "Cá nhân" thì mỗi quán có nhãn cho biết vì sao nó ở đây và nút "Gỡ"; chỗ trống có thêm nút "Xem
+ * toàn bộ" (P14, P15, P20, P21 PLAN-Y7.md). Không ghi được lên máy chủ thì ẩn nút "Gỡ" (P19).
  */
 export function PlaceListBody({
   mode,
@@ -72,6 +81,9 @@ export function PlaceListBody({
   const isOnline = useOnlineStatus();
   const { choice, scope, locationProblem, expandTo, requestLocation } = usePlaceScope();
   const { clearAll } = useFacetFilter();
+  const userId = useAuth().user?.id ?? null;
+  const { isPersonal, removePlace } = usePersonalView();
+  const canSave = useConnection().status === 'online';
   const { matching, unclear, nextLayer } = useScopedFit(fit);
   const origin = scopeOrigin(scope);
   const isFiltering = isFilterActive(fit.filter);
@@ -92,6 +104,10 @@ export function PlaceListBody({
           place={place}
           purposeNameById={purposeNameById}
           distanceMeters={origin && location ? haversineMeters(origin, location) : undefined}
+          marks={isPersonal ? personalMarks(place, userId) : undefined}
+          onRemove={
+            isPersonal && canSave && canRemove(place, userId) ? () => removePlace(place) : undefined
+          }
         />
       );
     });
@@ -167,15 +183,21 @@ export function PlaceListBody({
   }
 
   if (fit.matching.length === 0 && fit.unclear.length === 0) {
+    if (isPersonal && !hasExtraFilter) {
+      return <NoPersonalPlaces />;
+    }
     return !hasExtraFilter && emptyTitle ? (
       <EmptyState icon={searchOutline} title={emptyTitle} message={emptyMessage ?? ''} />
     ) : (
-      <EmptyState
-        icon={searchOutline}
-        title="Không tìm thấy địa điểm"
-        message="Thử đổi từ khoá tìm kiếm hoặc bộ lọc."
-        action={isFiltering ? { label: 'Bỏ lọc', onClick: clearAll } : undefined}
-      />
+      <>
+        <EmptyState
+          icon={searchOutline}
+          title="Không tìm thấy địa điểm"
+          message="Thử đổi từ khoá tìm kiếm hoặc bộ lọc."
+          action={isFiltering ? { label: 'Bỏ lọc', onClick: clearAll } : undefined}
+        />
+        <PersonalViewHint />
+      </>
     );
   }
 
@@ -225,6 +247,7 @@ export function PlaceListBody({
       {renderMatching()}
       {renderUnclear(sortForPage(unclear.inside))}
       <FartherPlaces nextLayer={nextLayer} onExpand={expandTo} />
+      {matching.inside.length === 0 && <PersonalViewHint />}
       {withoutLocationCount > 0 && (
         <p className="wtg-caption wtg-place-list__note">
           {withoutLocationCount} quán chưa có vị trí nên không hiện ở đây. Gõ tên để tìm.

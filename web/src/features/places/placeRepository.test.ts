@@ -35,7 +35,7 @@ function makeRow(overrides: Partial<PlaceRelationsRow> = {}): PlaceRelationsRow 
 }
 
 describe('mapPlaceRow', () => {
-  it('lấy đúng 5 trường riêng từ dòng place_user_state', () => {
+  it('lấy đúng 6 trường riêng từ dòng place_user_state', () => {
     const place = mapPlaceRow(
       makeRow({
         place_user_state: [
@@ -44,6 +44,7 @@ describe('mapPlaceRow', () => {
             notes: 'Ngon',
             status: 'visited',
             interest_score: -2,
+            like_count: 3,
             favorited_at: '2026-12-03T00:00:00.000Z',
           },
         ],
@@ -53,6 +54,7 @@ describe('mapPlaceRow', () => {
     expect(place.notes).toBe('Ngon');
     expect(place.status).toBe('visited');
     expect(place.interestScore).toBe(-2);
+    expect(place.likeCount).toBe(3);
     expect(place.favoritedAt).toBe('2026-12-03T00:00:00.000Z');
   });
 
@@ -62,6 +64,7 @@ describe('mapPlaceRow', () => {
     expect(place.notes).toBeNull();
     expect(place.status).toBe('not_visited');
     expect(place.interestScore).toBe(0);
+    expect(place.likeCount).toBe(0);
     expect(place.favoritedAt).toBeNull();
   });
 

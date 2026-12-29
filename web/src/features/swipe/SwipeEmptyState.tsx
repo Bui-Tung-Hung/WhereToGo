@@ -2,6 +2,8 @@ import { IonButton } from '@ionic/react';
 import { albumsOutline, mapOutline, searchOutline } from 'ionicons/icons';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { NoPersonalPlaces } from '../personal-view/NoPersonalPlaces';
+import { PersonalViewHint } from '../personal-view/PersonalViewHint';
 import { EmptyArea } from '../place-scope/EmptyArea';
 import { FartherPlaces } from '../place-scope/FartherPlaces';
 import type { NextLayer } from '../place-scope/placeScope';
@@ -11,7 +13,7 @@ import type { EmptyDeckReason } from './swipeDeck';
 
 export interface SwipeEmptyStateProps {
   /**
-   * `no-places`: user chưa có quán nào; `no-area`: có quán khớp bộ lọc nhưng đều ở ngoài khu vực
+   * `no-places`: user chưa có quán nào; `no-personal`: đang xem "Cá nhân" mà chưa có quán nào; `no-area`: có quán khớp bộ lọc nhưng đều ở ngoài khu vực
    * đang xem; `no-match`: bộ lọc không khớp quán nào; `finished`: đã vuốt hết bộ thẻ.
    */
   kind: EmptyDeckReason | 'finished';
@@ -33,7 +35,7 @@ export interface SwipeEmptyStateProps {
 /**
  * Trạng thái rỗng của trang vuốt thẻ, đặt vào chỗ của chồng thẻ (mục 6.5 PLAN-UI-1.md), kèm "Tìm xa
  * thêm" khi còn quán ở ngoài khu vực (P25 PLAN-Y2.md). Hết thẻ mà đã thích quán nào thì hiện danh sách
- * các quán đó (P11 PLAN-Y11.md).
+ * các quán đó (P11 PLAN-Y11.md). Đang xem "Cá nhân" thì có thêm nút "Xem toàn bộ" (P20, P21 PLAN-Y7.md).
  */
 export function SwipeEmptyState({
   kind,
@@ -62,6 +64,8 @@ export function SwipeEmptyState({
             }
           />
         );
+      case 'no-personal':
+        return <NoPersonalPlaces />;
       case 'no-area':
         return <EmptyArea nextLayer={nextLayer} onClearFilter={onClearFilter} />;
       case 'no-match':
@@ -95,6 +99,7 @@ export function SwipeEmptyState({
           Xem lại từ đầu
         </IonButton>
         <FartherPlaces nextLayer={nextLayer} onExpand={onExpand} />
+        <PersonalViewHint />
       </div>
     );
   }
@@ -105,6 +110,7 @@ export function SwipeEmptyState({
       {(kind === 'no-area' || kind === 'finished') && (
         <FartherPlaces nextLayer={nextLayer} onExpand={onExpand} />
       )}
+      {kind !== 'no-places' && kind !== 'no-personal' && <PersonalViewHint />}
     </div>
   );
 }

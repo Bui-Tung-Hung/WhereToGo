@@ -15,6 +15,7 @@ import { submitOnEnter } from '../../shared/keyboard/submitOnEnter';
 import { isFilterActive } from '../facet-filter/facetFilter';
 import { FacetFilterBar } from '../facet-filter/FacetFilterBar';
 import { useFitSplit } from '../facet-filter/useFitSplit';
+import { useViewedPlaces } from '../personal-view/useViewedPlaces';
 import { scopeOrigin } from '../place-scope/placeScope';
 import { usePlaceScope } from '../place-scope/usePlaceScope';
 import { purposeNames } from '../tags/facets';
@@ -31,8 +32,6 @@ export interface PlaceListContentProps {
   mode: 'explore' | 'nearby';
   /** Chỉ hiện địa điểm thuộc nhóm này; không truyền hoặc `null` là mọi nhóm. */
   categoryId?: string | null;
-  /** Chỉ hiện địa điểm đã Yêu thích. */
-  favoritesOnly?: boolean;
   /** Tiêu đề trạng thái rỗng khi chưa lọc gì thêm mà danh sách vẫn trống. */
   emptyTitle?: string;
   /** Câu mô tả đi kèm `emptyTitle`. */
@@ -50,16 +49,15 @@ const SEARCH_DEBOUNCE_MS = 200;
 
 /**
  * Phần nội dung của các trang danh sách quán: ô tìm, hàng nút lọc, trạng thái, sắp xếp và danh sách (mục
- * 6.6 PLAN.md). Trang Gần tôi có hàng nút lọc ở đầu trang nên ở đây không vẽ lại. Bộ lọc của trang
- * (`categoryId`, `favoritesOnly`) đọc thẳng từ props mỗi lần vẽ. Chỉ hiện quán trong khu vực đang xem
- * (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là danh sách gợi ý (P37); rời ô tìm thì
+ * 6.6 PLAN.md). Trang Gần tôi có hàng nút lọc ở đầu trang nên ở đây không vẽ lại. Nhóm của trang
+ * (`categoryId`) đọc thẳng từ props mỗi lần vẽ. Chỉ hiện quán theo lựa chọn Toàn bộ / Cá nhân (P8
+ * PLAN-Y7.md) và trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là danh sách gợi ý (P37); rời ô tìm thì
  * hiện lại bộ lọc và danh sách đầy đủ. Máy này chưa có danh sách quán nào thì chỗ của danh sách ghi lý do
  * (`PlacesLoadState`, P33 PLAN-Y11.md).
  */
 export function PlaceListContent({
   mode,
   categoryId = null,
-  favoritesOnly,
   emptyTitle,
   emptyMessage,
 }: PlaceListContentProps): React.JSX.Element {
@@ -67,6 +65,7 @@ export function PlaceListContent({
   const placesQuery = usePlaces();
   const tagsQuery = useTags();
   const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
+  const viewedPlaces = useViewedPlaces(places);
 
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -86,16 +85,11 @@ export function PlaceListContent({
   const filtered = useMemo(
     () =>
       filterPlaces(
-        places,
-        {
-          query,
-          status,
-          categoryIds: categoryId ? [categoryId] : [],
-          favoritesOnly,
-        },
+        viewedPlaces,
+        { query, status, categoryIds: categoryId ? [categoryId] : [] },
         tagNameById,
       ),
-    [places, query, status, categoryId, favoritesOnly, tagNameById],
+    [viewedPlaces, query, status, categoryId, tagNameById],
   );
   const fit = useFitSplit(filtered, categoryId);
 

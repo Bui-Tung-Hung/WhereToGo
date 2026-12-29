@@ -487,12 +487,20 @@ ion-title.wtg-swipe-title {
   color: #0c0a09;
 }
 
-/* Trạng thái rỗng chiếm chỗ của chồng thẻ */
+/* Trạng thái rỗng chiếm chỗ của chồng thẻ: ở giữa khi đủ chỗ, cuộn từ đầu khi máy thấp */
 .wtg-swipe-empty {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.wtg-swipe-empty::before,
+.wtg-swipe-empty::after {
+  flex: 1 0 0;
+  content: '';
 }
 
 /* Hết thẻ mà có quán vừa thích: cả khối cuộn được, hàng nút bên dưới đứng yên */
