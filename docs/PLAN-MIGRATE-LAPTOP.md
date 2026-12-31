@@ -294,3 +294,30 @@ IMPLEMENTATION CHECKLIST:
 26. (mục 5, bước 25) [USER-CŨ] Chạy lệnh kiểm bước 25, gửi kết quả.
 27. (mục 5, bước 26) [USER] Xoá `wheretogo-cu` trong trang quản lý Tailscale; [USER-MỚI] xoá 2 file tạm; [CLAUDE] `ssh-keygen -R` 2 địa chỉ cũ trên máy Windows.
 28. (mục 5, bước 27) [CLAUDE] Ghi "Kết quả" + nhật ký SELFHOST mục 13, `git add` 2 file, cập nhật ghi nhớ; [USER] commit + push.
+
+---
+
+## Kết quả (2026-12-31)
+
+**Đã chuyển xong.** Máy chủ chạy trên laptop mới `ctuav` (Acer Nitro ANV15-41) ở đúng địa chỉ `wheretogo.tail9c1e44.ts.net`. Laptop cũ đã xoá đồ dự án và ra khỏi tailnet. GATE 1–5 đều đạt.
+
+- Commit: `0c79cb6` (Kết quả Y7, riêng), `af27f98` (file service, SELFHOST.md, kế hoạch này).
+- Laptop mới: Docker Compose v5.8.1, Tailscale 1.106.6, Supabase commit `f88693deb5b14792d36854164d8b7c254e727f44`, ảnh `supabase/postgres:17.6.1.136`.
+- Số đếm (lần thử = lần cuối = laptop mới): users 6, places 13, photos 5, objects 8, versions 30, proposals 5, audit 56, swipes 24, roles 2, file ảnh 10. Không có ghi mới giữa hai lần chép.
+- Bản đóng gói: lần thử `wtg-move.tgz` 17 354 470 byte; sha256 lần cuối `7578a80b…b4029e` (`wtg-move.tgz`), `6de7118c…10394e` (`wtg-dbconfig.tgz`), khớp hai đầu. `/etc/postgresql-custom` có `pgsodium_root.key`.
+- JWKS laptop mới trùng bản laptop cũ (sha256 `4a70cfcd…`); 5 lệnh kiểm SELFHOST mục 6 đạt (`"google":true`, `"disable_signup":false`, 401, 404, 401).
+- GATE 3: iPhone (4G) không bị đăng xuất, ảnh hiện, bật/tắt Yêu thích được.
+- Sao lưu đầu trên laptop mới: `2026-12-31_102933` (db 609 322 byte, 10 file ảnh 1 924 090 byte); lần sau 03:00 ngày 2027-01-01.
+- Khởi động lại 10:34 không đăng nhập: 11 dịch vụ healthy, Funnel còn, Wi-Fi tự nối, iPhone dùng được.
+- Laptop cũ: xoá 11,1 GB ảnh Docker, 2 volume, `~/wheretogo`, file tạm, 3 file cấu hình, gỡ `mask` 4 target ngủ (`sleep.target` = `static`), gỡ gói `supabase`, xoá khoá SSH, lịch sử lệnh, `tailscale logout`; máy `wheretogo-cu` đã gỡ khỏi trang quản lý (tailnet còn `wheretogo` và `veinnn`).
+
+**Lệch so với kế hoạch (đã báo trong lúc làm):**
+
+1. Bước 2 sửa file trước khi user làm bước 1; `git add` sau bước 1.
+2. Bước 10 lần đầu chạy nhầm trên laptop mới, sinh 2 file gần rỗng của root ở `/home/ctuav`. Thêm bước 10a (`sudo rm -f` 2 file) và 10b (laptop cũ chỉ chạy lại dòng `scp`, vì bản đóng gói đã tạo lúc Supabase dừng), user duyệt.
+3. Bước 12 lần đầu lỗi `permission denied … docker.sock` vì terminal mở trước khi vào nhóm `docker` (bước 7 chưa áp dụng cho cửa sổ đó); chạy lại 4 dòng sau dòng giải nén trong terminal mới.
+4. Bước 13: so JWKS bằng sha256; Claude tạo rồi xoá file tạm `/tmp/jwks_new.json` trên laptop mới.
+5. Bước 17 lần đầu đặt nhầm tên `wheretogo-cu` cho máy Windows. Thêm bước 17a (Windows về `veinnn`, laptop cũ → `wheretogo-cu`, laptop mới → `wheretogo`), user duyệt.
+6. Bước 18 lần đầu tên laptop mới gõ nhầm `whetertogo`, Funnel mở ở tên sai và còn cấu hình dưới tên `nitro`. Thêm bước 18a (đổi tên đúng, `sudo tailscale serve reset`, mở lại 4 lệnh), user duyệt.
+7. Bước 19: khoá `publishable` cho lệnh `settings` lấy từ bản web trên Pages (không mở `.env`).
+8. Bước 26: `known_hosts` của máy Windows chỉ có `10.10.0.42`; `100.126.22.57` không có (trước đây dùng `HostKeyAlias`).
