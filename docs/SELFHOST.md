@@ -5,7 +5,7 @@ Sổ tay này hướng dẫn dựng và vận hành phần máy chủ của Wher
 > **Quy ước:**
 > - `<host>` là tên máy công khai dạng `<máy>.<tailnet>.ts.net`, lấy ở mục 4.
 > - `<publishable>` là khoá `sb_publishable_…` của bản tự host (nằm trong `~/wheretogo/supabase-project/.env`, biến `SUPABASE_PUBLISHABLE_KEY`).
-> - `~/wheretogo` là `/home/vein/wheretogo` trên laptop. User Linux là `vein`.
+> - `~/wheretogo` là `/home/ctuav/wheretogo` trên laptop. User Linux là `ctuav` (từ 2026-12-31; trước đó là `vein` trên laptop cũ).
 >
 > **Bảo mật:** KHÔNG gửi file `.env` cho ai, KHÔNG dán giá trị bí mật (mật khẩu, khoá `sb_secret_…`, JWT secret, Client secret Google, URI có mật khẩu DB) vào chat. Khi cần gửi kết quả cho Claude, chỉ gửi đúng phần ghi trong từng mục.
 >
@@ -19,7 +19,7 @@ Sổ tay này hướng dẫn dựng và vận hành phần máy chủ của Wher
 lsb_release -ds; uname -r; nproc; free -h; df -h ~; python3 --version; id
 ```
 
-**Mong đợi:** Ubuntu, Python từ 3.10 trở lên, `id` có `uid=…(vein)`. Gửi nguyên kết quả cho Claude.
+**Mong đợi:** Ubuntu, Python từ 3.10 trở lên, `id` có `uid=…(ctuav)`. Gửi nguyên kết quả cho Claude.
 
 ## 2. Không ngủ, không tắt khi gập máy (P22)
 
@@ -33,7 +33,7 @@ printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHa
 
 Cấu hình gập máy có hiệu lực sau lần khởi động lại ở mục 11.
 
-**Mạng (P28).** Nên cắm dây mạng (Zenbook 14 cần bộ chuyển USB-C sang Ethernet). Nếu dùng Wi-Fi, đặt máy gần điểm phát và tắt tiết kiệm điện Wi-Fi (bật thì trễ và rớt gói lớn, Studio và app tải mãi không xong):
+**Mạng (P28).** Nên cắm dây mạng (Acer Nitro ANV15-41 có sẵn cổng mạng dây). Nếu dùng Wi-Fi, đặt máy gần điểm phát và tắt tiết kiệm điện Wi-Fi (bật thì trễ và rớt gói lớn, Studio và app tải mãi không xong):
 
 ```bash
 printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/wifi-powersave-off.conf
@@ -45,9 +45,9 @@ sudo systemctl restart NetworkManager
 ## 3. Cài Docker
 
 1. Làm theo trang chính thức "Install Docker Engine on Ubuntu", cách **apt repository**: https://docs.docker.com/engine/install/ubuntu/
-2. Cho user `vein` dùng Docker không cần `sudo`:
+2. Cho user `ctuav` dùng Docker không cần `sudo`:
    ```bash
-   sudo usermod -aG docker vein
+   sudo usermod -aG docker ctuav
    ```
    Rồi **đăng xuất và đăng nhập lại** (SSH thì thoát ra và vào lại).
 3. Kiểm tra:
@@ -118,7 +118,7 @@ sudo systemctl restart NetworkManager
 7. Chép `docker-compose.localonly.yml` (file của repo, chỉ mở cổng cho chính laptop):
    - **Trên máy Windows**, trong thư mục repo:
      ```powershell
-     scp selfhost/docker-compose.localonly.yml vein@10.10.0.42:~/wheretogo/supabase-project/
+     scp selfhost/docker-compose.localonly.yml ctuav@10.5.10.165:~/wheretogo/supabase-project/
      ```
    - Hoặc mở file trên GitHub (sau khi đã push) rồi tạo lại bằng `nano`.
    - Lần cài đầu (GATE B) code chưa push, nên dùng `scp`.
@@ -299,7 +299,7 @@ Làm sau khi code đợt 1 đã push lên GitHub.
    **Mong đợi:** một thư mục tên dạng `2026-12-08_103000` chứa `db.dump`, `manifest.json`, thư mục `storage`.
 6. Kiểm file dump đọc được:
    ```bash
-   sudo sh -c 'docker exec -i supabase-db pg_restore --list < "$(ls -d /home/vein/wheretogo/backups/2* | tail -1)/db.dump"' | head -20
+   sudo sh -c 'docker exec -i supabase-db pg_restore --list < "$(ls -d /home/ctuav/wheretogo/backups/2* | tail -1)/db.dump"' | head -20
    ```
    **Mong đợi:** danh sách đối tượng (bảng, hàm…), không có lỗi.
 7. Bật lịch chạy mỗi ngày:

@@ -5,5 +5,5 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/vein/wheretogo/repo/jobs
-ExecStart=/usr/bin/python3 -m wheretogo_jobs.local_backup --backup-root /home/vein/wheretogo/backups --storage-dir /home/vein/wheretogo/supabase-project/volumes/storage
+WorkingDirectory=/home/ctuav/wheretogo/repo/jobs
+ExecStart=/usr/bin/python3 -m wheretogo_jobs.local_backup --backup-root /home/ctuav/wheretogo/backups --storage-dir /home/ctuav/wheretogo/supabase-project/volumes/storage
