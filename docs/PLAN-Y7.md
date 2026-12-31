@@ -378,4 +378,18 @@ TRIỂN KHAI
 
 ## Kết quả
 
-Chưa có.
+**Kết quả kiểm (2026-12-29, web 0.17.0).**
+
+- Mục 1–3: PHẦN TRƯỚC khớp; nạp thử migration, PHẦN SAU và T1–T9 đạt, tất cả kết thúc bằng ROLLBACK, dữ liệu thật không đổi.
+- Mục 4–19: làm đúng mục 3 và 4. Ba lượt soát chéo code với kế hoạch không thấy chỗ lệch nào.
+- Mục 20: prettier, typecheck, lint (0 lỗi, 1 cảnh báo có sẵn ở `PlaceFormPage.tsx`), vitest (874 test, trước đợt này là 807), build, check:size đều đạt; không file nào dùng CRLF.
+- Mục 21, GATE 1: user sao lưu lúc 09:26, chạy ba file trong Studio. PHẦN TRƯỚC và PHẦN SAU khớp; Claude chạy lại PHẦN SAU qua SSH ra cùng số: 16 dòng dữ liệu riêng, 7 lượt thả tim, tổng `like_count` 7, lệch 0. GATE 1 đạt. **Migration đã chạy, không chạy lại.**
+- Mục 22: K1–K14 đạt, chặn mọi lệnh ghi, database không đổi. Vị trí, mất mạng, lỗi ghi, sao và tim trên quán của người khác là giả lập. Tương phản thấp nhất trên nút là 4,70 (trang chủ, lúc bật); nhãn thấp nhất là 14,5.
+- Mục 23–24: commit `8ce094a` (74 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.17.0.
+- Mục 25, GATE 2 trên iPhone: user báo đạt. Đối chiếu nhật ký máy chủ sau đó:
+  - Có nhận: 12 lượt vuốt, 4 lần hoàn tác lượt vuốt, một lần gắn sao cho "Xảo Ni Chân gà sốt thái". Cơ chế đếm chạy đúng trên dữ liệu thật: lượt thả tim và tổng `like_count` cùng là 8, lệch 0.
+  - Không thấy: lượt thả tim cho "Xảo Ni" (bước 4) và lệnh "Gỡ" nào (bước 5, 6). Quán này vẫn còn sao. Vậy "Gỡ" mới chạy với máy chủ giả lập (K6) và bằng lệnh SQL (T4–T6), chưa chạy thật từ app.
+
+**Khác với kế hoạch.** Chưa thấy chỗ nào.
+
+**Thấy khi kiểm, có từ trước Y7, chưa sửa.** Đuôi chữ "g", "p" ở tên khu vực trên thanh khu vực bị cắt khoảng 2 px (`.wtg-location-bar__label`: dòng cao 15 px và ẩn phần tràn). Bản 0.16.2 cũng vậy.
