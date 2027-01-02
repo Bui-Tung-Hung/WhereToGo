@@ -442,6 +442,15 @@ SỬA SAU GATE 2 (web 0.17.1)
   - Có nhận: 12 lượt vuốt, 4 lần hoàn tác lượt vuốt, một lần gắn sao cho "Xảo Ni Chân gà sốt thái". Cơ chế đếm chạy đúng trên dữ liệu thật: lượt thả tim và tổng `like_count` cùng là 8, lệch 0.
   - Không thấy: lượt thả tim cho "Xảo Ni" (bước 4) và lệnh "Gỡ" nào (bước 5, 6). Quán này vẫn còn sao. Vậy "Gỡ" mới chạy với máy chủ giả lập (K6) và bằng lệnh SQL (T4–T6), chưa chạy thật từ app.
 
+Sửa sau GATE 2 (web 0.17.1, 2027-01-02):
+
+- Mục 27–29: làm đúng mục 1.7 và 3.6, không lệch.
+- Mục 30: các bước như mục 20 đều đạt, vitest 874 test.
+- Mục 31: K15–K18 đạt, chặn mọi lệnh ghi, database không đổi. K15 bấm chuột vào đúng toạ độ của nút ở Tìm kiếm, nhóm "Quán ăn" và danh sách Gần tôi: "Gỡ" và "Hoàn tác" đều chạy, thẻ cuối cách dấu "+" khoảng 16 px. Hai khổ nhỏ (375 × 667, 320 × 568) chỉ đo ở Tìm kiếm và Gần tôi, nút "Gỡ" không bị che.
+- Mục 32–33: commit `83e6f1d` (6 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.17.1.
+- Mục 34, GATE 3 trên iPhone: user báo đạt. Nhật ký máy chủ có đủ ba lệnh ghi từ iPhone: "Gỡ" lúc 22:23:25, "Hoàn tác" lúc 22:23:26, "Gỡ" lúc 22:23:38. Sau đó "Xảo Ni" không còn sao, `like_count` 0. Vậy "Gỡ" và "Hoàn tác" đã chạy thật từ app.
+- Chưa thử trên iPhone: thả tim một quán của người khác rồi thấy nhãn "Đã thả tim" trong Cá nhân (GATE 2 bước 4). Phần này đạt ở K10 (giả lập) và T1–T6.
+
 **Khác với kế hoạch.** Chưa thấy chỗ nào.
 
-**Thấy khi kiểm, có từ trước Y7, chưa sửa.** Đuôi chữ "g", "p" ở tên khu vực trên thanh khu vực bị cắt khoảng 2 px (`.wtg-location-bar__label`: dòng cao 15 px và ẩn phần tràn). Bản 0.16.2 cũng vậy.
+**Thấy khi kiểm, có từ trước Y7, đã sửa ở web 0.17.1 (P28).** Đuôi chữ "g", "p" ở tên khu vực trên thanh khu vực bị cắt khoảng 2 px (`.wtg-location-bar__label`: dòng cao 15 px và ẩn phần tràn). Bản 0.16.2 cũng vậy.
