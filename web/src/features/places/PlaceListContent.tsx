@@ -51,9 +51,10 @@ const SEARCH_DEBOUNCE_MS = 200;
  * Phần nội dung của các trang danh sách quán: ô tìm, hàng nút lọc, trạng thái, sắp xếp và danh sách (mục
  * 6.6 PLAN.md). Trang Gần tôi có hàng nút lọc ở đầu trang nên ở đây không vẽ lại. Nhóm của trang
  * (`categoryId`) đọc thẳng từ props mỗi lần vẽ. Chỉ hiện quán theo lựa chọn Toàn bộ / Cá nhân (P8
- * PLAN-Y7.md) và trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là danh sách gợi ý (P37); rời ô tìm thì
- * hiện lại bộ lọc và danh sách đầy đủ. Máy này chưa có danh sách quán nào thì chỗ của danh sách ghi lý do
- * (`PlacesLoadState`, P33 PLAN-Y11.md).
+ * PLAN-Y7.md) và trong khu vực đang xem (`PlaceListBody`, PLAN-Y2.md). Trong lúc gõ, phần dưới ô tìm là
+ * danh sách gợi ý (P37); rời ô tìm thì hiện lại bộ lọc và danh sách đầy đủ. Máy này chưa có danh sách quán
+ * nào thì chỗ của danh sách ghi lý do (`PlacesLoadState`, P33 PLAN-Y11.md). Cuối trang chừa chỗ cho nút ＋
+ * nổi của trang chứa nó (P27 PLAN-Y7.md).
  */
 export function PlaceListContent({
   mode,
@@ -120,7 +121,7 @@ export function PlaceListContent({
     query !== '' || isFilterActive(fit.filter) || status !== 'all' || hasPageFilter;
 
   return (
-    <div className="wtg-page" style={{ paddingBottom: 0 }}>
+    <div className="wtg-page wtg-page--above-fab">
       <div
         onFocus={() => setIsSearchFocused(true)}
         onBlur={(event) => {

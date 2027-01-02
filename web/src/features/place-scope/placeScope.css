@@ -57,8 +57,10 @@ ion-toolbar.wtg-location-toolbar {
   font-size: 14px;
 }
 
+/* Dòng chữ đủ cao để phần ẩn chỗ tràn không cắt đuôi chữ "g", "p" (P28 PLAN-Y7.md) */
 .wtg-location-bar__label {
   overflow: hidden;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

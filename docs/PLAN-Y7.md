@@ -118,6 +118,17 @@ Database thêm một cột, web đổi sau. Có hai lần dừng: GATE 1 (chạy
 | P25 | Quán đã lưu trên máy | Dữ liệu có thêm trường nên app bỏ bản đã lưu một lần khi lên 0.17.0 (quy tắc từ web 0.16.1). **Laptop phải đang bật lúc điện thoại cập nhật**, nếu không thì chưa có quán để xem cho tới khi máy chủ chạy |
 | P26 | Sao lưu | `[USER]` chạy sao lưu ngay trước GATE 1 |
 
+### 1.7 Sửa sau GATE 2 (web 0.17.1)
+
+User gửi ảnh chụp iPhone ngày 2027-01-02: ở Tìm kiếm, "Xảo Ni Chân gà sốt thái" nằm cuối danh sách và dấu "+" nổi che mất nút "Gỡ", cuộn hết cỡ vẫn không bấm được. Dựng lại trong trình duyệt ở khổ 428 × 926 thì đúng như vậy: dấu "+" chiếm dọc từ 860 tới 916, nút "Gỡ" từ 846 tới 890, bấm giữa nút "Gỡ" thì trúng dấu "+". Nguyên nhân: phần danh sách không chừa chỗ trống nào ở cuối (`paddingBottom: 0`, có từ trước Y7); trước đây thẻ cuối chỉ bị che góc nên không vướng gì, từ 0.17.0 góc đó có nút bấm.
+
+| # | Điểm | Chọn |
+|---|---|---|
+| P27 | Dấu "+" che nút "Gỡ" | Cuối danh sách chừa 82 px: 10 px dấu "+" cách mép dưới, 56 px chiều cao của nó, 16 px khoảng hở. Cuộn hết cỡ thì thẻ cuối nằm hẳn trên dấu "+". Áp dụng cho Tìm kiếm, từng nhóm và danh sách Gần tôi, kể cả khi tắt Cá nhân và khi mất mạng (không có dấu "+"). Giữ nguyên chỗ của nút "Gỡ" và dấu "+". Giữa chừng lúc cuộn, dấu "+" vẫn có thể đè lên một thẻ; cuộn thêm là hết |
+| P28 | Đuôi chữ "g" ở tên khu vực bị cắt (có từ trước Y7, thấy rõ ở "Cả Nghệ An" trong ảnh của user) | Dòng chữ cao 1,4 lần cỡ chữ. Hàng khu vực vẫn cao 44 px |
+
+Đã thử hai số này bằng cách chèn kiểu tạm vào trang đang mở: ở Tìm kiếm và trang nhóm, thẻ cuối cách dấu "+" 16 px, bấm giữa nút "Gỡ" trúng đúng nút; tên khu vực không còn bị cắt (21 px đủ cho 21 px chữ, trước là 15 px cho 17 px). Danh sách Gần tôi chưa đo vì trình duyệt thử không có vị trí; kiểm ở K15.
+
 ---
 
 ## 2. Database
@@ -257,6 +268,17 @@ Mọi đường dẫn tính từ `web/src/`.
 - `docs/UI-REDESIGN.md`: ghi chú ở U24 và U34 rằng từ web 0.17.0 không còn nút tim và trang Yêu thích riêng; chỗ nút tim là nút "Cá nhân", quán có sao xem trong đó.
 - Phiên bản web 0.17.0: `web/package.json` dòng 3, `web/package-lock.json` dòng 3 và 9.
 
+### 3.6 Sửa sau GATE 2 (web 0.17.1)
+
+| File | Đổi |
+|---|---|
+| `theme/global.css` | Ngay sau `.wtg-page`: thêm lớp `.wtg-page--above-fab` có `padding-bottom: 82px`, kèm ghi chú vì sao là số này (P27) |
+| `features/places/PlaceListContent.tsx` | Khung ngoài dùng `className="wtg-page wtg-page--above-fab"`, bỏ `style={{ paddingBottom: 0 }}`; docstring thêm một câu về chỗ trống cuối trang |
+| `features/place-scope/placeScope.css` | `.wtg-location-bar__label` thêm `line-height: 1.4` (P28) |
+| `web/package.json`, `web/package-lock.json` | 0.17.1 |
+
+Không đổi dữ liệu đọc về nên không đổi `SAVED_DATA_VERSION`; app lên 0.17.1 vẫn giữ quán đã lưu. Không đụng database. Không thêm test tự động: môi trường test không dựng bố cục thật, nên kiểm bằng K15–K17.
+
 ---
 
 ## 4. Test tự động
@@ -318,6 +340,25 @@ Trong `placeFilters.test.ts`: bỏ test "favoritesOnly chỉ giữ địa điể
    7. Bật "Cá nhân", tắt hẳn app, mở lại: vẫn bật.
 7. Claude ghi Kết quả, đánh dấu Y7 đã xong trong danh sách ý tưởng, `[USER]` commit và push phần tài liệu.
 
+### 5.1 Sửa sau GATE 2 (web 0.17.1)
+
+Kiểm trong trình duyệt, chặn mọi lệnh ghi như bước 4. Khổ 428 × 926, riêng K15 thêm 375 × 667 và 320 × 568.
+
+| # | Kiểm | Mong đợi |
+|---|---|---|
+| K15 | Bật Cá nhân, khu vực "Nghệ An" để "Xảo Ni" nằm cuối: Tìm kiếm, nhóm "Quán ăn", danh sách Gần tôi (vị trí giả lập). Cuộn hết cỡ, **bấm bằng chuột vào giữa nút "Gỡ"**, rồi bấm "Hoàn tác" trên thông báo | Nút "Gỡ" không bị gì che; quán mất, thông báo hiện, "Hoàn tác" bấm được và quán trở lại |
+| K16 | Cuộn hết cỡ khi: tắt Cá nhân; đang gõ tìm; có câu "… quán chưa có vị trí …" ở cuối; danh sách trống; mất mạng | Dòng hoặc nút cuối cùng không bị dấu "+" che; trang trống không thừa chỗ tới mức phải cuộn mới thấy nút |
+| K17 | Tên khu vực "Cả Nghệ An", "Gần tôi · 3 km", tên dài ở bề ngang 320; trang chủ, Tìm kiếm, Gần tôi, Vuốt | Không cắt đuôi chữ; tên dài vẫn rút gọn bằng "…"; hàng khu vực vẫn cao 44 px |
+| K18 | Kết thúc | Như K14 |
+
+**`[GATE 3]`** `[USER]` trên iPhone, máy chủ đang bật:
+1. Cài đặt ghi 0.17.1. Còn số cũ thì tắt hẳn app rồi mở lại.
+2. Tìm kiếm, bật "Cá nhân", khu vực "Cả Nghệ An" hoặc "Cả nước". Cuộn xuống hết: nút "Gỡ" của "Xảo Ni Chân gà sốt thái" nằm hẳn trên dấu "+".
+3. Bấm "Gỡ": quán mất, thông báo hiện. Bấm "Hoàn tác" trong 5 giây: quán hiện lại với nhãn "Yêu thích".
+4. Bấm "Gỡ" lần nữa, không hoàn tác: quán mất hẳn. Muốn giữ sao thì gắn lại ở trang chi tiết.
+
+Claude đối chiếu nhật ký máy chủ: phải có đủ ba lệnh ghi của bước 3 và 4.
+
 ---
 
 ## 6. Rủi ro và cách xử lý
@@ -372,6 +413,17 @@ TRIỂN KHAI
 24. Claude kiểm ci, deploy-web, Pages 0.17.0; đỏ thì dừng.
 25. [GATE 2] [USER] Thử trên iPhone theo mục 5 bước 6. Sai thì quay về PLAN.
 26. Claude ghi mục Kết quả, đánh dấu Y7 đã xong trong danh sách ý tưởng, git add docs/PLAN-Y7.md; [USER] commit và push.
+
+SỬA SAU GATE 2 (web 0.17.1)
+27. theme/global.css: lớp .wtg-page--above-fab; places/PlaceListContent.tsx dùng lớp này, bỏ paddingBottom: 0, sửa docstring (P27, mục 3.6).
+28. place-scope/placeScope.css: line-height 1.4 cho .wtg-location-bar__label (P28).
+29. Phiên bản 0.17.1 trong web/package.json và web/package-lock.json.
+30. Chạy song song lint, typecheck, test, prettier --check trên file đã đổi; rồi build và check:size. Sửa tới khi đạt.
+31. Kiểm trong trình duyệt K15–K18, chặn mọi lệnh ghi; dọn dẹp, tắt máy chủ thử. Sai so với kế hoạch thì quay về PLAN.
+32. Claude git add các file đã đổi và docs/PLAN-Y7.md; [USER] commit và push.
+33. Claude kiểm ci, deploy-web, Pages 0.17.1; đỏ thì dừng.
+34. [GATE 3] [USER] Thử trên iPhone theo mục 5.1. Claude đối chiếu nhật ký máy chủ. Sai thì quay về PLAN.
+35. Claude ghi kết quả 27–34 vào mục Kết quả, git add docs/PLAN-Y7.md; [USER] commit và push.
 ```
 
 ---
@@ -386,7 +438,7 @@ TRIỂN KHAI
 - Mục 21, GATE 1: user sao lưu lúc 09:26, chạy ba file trong Studio. PHẦN TRƯỚC và PHẦN SAU khớp; Claude chạy lại PHẦN SAU qua SSH ra cùng số: 16 dòng dữ liệu riêng, 7 lượt thả tim, tổng `like_count` 7, lệch 0. GATE 1 đạt. **Migration đã chạy, không chạy lại.**
 - Mục 22: K1–K14 đạt, chặn mọi lệnh ghi, database không đổi. Vị trí, mất mạng, lỗi ghi, sao và tim trên quán của người khác là giả lập. Tương phản thấp nhất trên nút là 4,70 (trang chủ, lúc bật); nhãn thấp nhất là 14,5.
 - Mục 23–24: commit `8ce094a` (74 file); ci và deploy-web xanh; GitHub Pages phục vụ 0.17.0.
-- Mục 25, GATE 2 trên iPhone: user báo đạt. Đối chiếu nhật ký máy chủ sau đó:
+- Mục 25, GATE 2 trên iPhone: ngày 2026-12-29 user báo đạt, nhưng thử lại ngày 2027-01-02 thì **không đạt**: dấu "+" che nút "Gỡ" của quán cuối danh sách (mục 1.7). K3 và K12 đã bỏ sót chỗ này. Nhật ký máy chủ ngày 2026-12-29:
   - Có nhận: 12 lượt vuốt, 4 lần hoàn tác lượt vuốt, một lần gắn sao cho "Xảo Ni Chân gà sốt thái". Cơ chế đếm chạy đúng trên dữ liệu thật: lượt thả tim và tổng `like_count` cùng là 8, lệch 0.
   - Không thấy: lượt thả tim cho "Xảo Ni" (bước 4) và lệnh "Gỡ" nào (bước 5, 6). Quán này vẫn còn sao. Vậy "Gỡ" mới chạy với máy chủ giả lập (K6) và bằng lệnh SQL (T4–T6), chưa chạy thật từ app.
 

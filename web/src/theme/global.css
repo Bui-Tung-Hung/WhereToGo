@@ -79,6 +79,14 @@ ion-title.title-large::part(native) {
   padding: 16px;
 }
 
+/*
+ * Trang có nút ＋ nổi (AddPlaceFab): cuộn hết cỡ thì dòng cuối nằm hẳn trên nút đó (P27 PLAN-Y7.md).
+ * 82px = 10px nút cách mép dưới + 56px chiều cao của nút + 16px khoảng hở.
+ */
+.wtg-page--above-fab {
+  padding-bottom: 82px;
+}
+
 .wtg-group + .wtg-group {
   margin-top: 24px;
 }
