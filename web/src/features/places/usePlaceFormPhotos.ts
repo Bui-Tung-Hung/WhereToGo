@@ -16,6 +16,8 @@ export interface PlaceFormPhotosState {
   pickPhotos: (files: File[]) => void;
   removeNewPhoto: (index: number) => void;
   removeExistingPhoto: (photo: PhotoRef) => void;
+  /** Bỏ hết ảnh, như lúc mới mở form thêm quán. */
+  clearPhotos: () => void;
   /** Có ảnh mới hoặc ảnh bị gỡ. */
   hasPhotoChanges: boolean;
 }
@@ -54,6 +56,12 @@ export function usePlaceFormPhotos(): PlaceFormPhotosState {
     setRemovedPhotos((previous) => [...previous, photo]);
   }, []);
 
+  const clearPhotos = useCallback(() => {
+    setExistingPhotos([]);
+    setRemovedPhotos([]);
+    setNewPhotoFiles([]);
+  }, []);
+
   return {
     existingPhotos,
     removedPhotos,
@@ -63,6 +71,7 @@ export function usePlaceFormPhotos(): PlaceFormPhotosState {
     pickPhotos,
     removeNewPhoto,
     removeExistingPhoto,
+    clearPhotos,
     hasPhotoChanges: newPhotoFiles.length > 0 || removedPhotos.length > 0,
   };
 }

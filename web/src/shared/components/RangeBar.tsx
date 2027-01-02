@@ -1,6 +1,5 @@
 import { IonRange, type RangeCustomEvent } from '@ionic/react';
-import { useReducer, useRef } from 'react';
-import { useKeepTouchesInside } from '../hooks/useKeepTouchesInside';
+import { useReducer } from 'react';
 import { keepUntouchedEnds, toBarValue, type BarBounds, type BarEnds } from '../range/barEnds';
 import './rangeBar.css';
 
@@ -58,10 +57,6 @@ export function RangeBar<T extends number | null>({
   // Nơi gọi có thể sửa kết quả về đúng giá trị cũ; khi đó không có gì đổi để React vẽ lại, còn nút
   // kéo thì đang nằm sai chỗ. Tự vẽ lại sau mỗi lần thả tay để đưa nút về đúng chỗ.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Nút ở đầu thanh nằm sát mép trái, không giữ lại thì Ionic giành cú kéo để quay lại trang trước.
-  useKeepTouchesInside(containerRef);
 
   const marksClassName = marks.some((mark) => mark.isBelow)
     ? 'wtg-range-bar__marks wtg-range-bar__marks--two-rows'
@@ -77,7 +72,7 @@ export function RangeBar<T extends number | null>({
   }
 
   return (
-    <div className="wtg-range-bar" ref={containerRef}>
+    <div className="wtg-range-bar">
       <IonRange
         aria-label={label}
         dualKnobs

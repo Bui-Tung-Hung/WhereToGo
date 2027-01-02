@@ -77,6 +77,7 @@ import type { PhotoUploadProgress, SavePlaceResult } from './placeService';
 import { PLACE_STATUS_OPTIONS } from './placeStatusOptions';
 import { SinglePlaceLoadState } from './SinglePlaceLoadState';
 import type { PlaceStatus } from './types';
+import { useNewPlaceDraft } from './useNewPlaceDraft';
 import { usePlaceFormPhotos } from './usePlaceFormPhotos';
 import { useScrollToFirstError } from './useScrollToFirstError';
 
@@ -113,7 +114,8 @@ export interface PlaceFormPageProps {
  *   PLAN-Y2.md). Mục đích cũng vậy (P8 PLAN-Y8.md).
  * - Bấm Lưu mà có lỗi thì trang cuộn tới lỗi trên cùng (P14 PLAN-Y8.md).
  * - Thêm quán: nhắc khi giống quán đã có (P24 PLAN-Y11.md). Lưu lại sau lỗi thì dùng lại mã quán của lần
- *   trước, nên không ra hai quán (P26).
+ *   trước, nên không ra hai quán (P26). Bỏ hoặc lưu xong rồi mở lại thì form trống; vuốt về rồi mở lại
+ *   ngay thì còn nguyên (P7, P8 PLAN-VUOT-VE.md).
  * - Đang mất mạng hoặc máy chủ nghỉ thì kiểm lại trước khi lưu, vẫn không được thì báo và giữ form (P38).
  */
 export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
@@ -145,8 +147,6 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
 
   const photos = usePlaceFormPhotos();
   const { setInitialPhotos, newPhotoFiles, removedPhotos } = photos;
-  /** Mã của quán đang thêm, giữ nguyên tới khi lưu xong (P26 PLAN-Y11.md). */
-  const [newPlaceId, setNewPlaceId] = useState(() => crypto.randomUUID());
   const [isCheckingServer, setIsCheckingServer] = useState(false);
   const [proposalNote, setProposalNote] = useState('');
   const [noCoordsHint, setNoCoordsHint] = useState(false);
@@ -185,6 +185,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
       // Trang tự cuộn tới lỗi; để thư viện chọn ô lỗi thì bàn phím bật lên (P14 PLAN-Y8.md).
       shouldFocusError: false,
     });
+  const draft = useNewPlaceDraft(clearForm);
 
   // Nạp dữ liệu form khi vào chế độ sửa / đề xuất (chỉ một lần, ngay khi tải xong địa điểm).
   useEffect(() => {
@@ -221,6 +222,13 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   const isBusy = isSaving || isCheckingServer;
   const savingText = mode === 'propose' ? 'Đang gửi…' : 'Đang lưu…';
 
+  /** Đưa form thêm quán về trống. Phần còn lại của trang dựng lại theo `key` của `IonContent`. */
+  function clearForm(): void {
+    reset(buildCreateDefaults());
+    photos.clearPhotos();
+    setNoCoordsHint(false);
+  }
+
   function loadingText(): string {
     if (isCheckingServer && !isSaving) {
       return 'Đang kiểm tra máy chủ…';
@@ -246,7 +254,12 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   }
 
   function handleCancel(): void {
-    confirmDiscardIfNeeded(() => navigate(-1));
+    confirmDiscardIfNeeded(() => {
+      if (mode === 'create') {
+        draft.close();
+      }
+      navigate(-1);
+    });
   }
 
   /**
@@ -267,6 +280,9 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
    * link, mã địa điểm khi link phân tích được có các giá trị đó.
    */
   function applyParsedLink(parsed: ParsedMapsLink): void {
+    if (!draft.isCurrent()) {
+      return;
+    }
     if (!getValues('name') && parsed.name) {
       setValue('name', parsed.name, { shouldDirty: true });
     }
@@ -302,6 +318,9 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   }
 
   function handleLocationChange(location: LatLng | null): void {
+    if (!draft.isCurrent()) {
+      return;
+    }
     setLocation(location);
     if (location) {
       setNoCoordsHint(false);
@@ -322,14 +341,12 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
     if (mode === 'edit' && id) {
       return updatePlace.mutateAsync({ id, ...changes });
     }
-    const result = await createPlace.mutateAsync({
-      placeId: newPlaceId,
+    return createPlace.mutateAsync({
+      placeId: draft.placeId,
       input,
       photos: newPhotoFiles,
       onProgress,
     });
-    setNewPlaceId(crypto.randomUUID());
-    return result;
   }
 
   /** Đổi nhóm thì các Mục đích hợp lệ đổi theo, nên kiểm lại nếu đã bấm Lưu. */
@@ -358,8 +375,10 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
   /**
    * Nhận dữ liệu đã hợp lệ của form. Đang biết là mất mạng hoặc máy chủ nghỉ thì kiểm lại trước, vẫn không
    * được thì báo và không tải ảnh lên (P38 PLAN-Y11.md). Nút Lưu khoá liền từ lúc kiểm tới lúc lưu xong.
+   *
+   * @returns `true` nếu đã lưu hoặc gửi xong.
    */
-  async function onSubmit(values: PlaceFormValues): Promise<void> {
+  async function onSubmit(values: PlaceFormValues): Promise<boolean> {
     setIsCheckingServer(connectionStatus !== 'online');
     try {
       const status = connectionStatus === 'online' ? 'online' : await recheck();
@@ -369,15 +388,30 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
           message: SAVE_BLOCKED_TEXT[status],
           buttons: ['Đóng'],
         });
-        return;
+        return false;
       }
-      await submitValues(values);
+      return await submitValues(values);
     } finally {
       setIsCheckingServer(false);
     }
   }
 
-  async function submitValues(values: PlaceFormValues): Promise<void> {
+  /**
+   * Bấm Lưu. Chờ `handleSubmit` chạy hết rồi mới báo lần thêm đã xong: bước cuối của nó ghi "đã bấm Lưu"
+   * vào form, xoá trắng trước bước đó thì form mới báo lỗi đỏ khi vừa gõ.
+   */
+  async function handleSave(): Promise<void> {
+    let isSaved = false;
+    await handleSubmit(async (values) => {
+      isSaved = await onSubmit(values);
+    })();
+    if (isSaved && mode === 'create') {
+      draft.close();
+    }
+  }
+
+  /** Lưu dữ liệu theo chế độ và rời form; trả `true` nếu đã lưu hoặc gửi xong. */
+  async function submitValues(values: PlaceFormValues): Promise<boolean> {
     const knownTags = allTags ?? [];
     const shownTags = formTags(knownTags, values.categoryIds, openedFacets);
     const input = { ...values, tagIds: dropHiddenTagIds(values.tagIds, shownTags, knownTags) };
@@ -387,7 +421,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         message: 'Chưa có thay đổi nào để đề xuất.',
         buttons: ['Đóng'],
       });
-      return;
+      return false;
     }
     setUploadProgress(newPhotoFiles.length > 0 ? { index: 0, total: newPhotoFiles.length } : null);
     const onProgress: PhotoUploadProgress = (fileIndex) => {
@@ -418,6 +452,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         });
       }
       returnToPage(`/places/${result.placeId}`);
+      return true;
     } catch (error) {
       logger.error(mode === 'propose' ? 'submit_proposal_failed' : 'save_place_failed', {});
       void presentAlert({
@@ -425,6 +460,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
         message: toUserMessage(error),
         buttons: ['Đóng'],
       });
+      return false;
     } finally {
       setUploadProgress(null);
     }
@@ -546,14 +582,16 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
               className="wtg-tap-target"
               strong
               disabled={!isOnline || isBusy}
-              onClick={() => void handleSubmit(onSubmit)()}
+              onClick={() => void handleSave()}
             >
               {mode === 'propose' ? 'Gửi' : 'Lưu'}
             </IonButton>
           </IonButtons>
         </IonToolbar>
       </IonHeader>
-      <IonContent>
+      {/* Bắt đầu lần thêm mới thì dựng lại phần này, để nút giá, nút giờ, ngày đặc biệt và chỗ cuộn cũng
+          về ban đầu. Chỉ xảy ra khi trang đang bị che. */}
+      <IonContent key={draft.placeId}>
         <ConnectionBanner />
         <div className="wtg-page" ref={formRef}>
           <div className="wtg-group">
@@ -629,7 +667,7 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
             errorMessage={formState.errors.latitude?.message}
             onChange={handleLocationChange}
           />
-          {mode === 'create' && <NewPlaceDuplicateHint control={control} placeId={newPlaceId} />}
+          {mode === 'create' && <NewPlaceDuplicateHint control={control} placeId={draft.placeId} />}
 
           <PlaceFormPhotos
             existingPhotos={photos.existingPhotos}
@@ -649,6 +687,9 @@ export function PlaceFormPage({ mode }: PlaceFormPageProps): React.JSX.Element {
                 <CategoryPicker
                   value={field.value}
                   onChange={(ids) => {
+                    if (!draft.isCurrent()) {
+                      return;
+                    }
                     field.onChange(ids);
                     handleCategoriesChanged();
                   }}

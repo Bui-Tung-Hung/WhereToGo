@@ -12,7 +12,7 @@ export const FLY_OUT_MS = 450;
 export const FLY_OUT_FALLBACK_MS = FLY_OUT_MS + 100;
 /** Thời gian thẻ bật về chỗ cũ khi kéo chưa đủ ngưỡng. */
 export const SNAP_BACK_MS = 350;
-/** Cao hơn cử chỉ vuốt-để-quay-lại của Ionic (100) để kéo thẻ không bị nó giành. */
+/** Mức ưu tiên của cú kéo thẻ so với các cử chỉ khác của Ionic. */
 export const SWIPE_GESTURE_PRIORITY = 110;
 
 /** Kết quả khi thả tay: vuốt phải, vuốt trái, hoặc chưa đủ ngưỡng. */

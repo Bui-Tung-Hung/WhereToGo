@@ -17,6 +17,7 @@ import './theme/themes.css';
 
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { createPageAnimation } from './app/pageAnimation';
 import { hasAuthCodeInUrl } from './features/auth/authBootstrap';
 import { captureAuthRedirectError } from './features/auth/authRedirectError';
 import { initializeAuth } from './features/auth/authService';
@@ -24,6 +25,10 @@ import { initializeAuth } from './features/auth/authService';
 setupIonicReact({
   mode: 'ios',
   animated: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  // Để máy tự lo việc vuốt về: cả máy và Ionic cùng nhận một cú vuốt thì trang mở sau bị ẩn
+  // (docs/PLAN-VUOT-VE.md).
+  swipeBackEnabled: false,
+  navAnimation: createPageAnimation(),
 });
 
 /**

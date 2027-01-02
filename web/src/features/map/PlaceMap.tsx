@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { averagePoint, type LatLng } from '../../shared/geo/distance';
 import { hexAreaOutline } from '../../shared/geo/hexLayers';
 import { useIsPageActive } from '../../shared/hooks/useIsPageActive';
-import { useKeepTouchesInside } from '../../shared/hooks/useKeepTouchesInside';
 import { useOnPageOpen } from '../../shared/hooks/useOnPageOpen';
 import { PersonPin } from '../group/PersonPin';
 import { scopeKey, type GroupPerson, type ResolvedScope } from '../place-scope/placeScope';
@@ -145,10 +144,8 @@ export function PlaceMap({
   onStatusChange,
   children,
 }: PlaceMapProps): React.JSX.Element {
-  const frameRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isActive = useIsPageActive();
-  useKeepTouchesInside(frameRef);
 
   const outline = useMemo(
     () => (scope.kind === 'near' ? hexAreaOutline(scope.origin, scope.layer) : null),
@@ -181,7 +178,7 @@ export function PlaceMap({
   }
 
   return (
-    <div ref={frameRef} className="wtg-map">
+    <div className="wtg-map">
       <div ref={containerRef} className="wtg-map__canvas" />
       {opened && (
         <>

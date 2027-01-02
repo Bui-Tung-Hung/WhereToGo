@@ -14,8 +14,7 @@ function isAppVisible(): boolean {
  * `true` khi người dùng đang nhìn thấy trang: app đang hiện và trang không nằm dưới trang khác. Dùng
  * trong component nằm bên trong một `IonPage`; lúc đầu coi trang là đang mở.
  *
- * Không dùng `useIonViewWillLeave`: vuốt quay lại rồi thả ra giữa chừng vẫn phát sự kiện đó, làm trang
- * bị coi là đã đóng dù vẫn đang hiện.
+ * Dùng `useIonViewDidLeave` để trang chỉ bị coi là đóng khi đã rời hẳn.
  */
 export function useIsPageActive(): boolean {
   const [isPageOpen, setIsPageOpen] = useState(true);

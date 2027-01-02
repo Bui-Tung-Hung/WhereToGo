@@ -451,6 +451,13 @@ Sửa sau GATE 2 (web 0.17.1, 2027-01-02):
 - Mục 34, GATE 3 trên iPhone: user báo đạt. Nhật ký máy chủ có đủ ba lệnh ghi từ iPhone: "Gỡ" lúc 22:23:25, "Hoàn tác" lúc 22:23:26, "Gỡ" lúc 22:23:38. Sau đó "Xảo Ni" không còn sao, `like_count` 0. Vậy "Gỡ" và "Hoàn tác" đã chạy thật từ app.
 - Chưa thử trên iPhone: thả tim một quán của người khác rồi thấy nhãn "Đã thả tim" trong Cá nhân (GATE 2 bước 4). Phần này đạt ở K10 (giả lập) và T1–T6.
 
-**Khác với kế hoạch.** Chưa thấy chỗ nào.
+**REVIEW (2027-01-02): `IMPLEMENTATION DEVIATES FROM PLAN`, 6 chỗ lệch nhỏ.** User chấp nhận hết.
+
+1. `PlaceListBody.tsx`: danh sách Gần tôi, chưa có vị trí và không có quán cá nhân thì hiện câu về vị trí trước.
+2. `placeCache.ts`: có thêm hàm phụ `getCachedPlace`.
+3. `personalMarks.test.ts`: M2 thiếu hai trường hợp của `canRemove` (chưa đăng nhập; điểm cao mà số lượt thả tim bằng 0).
+4. Phần "hai nơi gọi, một thông báo" của M4 nằm ở `useRemoveFromPersonal.test.tsx`.
+5. Ghi chú chưa chính xác ở `PlaceListBody.tsx`, `swipeDeck.ts`, `SwipeEmptyState.tsx`.
+6. K15 không đo trang nhóm ở hai khổ 375 × 667 và 320 × 568.
 
 **Thấy khi kiểm, có từ trước Y7, đã sửa ở web 0.17.1 (P28).** Đuôi chữ "g", "p" ở tên khu vực trên thanh khu vực bị cắt khoảng 2 px (`.wtg-location-bar__label`: dòng cao 15 px và ẩn phần tràn). Bản 0.16.2 cũng vậy.

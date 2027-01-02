@@ -630,7 +630,7 @@ Sửa sau REVIEW (web 0.14.1):
 **Lỗi có sẵn, tìm ra khi kiểm, chưa sửa.**
 
 - Bấm Xoá ở trang quản lý mà máy chủ báo lỗi trong khoảng 0,35 giây thì hộp báo lỗi không hiện. Dữ liệu không sai.
-- Rời form thêm quán lúc app đang lưu rồi bấm ＋ lại ngay: form còn nội dung vừa lưu, bấm Lưu lần nữa thì thêm trùng một quán.
+- Rời form thêm quán lúc app đang lưu rồi bấm ＋ lại ngay: form còn nội dung vừa lưu, bấm Lưu lần nữa thì thêm trùng một quán. Đã sửa ở web 0.17.2 (`docs/PLAN-VUOT-VE.md`).
 - Xoá quán xong, quay về vẫn đi qua trang quán vừa xoá. App bị tải lại đúng lúc đang ở form sửa thì Lưu xong vẫn dư một lần quay về.
 
 **Lệch so với kế hoạch (để REVIEW).**
